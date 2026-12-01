@@ -1,0 +1,262 @@
+/* MayProtein POS — ใบสรุปการนับสต็อก (A4) ใช้ PdfKit จาก requisition.js
+ * rec = { count_id, datetime, note, staff, checked, matched, short_items, short_qty, over_items, over_qty, not_counted,
+ *         items: [{ id, name, sku, unit, cat, cost, system, counted, diff }] } */
+(function () {
+  const num = n => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+  const signed = n => (n > 0 ? '+' : '') + num(n);
+
+  async function renderPages(rec, opt) {
+    opt = opt || {};
+    const K = window.PdfKit;
+    await K.fonts();
+    const pages = [];
+    let pg, P, y;
+    const L = 15, R = 195, BOTTOM = 276;
+    const fill = (x1, y1, x2, y2, color) => { pg.ctx.fillStyle = color; pg.ctx.fillRect(x1 * K.MM, y1 * K.MM, (x2 - x1) * K.MM, (y2 - y1) * K.MM); };
+    const date = String(rec.datetime || '');
+
+    const newPage = () => {
+      pg = K.newPage(); P = pg.P; pages.push(pg);
+      P.text(opt.shop || 'MayProtein', L, 14, 10, { color: '#888' });
+      P.text('ใบสรุปการนับสต็อก', 105, 22, 18, { align: 'center', bold: true });
+      P.text(`เลขที่ ${rec.count_id}`, R, 14, 10.5, { align: 'right', bold: true });
+      P.text(`${rec.warehouse_name ? 'คลัง ' + rec.warehouse_name + ' · ' : ''}วันที่นับ ${K.thaiDate(date.slice(0, 10))} เวลา ${date.slice(11, 16)} น. · ผู้นับ ${rec.staff || '-'}`, 105, 30, 12, { align: 'center' });
+      if (rec.note) P.text('หมายเหตุ: ' + P.fit(rec.note, 170, 12), 105, 36.5, 12, { align: 'center', color: '#0b3d91' });
+      P.line(L, 40, R, 40, 0.3);
+      y = 48;
+    };
+    const ensure = h => { if (y + h > BOTTOM) newPage(); };
+    const heading = t => { ensure(18); y += 2; P.text(t, L, y, 13, { bold: true }); y += 4; };
+
+    const table = (cols, rows, o) => {
+      o = o || {};
+      const rh = 7;
+      const xs = [L]; cols.forEach(c => xs.push(xs[xs.length - 1] + c.w));
+      const head = () => {
+        fill(L, y, R, y + rh, '#f1f2f5');
+        cols.forEach((c, i) => P.text(c.label, c.align === 'right' ? xs[i + 1] - 2 : xs[i] + 2, y + 4.9, 10, { bold: true, align: c.align === 'right' ? 'right' : 'left' }));
+        P.line(L, y, R, y, 0.3); P.line(L, y + rh, R, y + rh, 0.3);
+        y += rh;
+      };
+      ensure(rh * 2 + 2); head();
+      if (!rows.length) { P.text('— ไม่มี —', L + 2, y + 5, 10.5, { color: '#999' }); y += rh; }
+      rows.forEach(r => {
+        if (y + rh > BOTTOM) { newPage(); head(); }
+        if (r.bg) fill(L, y, R, y + rh, r.bg);
+        if (r.span) { P.text(r.span, L + 2, y + 4.9, 10, { bold: true, color: '#444' }); y += rh; P.line(L, y, R, y, 0.12); return; }  // หัวหมวด เต็มแถว
+        r.cells.forEach((v, i) => {
+          const c = cols[i];
+          const s = c.align === 'right' ? String(v) : P.fit(String(v), c.w - 4, 10);
+          P.text(s, c.align === 'right' ? xs[i + 1] - 2 : xs[i] + 2, y + 4.9, 10, { bold: !!(r.bold || (c.boldCol && v !== '')), align: c.align === 'right' ? 'right' : 'left', color: c.colorOf ? c.colorOf(r) : '#111' });
+        });
+        y += rh;
+        P.line(L, y, R, y, 0.12);
+      });
+      y += 6;
+    };
+
+    newPage();
+
+    // กล่องตัวเลขสรุป
+    const value = rec.items.reduce((t, l) => t + l.diff * (l.cost || 0), 0);
+    const kpis = [
+      ['นับแล้ว', `${num(rec.checked)} รายการ`, '#f4f5f7', '#111'],
+      ['ตรงกับระบบ', `${num(rec.matched)} รายการ`, '#e8f6ec', '#137333'],
+      ['ขาด', `${num(rec.short_items)} รายการ (${num(rec.short_qty)})`, '#fdecea', '#c5221f'],
+      ['เกิน', `${num(rec.over_items)} รายการ (${signed(rec.over_qty)})`, '#fff4e0', '#b06000']
+    ];
+    const bw = (R - L - 3 * 3) / 4;
+    kpis.forEach(([k, v, bg, col], i) => {
+      const x = L + i * (bw + 3);
+      fill(x, y, x + bw, y + 17, bg);
+      P.text(k, x + 3, y + 6, 9.5, { color: '#555' });
+      P.text(v, x + 3, y + 13.5, 12, { bold: true, color: col, max: bw - 5 });
+    });
+    y += 22;
+    const extra = [];
+    if (rec.not_counted) extra.push(`ยังไม่ได้นับ ${num(rec.not_counted)} รายการ (สต็อกในระบบไม่เปลี่ยน)`);
+    if (value) extra.push(`มูลค่าส่วนต่างตามราคาทุน ${value > 0 ? '+' : '-'}${num(Math.abs(value))} บาท`);
+    if (extra.length) { P.text(extra.join(' · '), L, y, 10.5, { color: '#555' }); y += 7; }
+    y += 2;
+
+    const diffs = rec.items.filter(l => l.diff).sort((a, b) => a.diff - b.diff);
+    heading(`รายการที่ไม่ตรง (ปรับสต็อกตามที่นับได้แล้ว) · ${diffs.length} รายการ`);
+    const dcol = r => r.diff < 0 ? '#c5221f' : r.diff > 0 ? '#b06000' : '#111';
+    table(
+      [{ label: 'สินค้า', w: 74 }, { label: 'SKU', w: 24 }, { label: 'ในระบบ', w: 18, align: 'right' }, { label: 'นับได้', w: 18, align: 'right' },
+       { label: 'ส่วนต่าง', w: 21, align: 'right', colorOf: r => dcol(r.l) }, { label: 'มูลค่าทุน', w: 25, align: 'right', colorOf: r => dcol(r.l) }],
+      diffs.map(l => ({ l, cells: [l.name, l.sku || '-', num(l.system), num(l.counted), signed(l.diff), l.cost ? signed(l.diff * l.cost) : '-'] }))
+    );
+
+    heading(`รายการที่นับทั้งหมด · ${rec.items.length} รายการ`);
+    const all = rec.items.slice().sort((a, b) => (a.cat || '').localeCompare(b.cat || '', 'th') || a.name.localeCompare(b.name, 'th'));
+    const rows = [];
+    let lastCat = null, no = 0;
+    all.forEach(l => {
+      if (l.cat !== lastCat) { rows.push({ span: l.cat, bg: '#f7f7f9' }); lastCat = l.cat; }
+      rows.push({ l, cells: [String(++no), l.name, num(l.system), num(l.counted), l.diff ? signed(l.diff) : '✓', l.unit || ''] });
+    });
+    table(
+      [{ label: 'ลำดับ', w: 14 }, { label: 'สินค้า', w: 96 }, { label: 'ในระบบ', w: 18, align: 'right' }, { label: 'นับได้', w: 18, align: 'right' },
+       { label: 'ผล', w: 16, align: 'right', colorOf: r => r.l ? (r.l.diff ? dcol(r.l) : '#137333') : '#111' }, { label: 'หน่วย', w: 18 }],
+      rows
+    );
+
+    // ช่องลงชื่อ
+    ensure(34);
+    y += 8;
+    [[L + 10, 'ผู้นับ', rec.staff || ''], [R - 75, 'ผู้ตรวจสอบ', '']].forEach(([x, label, name]) => {
+      P.text('ลงชื่อ ..........................................................', x, y + 8, 11);
+      P.text(`( ${name || '..........................................................'} )`, x + 32, y + 16, 11, { align: 'center' });
+      P.text(label, x + 32, y + 23, 11, { align: 'center', color: '#555' });
+    });
+
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · ${rec.count_id} · พิมพ์ ${opt.printedAt || ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
+    return pages.map(p => p.canvas);
+  }
+
+  /** ใบนับสต็อก (พิมพ์ก่อนนับ): สต็อกในระบบ ณ ตอนพิมพ์ + ช่องว่างให้เขียนจำนวนที่นับได้
+   *  items: [{ name, sku, cat, unit, stock, off }] · opt: { shop, note, at: 'YYYY-MM-DD HH:mm', by } */
+  async function renderSheet(items, opt) {
+    opt = opt || {};
+    const K = window.PdfKit;
+    await K.fonts();
+    const pages = [];
+    let pg, P, y;
+    const L = 15, R = 195, BOTTOM = 270;
+    const fill = (x1, y1, x2, y2, color) => { pg.ctx.fillStyle = color; pg.ctx.fillRect(x1 * K.MM, y1 * K.MM, (x2 - x1) * K.MM, (y2 - y1) * K.MM); };
+    const at = String(opt.at || '');
+    const cols = [{ label: 'ลำดับ', w: 13 }, { label: 'สินค้า', w: 75 }, { label: 'SKU', w: 26 }, { label: 'ในระบบ', w: 18, align: 'right' },
+      { label: 'นับได้', w: 22, align: 'center' }, { label: 'หมายเหตุ', w: 26 }];
+    const xs = [L]; cols.forEach(c => xs.push(xs[xs.length - 1] + c.w));
+    const rh = 8.5;
+    const head = () => {
+      fill(L, y, R, y + 7, '#f1f2f5');
+      cols.forEach((c, i) => P.text(c.label, c.align === 'right' ? xs[i + 1] - 2 : c.align === 'center' ? (xs[i] + xs[i + 1]) / 2 : xs[i] + 2, y + 4.9, 10, { bold: true, align: c.align || 'left' }));
+      P.line(L, y, R, y, 0.3); P.line(L, y + 7, R, y + 7, 0.3);
+      y += 7;
+    };
+    const newPage = () => {
+      pg = K.newPage(); P = pg.P; pages.push(pg);
+      P.text(opt.shop || 'MayProtein', L, 14, 10, { color: '#888' });
+      P.text('ใบนับสต็อก', 105, 22, 18, { align: 'center', bold: true });
+      P.text(`${opt.warehouse ? 'คลัง ' + opt.warehouse + ' · ' : ''}สต็อกในระบบ ณ ${K.thaiDate(at.slice(0, 10))} เวลา ${at.slice(11, 16)} น.`, 105, 30, 12, { align: 'center', bold: !!opt.warehouse });
+      P.text(`วันที่นับ ....................................   ผู้นับ ..................................................`, 105, 37.5, 11.5, { align: 'center' });
+      if (opt.note) P.text('หมายเหตุ: ' + P.fit(opt.note, 170, 11), 105, 44, 11, { align: 'center', color: '#0b3d91' });
+      y = opt.note ? 50 : 45;
+      head();
+    };
+    newPage();
+    const sorted = items.slice().sort((a, b) => (a.cat || '').localeCompare(b.cat || '', 'th') || a.name.localeCompare(b.name, 'th'));
+    let lastCat = null, no = 0;
+    sorted.forEach(it => {
+      if (it.cat !== lastCat) {
+        if (y + rh * 2 > BOTTOM) newPage();
+        fill(L, y, R, y + 7, '#f7f7f9'); P.text(it.cat || 'อื่นๆ', L + 2, y + 4.9, 10, { bold: true, color: '#444' });
+        y += 7; P.line(L, y, R, y, 0.12); lastCat = it.cat;
+      }
+      if (y + rh > BOTTOM) newPage();
+      const name = it.name + (it.off ? ' (ปิดขาย)' : '');
+      const cells = [String(++no), P.fit(name, cols[1].w - 4, 10.5), P.fit(it.sku || '-', cols[2].w - 4, 10), Number(it.stock || 0).toLocaleString('th-TH'), '', ''];
+      cells.forEach((v, i) => {
+        const c = cols[i];
+        if (v !== '') P.text(v, c.align === 'right' ? xs[i + 1] - 2 : xs[i] + 2, y + 5.8, i === 3 ? 11 : 10.5, { bold: i === 3, align: c.align === 'right' ? 'right' : 'left', color: it.off ? '#888' : '#111' });
+      });
+      // ช่องเขียนจำนวนที่นับได้
+      pg.ctx.strokeStyle = '#9aa0a6'; pg.ctx.lineWidth = 0.25 * K.MM;
+      pg.ctx.strokeRect((xs[4] + 2) * K.MM, (y + 1.2) * K.MM, (cols[4].w - 4) * K.MM, (rh - 2.4) * K.MM);
+      y += rh;
+      P.line(L, y, R, y, 0.12);
+    });
+    y += 5;
+    const total = items.reduce((t, it) => t + Number(it.stock || 0), 0);
+    if (y + 40 > 285) newPage();
+    P.text(`รวม ${items.length} รายการ · สต็อกในระบบรวม ${total.toLocaleString('th-TH')} หน่วย`, L, y, 11, { color: '#555' });
+    y += 10;
+    [[L + 10, 'ผู้นับ'], [R - 75, 'ผู้ตรวจสอบ']].forEach(([x, label]) => {
+      P.text('ลงชื่อ ..........................................................', x, y + 8, 11);
+      P.text('( .......................................................... )', x + 32, y + 16, 11, { align: 'center' });
+      P.text(label, x + 32, y + 23, 11, { align: 'center', color: '#555' });
+    });
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · ใบนับสต็อก · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
+    return pages.map(p => p.canvas);
+  }
+
+  /** ใบย้ายสินค้า: t = { transfer_id, created_at, doc_date, from_name, to_name, status, note, created_by, received_*, cancel_*, items:[{name,sku,unit,qty_sent,qty_recv}] } */
+  async function renderTransfer(t, opt) {
+    opt = opt || {};
+    const K = window.PdfKit;
+    await K.fonts();
+    const pages = [];
+    let pg, P, y;
+    const L = 15, R = 195, BOTTOM = 262;
+    const fill = (x1, y1, x2, y2, color) => { pg.ctx.fillStyle = color; pg.ctx.fillRect(x1 * K.MM, y1 * K.MM, (x2 - x1) * K.MM, (y2 - y1) * K.MM); };
+    const recv = t.status === 'received';
+    const cols = [{ label: 'ลำดับ', w: 13 }, { label: 'สินค้า', w: 75 }, { label: 'SKU', w: 26 }, { label: 'จำนวนส่ง', w: 22, align: 'right' },
+      { label: 'จำนวนรับ', w: 22, align: 'right' }, { label: 'หน่วย', w: 22 }];
+    const xs = [L]; cols.forEach(c => xs.push(xs[xs.length - 1] + c.w));
+    const rh = 8.5;
+    const head = () => {
+      fill(L, y, R, y + 7, '#f1f2f5');
+      cols.forEach((c, i) => P.text(c.label, c.align === 'right' ? xs[i + 1] - 2 : xs[i] + 2, y + 4.9, 10, { bold: true, align: c.align || 'left' }));
+      P.line(L, y, R, y, 0.3); P.line(L, y + 7, R, y + 7, 0.3);
+      y += 7;
+    };
+    const ST = { sent: 'กำลังส่ง · รอปลายทางยืนยันรับ', received: 'รับของแล้ว', cancelled: 'ยกเลิกแล้ว' };
+    const newPage = () => {
+      pg = K.newPage(); P = pg.P; pages.push(pg);
+      P.text(opt.shop || 'MayProtein', L, 14, 10, { color: '#888' });
+      P.text(`เลขที่ ${t.transfer_id}`, R, 14, 10.5, { align: 'right', bold: true });
+      P.text('ใบย้ายสินค้า', 105, 22, 18, { align: 'center', bold: true });
+      P.text(`สถานะ: ${ST[t.status] || t.status}`, 105, 29, 11, { align: 'center', color: t.status === 'cancelled' ? '#c5221f' : recv ? '#137333' : '#b06000', bold: true });
+      // จาก → ถึง
+      fill(L, 34, 102, 50, '#f4f6f9'); fill(108, 34, R, 50, '#f4f6f9');
+      P.text('จากคลัง (ต้นทาง)', L + 3, 39.5, 9.5, { color: '#666' }); P.text(P.fit(t.from_name, 82, 14), L + 3, 46.5, 14, { bold: true });
+      P.text('→', 105, 45, 14, { align: 'center', bold: true, color: '#888' });
+      P.text('ไปคลัง (ปลายทาง)', 111, 39.5, 9.5, { color: '#666' }); P.text(P.fit(t.to_name, 82, 14), 111, 46.5, 14, { bold: true });
+      const d = String(t.doc_date || t.created_at || '').slice(0, 10);
+      P.text(`วันที่ ${K.thaiDate(d)} · สร้างโดย ${t.created_by || '-'} เวลา ${String(t.created_at || '').slice(11, 16)} น.`, L, 57, 11);
+      let yy = 57;
+      if (recv) { yy += 6; P.text(`รับของโดย ${t.received_by} · ${String(t.received_at).slice(0, 16)}${t.receive_note ? ' · ' + t.receive_note : ''}`, L, yy, 11, { color: '#137333' }); }
+      if (t.status === 'cancelled') { yy += 6; P.text(P.fit(`ยกเลิกโดย ${t.cancelled_by} · ${String(t.cancelled_at).slice(0, 16)} · เหตุผล: ${t.cancel_reason}`, 180, 11), L, yy, 11, { color: '#c5221f' }); }
+      if (t.note) { yy += 6; P.text('หมายเหตุ: ' + P.fit(t.note, 165, 11), L, yy, 11, { color: '#0b3d91' }); }
+      y = yy + 6;
+      head();
+    };
+    newPage();
+    let no = 0, sent = 0, got = 0;
+    t.items.forEach(i => {
+      if (y + rh > BOTTOM) { newPage(); }
+      const short = recv && +i.qty_recv < +i.qty_sent;
+      if (short) fill(L, y, R, y + rh, '#fdecea');
+      const cells = [String(++no), P.fit(i.name, cols[1].w - 4, 10.5), P.fit(i.sku || '-', cols[2].w - 4, 10), num(i.qty_sent), recv ? num(i.qty_recv) : '', i.unit || ''];
+      cells.forEach((v, k) => { if (v !== '') P.text(v, cols[k].align === 'right' ? xs[k + 1] - 2 : xs[k] + 2, y + 5.8, k >= 3 && k <= 4 ? 11 : 10.5, { bold: k === 3 || k === 4, align: cols[k].align === 'right' ? 'right' : 'left', color: k === 4 && short ? '#c5221f' : '#111' }); });
+      if (!recv && t.status !== 'cancelled') { pg.ctx.strokeStyle = '#9aa0a6'; pg.ctx.lineWidth = 0.25 * K.MM; pg.ctx.strokeRect((xs[4] + 2) * K.MM, (y + 1.2) * K.MM, (cols[4].w - 4) * K.MM, (rh - 2.4) * K.MM); }
+      sent += +i.qty_sent || 0; got += +i.qty_recv || 0;
+      y += rh; P.line(L, y, R, y, 0.12);
+    });
+    y += 5;
+    P.text(`รวม ${t.items.length} รายการ · ส่ง ${num(sent)}${recv ? ` · รับ ${num(got)}${got < sent ? ` · ขาดระหว่างทาง ${num(sent - got)}` : ''}` : ''}`, L, y, 11, { color: recv && got < sent ? '#c5221f' : '#555', bold: recv && got < sent });
+    // ลงชื่อ 3 ช่อง
+    if (y + 40 > 285) newPage();
+    y = Math.max(y + 12, 240);
+    [[L, 'ผู้ส่ง', t.created_by], [L + 62, 'ผู้รับ', recv ? t.received_by : ''], [L + 124, 'ผู้อนุมัติ', '']].forEach(([x, label, name]) => {
+      P.text('ลงชื่อ ....................................', x, y + 8, 11);
+      P.text(`( ${name || '....................................'} )`, x + 28, y + 16, 11, { align: 'center' });
+      P.text(label, x + 28, y + 23, 11, { align: 'center', color: '#555' });
+    });
+    if (t.status === 'cancelled') pages.forEach(p => { const c = p.ctx; c.save(); c.translate(105 * K.MM, 150 * K.MM); c.rotate(-0.5); c.fillStyle = 'rgba(197,34,31,.12)'; c.font = `900 ${60 * K.MM / 3}px sans-serif`; c.textAlign = 'center'; c.fillText('ยกเลิก', 0, 0); c.restore(); });
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · ใบย้าย ${t.transfer_id} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
+    return pages.map(p => p.canvas);
+  }
+
+  window.StockCountDoc = {
+    renderTransfer,
+    transferName: t => `ใบย้าย-${t.transfer_id}-${String(t.from_name || '').slice(0, 20)}-${String(t.to_name || '').slice(0, 20)}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
+    renderSheet,
+    sheetName: at => `ใบนับสต็อก-${String(at || '').slice(0, 10)}.pdf`,
+    renderPages,
+    async pdf(rec, opt) { return window.PdfKit.buildPdf(await renderPages(rec, opt)); },
+    fileName: rec => `นับสต็อก-${rec.count_id}-${String(rec.datetime || '').slice(0, 10)}.pdf`
+  };
+})();

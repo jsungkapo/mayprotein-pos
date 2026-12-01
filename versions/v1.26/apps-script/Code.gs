@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.23'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.26'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -18,18 +18,21 @@ const BUG_STATUS = ['ใหม่', 'กำลังแก้', 'แก้แล
 const SCHEMA = {
   Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active'],
   Variants: ['variant_id', 'product_id', 'sku', 'size', 'color', 'price', 'cost', 'stock_qty', 'image_url', 'active'],
-  StockCounts: ['count_id', 'datetime', 'note', 'staff', 'checked', 'matched', 'short_items', 'short_qty', 'over_items', 'over_qty', 'not_counted', 'items_json'],
+  Warehouses: ['warehouse_id', 'name', 'type', 'note', 'active', 'sort', 'created_at'],
+  Stock: ['warehouse_id', 'item_id', 'qty', 'updated_at'],
+  Transfers: ['transfer_id', 'created_at', 'doc_date', 'from_wh', 'to_wh', 'status', 'note', 'created_by', 'received_at', 'received_by', 'receive_note', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
+  StockCounts: ['count_id', 'datetime', 'note', 'staff', 'checked', 'matched', 'short_items', 'short_qty', 'over_items', 'over_qty', 'not_counted', 'items_json', 'warehouse_id'],
   BugReports: ['report_id', 'created_at', 'user_id', 'username', 'display_name', 'title', 'detail', 'images', 'app_version', 'device', 'status', 'resolution', 'updated_at', 'updated_by'],
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
-  StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason'],
+  StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
   Settings: ['key', 'value'],
   Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at'],
   Sessions: ['token', 'user_id', 'expires_at'],
   Logs: ['datetime', 'user', 'action', 'target_type', 'target_id', 'target_name', 'details'],
-  Requisitions: ['req_id', 'created_at', 'doc_date', 'department', 'activity', 'requester', 'items_json', 'note', 'created_by']
+  Requisitions: ['req_id', 'created_at', 'doc_date', 'department', 'activity', 'requester', 'items_json', 'note', 'created_by', 'warehouse_id']
 };
 
 const DEFAULT_SETTINGS = {
@@ -85,7 +88,8 @@ const ADMIN_ACTIONS = {
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
   uploadImage: uploadImage_, stockCount: stockCount_, getLogs: getLogs_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
-  setProductsActive: setProductsActive_, listStockCounts: listStockCounts_
+  setProductsActive: setProductsActive_, listStockCounts: listStockCounts_,
+  saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
 const MASTER_ACTIONS = { saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
@@ -120,6 +124,7 @@ function route_(req) {
   if (PUBLIC_ACTIONS[action]) return PUBLIC_ACTIONS[action](p);
   ensureMaster_();
   migrateBillIds_();
+  ensureWarehouses_();
   const user = auth_(req.token);
   if (USER_ACTIONS[action]) return USER_ACTIONS[action](p, user, req.token);
   if (ADMIN_ACTIONS[action]) {
@@ -153,7 +158,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_v14')) return;
+  if (cache.get('setup_ok_n1')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -177,13 +182,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_v14')) return;
+    if (cache.get('setup_ok_n1')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_v14', '1', 21600);
+    cache.put('setup_ok_n1', '1', 21600);
   });
 }
 
@@ -466,20 +471,23 @@ function catalog_(admin) {
   const products = readTable_('Products').map(function (r) { return cleanProduct_(r, admin); });
   const variants = readTable_('Variants').map(function (r) { return cleanVariant_(r, admin); });
   const packages = loadPackages_();
+  const warehouses = loadWarehouses_();
+  const stock = stockMap_(); // { W01: { P001: 53, ... }, ... }
   if (!admin) {
     return {
       products: products.filter(function (p) { return p.active; }),
       variants: variants.filter(function (v) { return v.active; }),
       packages: packages.filter(function (k) { return k.active; }),
+      warehouses: warehouses.filter(function (w) { return w.active; }), stock: stock, default_warehouse: defaultWarehouse_(warehouses),
       settings: settingsMap_()
     };
   }
-  return { products: products, variants: variants, packages: packages, settings: settingsMap_() };
+  return { products: products, variants: variants, packages: packages, warehouses: warehouses, stock: stock, default_warehouse: defaultWarehouse_(warehouses), settings: settingsMap_() };
 }
 
 function cachedCatalog_(admin) {
   const cache = CacheService.getScriptCache();
-  const key = admin ? 'cat_admin_v2' : 'cat_user_v2';
+  const key = admin ? 'cat_admin_v3' : 'cat_user_v3';
   const hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const data = catalog_(admin);
@@ -488,15 +496,23 @@ function cachedCatalog_(admin) {
 }
 
 function catalogChanged_() {
-  CacheService.getScriptCache().removeAll(['cat_admin_v2', 'cat_user_v2']);
+  CacheService.getScriptCache().removeAll(['cat_admin_v3', 'cat_user_v3']);
 }
 
 function getCatalog_() { return cachedCatalog_(false); }
 
 /* ---------------- Stock ---------------- */
 
-function stockIndex_() {
+/**
+ * ดัชนีสต็อก: it.stock = สต็อกรวมทุกคลัง (เขียนลง Products/Variants.stock_qty)
+ * สต็อกแต่ละคลังอยู่ในชีต Stock — changeStock_ คืนค่าคงเหลือของคลังนั้น
+ * wh = คลังตั้งต้นของการทำรายการนี้ (ไม่ใส่ = คลังหลักที่ตั้งไว้)
+ */
+function stockIndex_(wh) {
   const idx = {};
+  const ws = {};
+  readTable_('Stock').forEach(function (r) { ws[str_(r.warehouse_id) + '|' + str_(r.item_id)] = { row: r._row, qty: num_(r.qty) }; });
+  Object.defineProperty(idx, '_m', { value: { wh: str_(wh) || defaultWarehouse_(), ws: ws, cur: {}, dirty: {} }, enumerable: false });
   readTable_('Products').forEach(function (r) {
     idx[str_(r.product_id)] = { sheet: 'Products', row: r._row, stock: num_(r.stock_qty), name: str_(r.name), has_variants: bool_(r.has_variants), product: r };
   });
@@ -513,14 +529,24 @@ function stockIndex_() {
   return idx;
 }
 
-function changeStock_(idx, itemId, delta) {
+function whQty_(idx, wh, itemId) {
+  const m = idx._m, k = (wh || m.wh) + '|' + itemId;
+  return m.cur[k] !== undefined ? m.cur[k] : m.ws[k] ? m.ws[k].qty : 0;
+}
+function changeStock_(idx, itemId, delta, wh) {
   const it = idx[itemId];
   if (!it) throw new Error('ไม่พบสินค้า ' + itemId);
   if (it.has_variants) throw new Error('สินค้า ' + it.name + ' ต้องเลือกไซซ์/สี');
+  const m = idx._m;
+  wh = str_(wh) || m.wh;
+  if (!wh) throw new Error('ยังไม่มีคลังสินค้า');
+  const k = wh + '|' + itemId;
+  m.cur[k] = whQty_(idx, wh, itemId) + delta;
+  m.dirty[k] = true;
   if (it.before === undefined) it.before = it.stock;
   it.stock += delta;
   it.dirty = true;
-  return it.stock;
+  return m.cur[k];
 }
 
 /**
@@ -559,6 +585,24 @@ function flushStock_(idx, user) {
       ar.setValues(av);
     }
   });
+  // สต็อกรายคลัง: แก้แถวเดิม + เพิ่มแถวใหม่
+  const m = idx._m;
+  const keys = Object.keys(m.dirty);
+  if (keys.length) {
+    const s = sh_('Stock'), hs = headers_('Stock'), qc = hs.indexOf('qty') + 1, uc = hs.indexOf('updated_at') + 1, n = s.getLastRow() - 1;
+    const when = now_(), add = [];
+    let qv = null, uv = null;
+    if (n > 0) { qv = s.getRange(2, qc, n, 1).getValues(); uv = s.getRange(2, uc, n, 1).getValues(); }
+    keys.forEach(function (k) {
+      const parts = k.split('|');
+      if (m.ws[k] && qv) { qv[m.ws[k].row - 2][0] = m.cur[k]; uv[m.ws[k].row - 2][0] = when; m.ws[k].qty = m.cur[k]; }
+      else add.push({ warehouse_id: parts[0], item_id: parts[1], qty: m.cur[k], updated_at: when });
+    });
+    if (qv) { s.getRange(2, qc, n, 1).setValues(qv); s.getRange(2, uc, n, 1).setValues(uv); }
+    if (add.length) appendRows_('Stock', add);
+    m.dirty = {};
+    if (add.length) { m.ws = {}; readTable_('Stock').forEach(function (r) { m.ws[str_(r.warehouse_id) + '|' + str_(r.item_id)] = { row: r._row, qty: num_(r.qty) }; }); m.cur = {}; }
+  }
   hidden.forEach(function (it) { log_(user, 'ปิดขายอัตโนมัติ', 'สินค้า', '', it.name, 'สินค้าหมด (สต็อกเหลือ ' + it.stock + ') · เปิดขายใหม่ได้ที่หลังบ้าน'); });
   catalogChanged_();
   return hidden.map(function (it) { return it.name; });
@@ -568,17 +612,18 @@ function addStock_(p, user) {
   const itemId = str_(p.item_id);
   const qty = Math.round(num_(p.qty));
   if (!itemId || !qty) throw new Error('กรุณาเลือกสินค้าและใส่จำนวน');
+  const wh = validWh_(p.warehouse_id);
   return withLock_(function () {
-    const idx = stockIndex_();
+    const idx = stockIndex_(wh);
     const stock = changeStock_(idx, itemId, qty);
     const autoHidden = flushStock_(idx, user);
     appendRow_('StockIn', {
       stockin_id: nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4), datetime: now_(),
-      event_name: str_(p.event_name), item_id: itemId, qty: qty, note: str_(p.note), staff: user.display_name
+      event_name: str_(p.event_name), item_id: itemId, qty: qty, note: str_(p.note), staff: user.display_name, warehouse_id: wh
     });
     log_(user, qty > 0 ? 'เพิ่มสต็อก' : 'ลดสต็อก', 'สต็อก', itemId, idx[itemId].name,
-      (qty > 0 ? '+' : '') + qty + ' → คงเหลือ ' + stock + (p.note ? ' · ' + str_(p.note) : '') + (p.event_name ? ' · งาน ' + str_(p.event_name) : ''));
-    return { item_id: itemId, stock_qty: stock, auto_hidden: autoHidden };
+      whName_(wh) + ' ' + (qty > 0 ? '+' : '') + qty + ' → คงเหลือ ' + stock + (p.note ? ' · ' + str_(p.note) : '') + (p.event_name ? ' · งาน ' + str_(p.event_name) : ''));
+    return { item_id: itemId, warehouse_id: wh, stock_qty: stock, auto_hidden: autoHidden };
   });
 }
 
@@ -597,7 +642,8 @@ function createSale_(p, user) {
       const dup = sales.filter(function (s) { return str_(s.client_id) === clientId; })[0];
       if (dup) return { bill: billOf_(dup.bill_id) };
     }
-    const idx = stockIndex_();
+    const wh = validWh_(p.warehouse_id);
+    const idx = stockIndex_(wh);
     const packages = {};
     loadPackages_().forEach(function (k) { packages[k.package_id] = k; });
 
@@ -698,12 +744,12 @@ function createSale_(p, user) {
     const bill = {
       bill_id: billId, datetime: soldAt, event_name: str_(p.event_name), subtotal: subtotal,
       discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total,
-      payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl
+      payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh
     };
     appendRow_('Sales', bill);
     appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
     log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)' })[method] +
-      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
+      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
     delete bill.client_id;
     bill.items = items;
     return { bill: bill, auto_hidden: autoHidden };
@@ -840,7 +886,8 @@ function cancelBill_(p, user) {
     if (str_(bill.status) === 'cancelled') throw new Error('บิลนี้ถูกยกเลิกไปแล้ว');
     if (!isAdmin_(user) && str_(bill.datetime).slice(0, 10) !== today_()) throw new Error('พนักงานขายยกเลิกได้เฉพาะบิลของวันนี้');
     const items = readTable_('SaleItems').filter(function (r) { return str_(r.bill_id) === billId; });
-    const idx = stockIndex_();
+    const wh = str_(bill.warehouse_id) || defaultWarehouse_();
+    const idx = stockIndex_(wh);
     const back = {};
     items.forEach(function (r) {
       if (str_(r.package_id) && !str_(r.slot)) return; // แถวหัวแพ็กเกจ ไม่ใช่สินค้าจริง
@@ -855,7 +902,7 @@ function cancelBill_(p, user) {
       const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
       const when = now_();
       appendRows_('StockIn', ids.map(function (id, i) {
-        return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: str_(bill.event_name), item_id: id, qty: back[id], note: 'คืนสต็อกจากยกเลิกบิล ' + billId + ' · ' + reason, staff: user.display_name };
+        return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: str_(bill.event_name), item_id: id, qty: back[id], note: 'คืนสต็อกจากยกเลิกบิล ' + billId + ' · ' + reason, staff: user.display_name, warehouse_id: wh, ref: billId };
       }));
     }
     const patch = { status: 'cancelled', cancelled_at: now_(), cancelled_by: user.display_name, cancel_reason: reason };
@@ -1113,8 +1160,9 @@ function createRequisition_(p, user) {
   if (!raw.length) throw new Error('ใบเบิกต้องมีอย่างน้อย 1 รายการ');
   const activity = str_(p.activity);
   if (!activity) throw new Error('กรุณาใส่ชื่อกิจกรรม / งาน');
+  const wh = validWh_(p.warehouse_id);
   return withLock_(function () {
-    const idx = stockIndex_();
+    const idx = stockIndex_(wh);
     const items = raw.map(function (it) {
       const id = str_(it.item_id);
       const o = {
@@ -1146,15 +1194,16 @@ function createRequisition_(p, user) {
       flushStock_(idx, user);
       const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
       appendRows_('StockIn', stockRows.map(function (o, i) {
-        return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: activity, item_id: o.item_id, qty: o.qty_in, note: 'ใบเบิก ' + reqId + (o.note ? ' · ' + o.note : ''), staff: user.display_name };
+        return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: activity, item_id: o.item_id, qty: o.qty_in, note: 'ใบเบิก ' + reqId + (o.note ? ' · ' + o.note : ''), staff: user.display_name, warehouse_id: wh, ref: reqId };
       }));
     }
     const req = {
       req_id: reqId, created_at: when, doc_date: str_(p.doc_date) || today_(), department: str_(p.department),
-      activity: activity, requester: str_(p.requester) || user.display_name, note: str_(p.note), created_by: user.display_name
+      activity: activity, requester: str_(p.requester) || user.display_name, note: str_(p.note), created_by: user.display_name, warehouse_id: wh
     };
     appendRow_('Requisitions', Object.assign({}, req, { items_json: JSON.stringify(items) }));
-    log_(user, 'เบิกสินค้า', 'ใบเบิก', reqId, activity, items.map(function (o) {
+    req.warehouse_name = whName_(wh);
+    log_(user, 'เบิกสินค้า', 'ใบเบิก', reqId, activity, 'เข้า' + whName_(wh) + ' · ' + items.map(function (o) {
       return o.name + ' ' + (o.qty_recv !== '' ? o.qty_recv : o.qty_req) + (o.unit ? ' ' + o.unit : '');
     }).join(', '));
     req.items = items;
@@ -1170,7 +1219,8 @@ function listRequisitions_(p) {
       try { items = JSON.parse(str_(r.items_json) || '[]'); } catch (e) {}
       return {
         req_id: str_(r.req_id), created_at: str_(r.created_at), doc_date: str_(r.doc_date).slice(0, 10), department: str_(r.department),
-        activity: str_(r.activity), requester: str_(r.requester), note: str_(r.note), created_by: str_(r.created_by), items: items
+        activity: str_(r.activity), requester: str_(r.requester), note: str_(r.note), created_by: str_(r.created_by), items: items,
+        warehouse_id: str_(r.warehouse_id), warehouse_name: r.warehouse_id ? whName_(str_(r.warehouse_id)) : ''
       };
     })
   };
@@ -1255,8 +1305,9 @@ function deletePackage_(p, user) {
 function stockCount_(p, user) {
   const counts = (p.counts || []).filter(function (c) { return c && c.item_id !== undefined && c.counted !== '' && c.counted !== null; });
   if (!counts.length) throw new Error('ยังไม่ได้นับสินค้ารายการไหนเลย');
+  const wh = validWh_(p.warehouse_id);
   return withLock_(function () {
-    const idx = stockIndex_();
+    const idx = stockIndex_(wh);
     const adjusted = [];
     let matched = 0;
     const lines = []; // ทุกรายการที่นับ (เก็บเป็นเอกสารสรุปการนับ)
@@ -1270,8 +1321,8 @@ function stockCount_(p, user) {
       lines.push({ id: id, name: it.name, sku: str_((it.variant || it.product || {}).sku), unit: str_(prod.unit), cat: str_(prod.category) || 'อื่นๆ',
         cost: num_(prod.cost), system: Math.round(num_(c.system_qty)), counted: counted, diff: delta });
       if (!delta) { matched++; return; }
-      changeStock_(idx, id, delta);
-      adjusted.push({ item_id: id, name: it.name, system_qty: num_(c.system_qty), counted: counted, delta: delta, stock_qty: it.stock });
+      const after = changeStock_(idx, id, delta);
+      adjusted.push({ item_id: id, name: it.name, system_qty: num_(c.system_qty), counted: counted, delta: delta, stock_qty: after });
     });
     if (adjusted.length) {
       flushStock_(idx, user);
@@ -1280,7 +1331,7 @@ function stockCount_(p, user) {
       appendRows_('StockIn', adjusted.map(function (a, i) {
         return {
           stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: str_(p.event_name), item_id: a.item_id, qty: a.delta,
-          note: 'นับสต็อก: ระบบ ' + a.system_qty + ' นับได้ ' + a.counted + (p.note ? ' · ' + str_(p.note) : ''), staff: user.display_name
+          note: 'นับสต็อก: ระบบ ' + a.system_qty + ' นับได้ ' + a.counted + (p.note ? ' · ' + str_(p.note) : ''), staff: user.display_name, warehouse_id: wh
         };
       }));
     }
@@ -1290,10 +1341,10 @@ function stockCount_(p, user) {
     const rec = {
       count_id: nextId_(readTable_('StockCounts'), 'count_id', 'SC', 4), datetime: now_(), note: str_(p.note), staff: user.display_name,
       checked: lines.length, matched: matched, short_items: short.length, short_qty: sum(short), over_items: over.length, over_qty: sum(over),
-      not_counted: Math.max(0, Math.round(num_(p.total_items)) - lines.length), items_json: JSON.stringify(lines)
+      not_counted: Math.max(0, Math.round(num_(p.total_items)) - lines.length), items_json: JSON.stringify(lines), warehouse_id: wh
     };
     appendRow_('StockCounts', rec);
-    log_(user, 'นับสต็อก', 'สต็อก', rec.count_id, str_(p.note), 'นับ ' + counts.length + ' รายการ · ตรง ' + matched + ' · ปรับ ' + adjusted.length +
+    log_(user, 'นับสต็อก', 'สต็อก', rec.count_id, str_(p.note), whName_(wh) + ' · นับ ' + counts.length + ' รายการ · ตรง ' + matched + ' · ปรับ ' + adjusted.length +
       (adjusted.length ? ' — ' + adjusted.map(function (a) { return a.name + ' ' + a.system_qty + '→' + a.counted; }).join(', ') : ''));
     return { checked: counts.length, matched: matched, adjusted: adjusted, count: cleanCount_(rec) };
   });
@@ -1304,12 +1355,240 @@ function cleanCount_(r) {
   try { items = JSON.parse(str_(r.items_json) || '[]'); } catch (e) {}
   return {
     count_id: str_(r.count_id), datetime: str_(r.datetime), note: str_(r.note), staff: str_(r.staff), checked: num_(r.checked), matched: num_(r.matched),
-    short_items: num_(r.short_items), short_qty: num_(r.short_qty), over_items: num_(r.over_items), over_qty: num_(r.over_qty), not_counted: num_(r.not_counted), items: items
+    short_items: num_(r.short_items), short_qty: num_(r.short_qty), over_items: num_(r.over_items), over_qty: num_(r.over_qty), not_counted: num_(r.not_counted), items: items,
+    warehouse_id: str_(r.warehouse_id), warehouse_name: whName_(str_(r.warehouse_id))
   };
 }
 /** ประวัติการนับสต็อก (ล่าสุดก่อน 30 ครั้ง) */
 function listStockCounts_() {
   return { counts: readTable_('StockCounts').slice(-30).reverse().map(cleanCount_) };
+}
+
+/* ---------------- Warehouses (คลังสินค้า) ---------------- */
+
+const WH_TYPES = { main: 'คลังหลัก', store: 'หน้าร้าน', event: 'ออกบูธ', other: 'อื่นๆ' };
+
+let WH_MEMO = null; // อ่านชีตคลังครั้งเดียวต่อคำขอ
+function loadWarehouses_() {
+  if (WH_MEMO) return WH_MEMO;
+  return WH_MEMO = readTable_('Warehouses').map(function (r) {
+    return { warehouse_id: str_(r.warehouse_id), name: str_(r.name), type: str_(r.type) || 'other', note: str_(r.note), active: bool_(r.active), sort: num_(r.sort) };
+  }).sort(function (a, b) { return a.sort - b.sort || (a.warehouse_id < b.warehouse_id ? -1 : 1); });
+}
+function defaultWarehouse_(list) {
+  list = list || loadWarehouses_();
+  const set = str_(settingsMap_().default_warehouse);
+  const act = list.filter(function (w) { return w.active; });
+  if (set && act.some(function (w) { return w.warehouse_id === set; })) return set;
+  return act.length ? act[0].warehouse_id : '';
+}
+function validWh_(id) {
+  id = str_(id) || defaultWarehouse_();
+  const w = loadWarehouses_().filter(function (x) { return x.warehouse_id === id; })[0];
+  if (!w) throw new Error('ไม่พบคลัง ' + id);
+  if (!w.active) throw new Error('คลัง ' + w.name + ' ปิดใช้งานอยู่');
+  return id;
+}
+function whName_(id) {
+  const w = loadWarehouses_().filter(function (x) { return x.warehouse_id === str_(id); })[0];
+  return w ? w.name : str_(id);
+}
+/** { W01: { P001: 53 } } เฉพาะรายการที่ไม่เป็น 0 */
+function stockMap_() {
+  const out = {};
+  readTable_('Stock').forEach(function (r) {
+    const q = num_(r.qty);
+    if (!q) return;
+    const w = str_(r.warehouse_id);
+    (out[w] = out[w] || {})[str_(r.item_id)] = q;
+  });
+  return out;
+}
+
+/** ครั้งแรก: สร้าง "คลังออกบูธ" แล้วย้ายสต็อกเดิมทั้งหมดเข้าคลังนี้ */
+function ensureWarehouses_() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('wh_ok_v1')) return;
+  withLock_(function () {
+    if (!readTable_('Warehouses').length) {
+      const when = now_();
+      // สำรองไฟล์ชีตทั้งไฟล์ก่อนเริ่มระบบหลายคลัง (ย้อนกลับได้)
+      let backupName = '';
+      try { const f = DriveApp.getFileById(ss_().getId()); backupName = f.makeCopy(f.getName() + ' — สำรองก่อนเริ่มระบบหลายคลัง ' + when).getName(); } catch (e) { backupName = 'สำรองไม่สำเร็จ: ' + e.message; }
+      appendRow_('Warehouses', { warehouse_id: 'W01', name: 'คลังออกบูธ', type: 'event', note: 'สต็อกเดิมก่อนเริ่มระบบหลายคลัง', active: true, sort: 1, created_at: when });
+      const rows = [];
+      readTable_('Products').forEach(function (r) { if (!bool_(r.has_variants) && num_(r.stock_qty)) rows.push({ warehouse_id: 'W01', item_id: str_(r.product_id), qty: num_(r.stock_qty), updated_at: when }); });
+      readTable_('Variants').forEach(function (r) { if (num_(r.stock_qty)) rows.push({ warehouse_id: 'W01', item_id: str_(r.variant_id), qty: num_(r.stock_qty), updated_at: when }); });
+      if (!readTable_('Stock').length) appendRows_('Stock', rows);
+      const st = readTable_('Settings').filter(function (r) { return r.key === 'default_warehouse'; })[0];
+      if (st) updateRow_('Settings', st._row, { value: 'W01' }); else appendRow_('Settings', { key: 'default_warehouse', value: 'W01' });
+      WH_MEMO = null;
+      log_({ display_name: 'ระบบ', username: 'system' }, 'เพิ่ม', 'คลัง', 'W01', 'คลังออกบูธ', 'เริ่มระบบหลายคลัง: ย้ายสต็อกเดิม ' + rows.length + ' รายการเข้าคลังออกบูธ · สำรองไฟล์ "' + backupName + '"');
+      catalogChanged_();
+    }
+    cache.put('wh_ok_v1', '1', 21600);
+  });
+}
+
+/** เพิ่ม/แก้คลัง: { warehouse_id?, name, type, note, active, sort, make_default } */
+function saveWarehouse_(p, user) {
+  const name = str_(p.name);
+  if (!name) throw new Error('กรุณาใส่ชื่อคลัง');
+  const type = WH_TYPES[str_(p.type)] ? str_(p.type) : 'other';
+  return withLock_(function () {
+    const rows = readTable_('Warehouses');
+    if (rows.some(function (r) { return str_(r.name) === name && str_(r.warehouse_id) !== str_(p.warehouse_id); })) throw new Error('มีคลังชื่อนี้อยู่แล้ว');
+    let id = str_(p.warehouse_id), old = null;
+    const active = p.active !== false;
+    if (id) {
+      old = rows.filter(function (r) { return str_(r.warehouse_id) === id; })[0];
+      if (!old) throw new Error('ไม่พบคลัง');
+      if (!active && bool_(old.active)) {
+        const left = Object.keys(stockMap_()[id] || {}).length;
+        if (left) throw new Error('ยังมีสินค้าในคลังนี้ ' + left + ' รายการ ย้ายออกให้หมดก่อนปิดคลัง');
+        if (readTable_('Transfers').some(function (t) { return str_(t.status) === 'sent' && (str_(t.from_wh) === id || str_(t.to_wh) === id); })) throw new Error('มีใบย้ายที่ยังไม่รับของของคลังนี้');
+      }
+      const obj = { name: name, type: type, note: str_(p.note), active: active, sort: p.sort === undefined ? old.sort : num_(p.sort) };
+      updateRow_('Warehouses', old._row, obj);
+      const d = diff_(old, obj);
+      log_(user, 'แก้ไข', 'คลัง', id, name, d || 'บันทึกโดยไม่มีการเปลี่ยนแปลง');
+    } else {
+      id = nextId_(rows, 'warehouse_id', 'W', 2);
+      const maxSort = rows.reduce(function (m, r) { return Math.max(m, num_(r.sort)); }, 0);
+      appendRow_('Warehouses', { warehouse_id: id, name: name, type: type, note: str_(p.note), active: true, sort: maxSort + 1, created_at: now_() });
+      log_(user, 'เพิ่ม', 'คลัง', id, name, WH_TYPES[type]);
+    }
+    if (p.make_default) {
+      const st = readTable_('Settings').filter(function (r) { return r.key === 'default_warehouse'; })[0];
+      if (st) updateRow_('Settings', st._row, { value: id }); else appendRow_('Settings', { key: 'default_warehouse', value: id });
+    }
+    WH_MEMO = null;
+    catalogChanged_();
+    return { warehouses: loadWarehouses_(), default_warehouse: defaultWarehouse_() };
+  });
+}
+
+/** เรียงคลังใหม่ (ลากสลับคอลัมน์บนบอร์ด): { order: ['W02', 'W01', ...] } */
+function reorderWarehouses_(p, user) {
+  const order = (p.order || []).map(str_);
+  return withLock_(function () {
+    readTable_('Warehouses').forEach(function (r) {
+      const i = order.indexOf(str_(r.warehouse_id));
+      if (i >= 0 && num_(r.sort) !== i + 1) updateRow_('Warehouses', r._row, { sort: i + 1 });
+    });
+    WH_MEMO = null;
+    catalogChanged_();
+    return { warehouses: loadWarehouses_() };
+  });
+}
+
+/* ---------------- Transfers (ใบย้ายสินค้า) ---------------- */
+
+function cleanTransfer_(r, whs) {
+  let items = [];
+  try { items = JSON.parse(str_(r.items_json) || '[]'); } catch (e) {}
+  const nm = function (id) { const w = whs.filter(function (x) { return x.warehouse_id === id; })[0]; return w ? w.name : id; };
+  return {
+    transfer_id: str_(r.transfer_id), created_at: str_(r.created_at), doc_date: str_(r.doc_date), from_wh: str_(r.from_wh), to_wh: str_(r.to_wh),
+    from_name: nm(str_(r.from_wh)), to_name: nm(str_(r.to_wh)), status: str_(r.status), note: str_(r.note), created_by: str_(r.created_by),
+    received_at: str_(r.received_at), received_by: str_(r.received_by), receive_note: str_(r.receive_note),
+    cancelled_at: str_(r.cancelled_at), cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), items: items
+  };
+}
+
+/** สร้างใบย้าย + ตัดสต็อกต้นทางทันที (สถานะ "กำลังส่ง"): { from_wh, to_wh, items: [{item_id, qty}], note, doc_date } */
+function createTransfer_(p, user) {
+  const from = validWh_(p.from_wh), to = validWh_(p.to_wh);
+  if (from === to) throw new Error('คลังต้นทางกับปลายทางต้องไม่ใช่คลังเดียวกัน');
+  const want = {};
+  (p.items || []).forEach(function (x) { const id = str_(x && x.item_id), q = Math.round(num_(x && x.qty)); if (id && q > 0) want[id] = (want[id] || 0) + q; });
+  const ids = Object.keys(want);
+  if (!ids.length) throw new Error('ใบย้ายต้องมีอย่างน้อย 1 รายการ');
+  return withLock_(function () {
+    const idx = stockIndex_(from);
+    const short = ids.filter(function (id) { return idx[id] && whQty_(idx, from, id) < want[id]; });
+    if (short.length && !p.allow_negative) throw new Error('สต็อกต้นทางไม่พอ: ' + short.map(function (id) { return idx[id].name + ' (มี ' + whQty_(idx, from, id) + ' จะย้าย ' + want[id] + ')'; }).join(', '));
+    const tid = nextId_(readTable_('Transfers'), 'transfer_id', 'TR', 4);
+    const when = now_();
+    const items = ids.map(function (id) {
+      const it = idx[id];
+      if (!it) throw new Error('ไม่พบสินค้า ' + id);
+      const prod = it.product || (idx[str_(it.variant.product_id)] || {}).product || {};
+      const left = changeStock_(idx, id, -want[id], from);
+      return { item_id: id, name: it.name, sku: str_((it.variant || it.product || {}).sku), unit: str_(prod.unit), qty_sent: want[id], qty_recv: '', from_after: left };
+    });
+    flushStock_(idx, user);
+    const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+    appendRows_('StockIn', items.map(function (o, i) {
+      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: -o.qty_sent, note: 'ย้ายไป ' + whName_(to) + ' (' + tid + ')', staff: user.display_name, warehouse_id: from, ref: tid };
+    }));
+    const rec = { transfer_id: tid, created_at: when, doc_date: str_(p.doc_date) || today_(), from_wh: from, to_wh: to, status: 'sent', note: str_(p.note), created_by: user.display_name, items_json: JSON.stringify(items) };
+    appendRow_('Transfers', rec);
+    log_(user, 'ย้ายสินค้า', 'ใบย้าย', tid, whName_(from) + ' → ' + whName_(to), 'ส่งแล้ว รอปลายทางยืนยันรับ · ' + items.map(function (o) { return o.name + ' ×' + o.qty_sent; }).join(', '));
+    return { transfer: cleanTransfer_(rec, loadWarehouses_()) };
+  });
+}
+
+/** ปลายทางยืนยันรับ: { transfer_id, items: [{item_id, qty_recv}], note } — ได้ไม่ครบใส่จำนวนจริง ส่วนต่างบันทึกเป็น "ขาดระหว่างทาง" */
+function receiveTransfer_(p, user) {
+  return withLock_(function () {
+    const r = readTable_('Transfers').filter(function (x) { return str_(x.transfer_id) === str_(p.transfer_id); })[0];
+    if (!r) throw new Error('ไม่พบใบย้าย');
+    if (str_(r.status) !== 'sent') throw new Error('ใบย้ายนี้' + (str_(r.status) === 'received' ? 'รับของไปแล้ว' : 'ถูกยกเลิกแล้ว'));
+    const t = cleanTransfer_(r, loadWarehouses_());
+    const got = {};
+    (p.items || []).forEach(function (x) { if (x && str_(x.item_id)) got[str_(x.item_id)] = x.qty_recv; });
+    const idx = stockIndex_(t.to_wh);
+    const when = now_();
+    const lost = [];
+    t.items.forEach(function (o) {
+      const v = got[o.item_id];
+      o.qty_recv = v === undefined || v === '' || v === null ? o.qty_sent : Math.max(0, Math.round(num_(v)));
+      if (o.qty_recv > o.qty_sent) throw new Error(o.name + ': รับได้มากกว่าที่ส่งมาไม่ได้ (ส่ง ' + o.qty_sent + ')');
+      if (o.qty_recv < o.qty_sent) lost.push(o);
+      if (idx[o.item_id] && o.qty_recv) o.to_after = changeStock_(idx, o.item_id, o.qty_recv, t.to_wh);
+    });
+    flushStock_(idx, user);
+    const rows = t.items.filter(function (o) { return o.qty_recv; });
+    const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+    appendRows_('StockIn', rows.map(function (o, i) {
+      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: o.qty_recv, note: 'รับจาก ' + t.from_name + ' (' + t.transfer_id + ')' + (o.qty_recv < o.qty_sent ? ' · ขาด ' + (o.qty_sent - o.qty_recv) : ''), staff: user.display_name, warehouse_id: t.to_wh, ref: t.transfer_id };
+    }));
+    const patch = { status: 'received', received_at: when, received_by: user.display_name, receive_note: str_(p.note), items_json: JSON.stringify(t.items) };
+    updateRow_('Transfers', r._row, patch);
+    log_(user, 'รับสินค้า', 'ใบย้าย', t.transfer_id, t.from_name + ' → ' + t.to_name, 'รับครบ ' + (t.items.length - lost.length) + ' รายการ' +
+      (lost.length ? ' · ขาดระหว่างทาง: ' + lost.map(function (o) { return o.name + ' ' + (o.qty_sent - o.qty_recv); }).join(', ') : '') + (p.note ? ' · ' + str_(p.note) : ''));
+    return { transfer: cleanTransfer_(Object.assign({}, r, patch), loadWarehouses_()) };
+  });
+}
+
+/** ยกเลิกใบย้ายที่ยังไม่รับ — คืนสต็อกให้ต้นทาง: { transfer_id, reason } */
+function cancelTransfer_(p, user) {
+  const reason = str_(p.reason);
+  if (!reason) throw new Error('กรุณาใส่เหตุผลที่ยกเลิก');
+  return withLock_(function () {
+    const r = readTable_('Transfers').filter(function (x) { return str_(x.transfer_id) === str_(p.transfer_id); })[0];
+    if (!r) throw new Error('ไม่พบใบย้าย');
+    if (str_(r.status) !== 'sent') throw new Error('ยกเลิกได้เฉพาะใบย้ายที่ยังไม่รับของ');
+    const t = cleanTransfer_(r, loadWarehouses_());
+    const idx = stockIndex_(t.from_wh);
+    t.items.forEach(function (o) { if (idx[o.item_id]) changeStock_(idx, o.item_id, o.qty_sent, t.from_wh); });
+    flushStock_(idx, user);
+    const when = now_();
+    const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+    appendRows_('StockIn', t.items.map(function (o, i) {
+      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: o.qty_sent, note: 'ยกเลิกใบย้าย ' + t.transfer_id + ' คืนต้นทาง · ' + reason, staff: user.display_name, warehouse_id: t.from_wh, ref: t.transfer_id };
+    }));
+    const patch = { status: 'cancelled', cancelled_at: when, cancelled_by: user.display_name, cancel_reason: reason };
+    updateRow_('Transfers', r._row, patch);
+    log_(user, 'ยกเลิก', 'ใบย้าย', t.transfer_id, t.from_name + ' → ' + t.to_name, 'คืนสต็อกให้' + t.from_name + ' · ' + reason);
+    return { transfer: cleanTransfer_(Object.assign({}, r, patch), loadWarehouses_()) };
+  });
+}
+
+function listTransfers_() {
+  const whs = loadWarehouses_();
+  return { transfers: readTable_('Transfers').slice(-100).reverse().map(function (r) { return cleanTransfer_(r, whs); }) };
 }
 
 /* ---------------- Bug reports ---------------- */
@@ -1398,7 +1677,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_v14');
+  CacheService.getScriptCache().remove('setup_ok_n1');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
