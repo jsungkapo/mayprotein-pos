@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.23">
+<link rel="stylesheet" href="styles.css?v=1.24">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -164,6 +164,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
     <div class="cnt-top">
       <div class="box" style="margin-bottom:6px">
         <div class="row"><input id="cNote" placeholder="หมายเหตุ เช่น ปิดงาน Fit Expo"></div>
+        <button class="btn sm line" id="cPrint" style="margin-top:8px;width:100%">🖨️ พิมพ์ใบนับสต็อก (สต็อกล่าสุดก่อนนับ)</button>
         <div class="prog" id="cProg"></div>
         <div class="bar"><i id="cBar" style="width:0"></i></div>
       </div>
@@ -199,12 +200,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.23"></script>
-<script src="config.js?v=1.23"></script>
-<script src="api.js?v=1.23"></script>
-<script src="requisition.js?v=1.23"></script>
-<script src="stockcount.js?v=1.23"></script>
-<script src="receipt.js?v=1.23"></script>
+<script src="version.js?v=1.24"></script>
+<script src="config.js?v=1.24"></script>
+<script src="api.js?v=1.24"></script>
+<script src="requisition.js?v=1.24"></script>
+<script src="stockcount.js?v=1.24"></script>
+<script src="receipt.js?v=1.24"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -249,6 +250,7 @@ async function load() {
   try {
     const r = await POS.call('getAdminData'); delete r.ok; D = r; renderAll();
     try { localStorage.setItem(ADMIN_CACHE, JSON.stringify(D)); } catch (e) {}
+    return true;
   } catch (e) {
     POS.toast(e.message, true);
     if (!D.products.length) $('prodList').innerHTML = `<div class="empty">${esc(e.message)}<br><br><a onclick="load()">ลองใหม่</a></div>`;
@@ -639,6 +641,20 @@ function renderCount() {
 }
 $('cQ').oninput = renderCount; $('cF').onchange = renderCount;
 $('cNote').oninput = () => { draft.note = $('cNote').value; saveDraft(); };
+// พิมพ์ใบนับ: ดึงสต็อกล่าสุดจากเซิร์ฟเวอร์ก่อน แล้วสร้าง PDF A4 มีช่องว่างให้เขียนจำนวนที่นับได้
+$('cPrint').onclick = async () => {
+  const b = $('cPrint'); busy(b, true);
+  const fresh = await load(); renderCount();
+  busy(b, false);
+  if (!fresh && !await confirmBox('โหลดสต็อกล่าสุดไม่ได้', 'ตอนนี้ต่อเซิร์ฟเวอร์ไม่ได้ จะพิมพ์ด้วยข้อมูลล่าสุดที่อยู่ในเครื่องแทนไหม? (ตัวเลขอาจไม่ใช่ล่าสุด)', 'พิมพ์เลย')) return;
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const at = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  const items = countItems();
+  showDoc({ title: 'ใบนับสต็อก (สต็อกก่อนนับ)', what: 'ใบนับสต็อก', name: StockCountDoc.sheetName(at),
+    sumHtml: `<div class="hint" style="margin-bottom:8px">สต็อก ณ ${esc(at)} · ${items.length} รายการ — พิมพ์ไปเขียนจำนวนที่นับได้ แล้วค่อยกรอกในแอป</div>`,
+    pages: () => StockCountDoc.renderSheet(items, { shop: D.settings.shop_name, note: $('cNote').value.trim(), at, by: me.display_name, printedAt: d.toLocaleString('th-TH') }) });
+};
+
 $('cClear').onclick = async () => {
   if (!Object.keys(draft.items).length) return;
   if (!await confirmBox('ล้างที่นับไว้ทั้งหมด?', 'จำนวนที่นับไว้ในเครื่องนี้จะหายไป (ยังไม่ได้บันทึกเข้าระบบ)', 'ล้าง', true)) return;

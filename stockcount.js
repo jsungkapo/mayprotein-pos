@@ -115,7 +115,76 @@
     return pages.map(p => p.canvas);
   }
 
+  /** ใบนับสต็อก (พิมพ์ก่อนนับ): สต็อกในระบบ ณ ตอนพิมพ์ + ช่องว่างให้เขียนจำนวนที่นับได้
+   *  items: [{ name, sku, cat, unit, stock, off }] · opt: { shop, note, at: 'YYYY-MM-DD HH:mm', by } */
+  async function renderSheet(items, opt) {
+    opt = opt || {};
+    const K = window.PdfKit;
+    await K.fonts();
+    const pages = [];
+    let pg, P, y;
+    const L = 15, R = 195, BOTTOM = 270;
+    const fill = (x1, y1, x2, y2, color) => { pg.ctx.fillStyle = color; pg.ctx.fillRect(x1 * K.MM, y1 * K.MM, (x2 - x1) * K.MM, (y2 - y1) * K.MM); };
+    const at = String(opt.at || '');
+    const cols = [{ label: 'ลำดับ', w: 13 }, { label: 'สินค้า', w: 75 }, { label: 'SKU', w: 26 }, { label: 'ในระบบ', w: 18, align: 'right' },
+      { label: 'นับได้', w: 22, align: 'center' }, { label: 'หมายเหตุ', w: 26 }];
+    const xs = [L]; cols.forEach(c => xs.push(xs[xs.length - 1] + c.w));
+    const rh = 8.5;
+    const head = () => {
+      fill(L, y, R, y + 7, '#f1f2f5');
+      cols.forEach((c, i) => P.text(c.label, c.align === 'right' ? xs[i + 1] - 2 : c.align === 'center' ? (xs[i] + xs[i + 1]) / 2 : xs[i] + 2, y + 4.9, 10, { bold: true, align: c.align || 'left' }));
+      P.line(L, y, R, y, 0.3); P.line(L, y + 7, R, y + 7, 0.3);
+      y += 7;
+    };
+    const newPage = () => {
+      pg = K.newPage(); P = pg.P; pages.push(pg);
+      P.text(opt.shop || 'MayProtein', L, 14, 10, { color: '#888' });
+      P.text('ใบนับสต็อก', 105, 22, 18, { align: 'center', bold: true });
+      P.text(`สต็อกในระบบ ณ ${K.thaiDate(at.slice(0, 10))} เวลา ${at.slice(11, 16)} น.`, 105, 30, 12, { align: 'center' });
+      P.text(`วันที่นับ ....................................   ผู้นับ ..................................................`, 105, 37.5, 11.5, { align: 'center' });
+      if (opt.note) P.text('หมายเหตุ: ' + P.fit(opt.note, 170, 11), 105, 44, 11, { align: 'center', color: '#0b3d91' });
+      y = opt.note ? 50 : 45;
+      head();
+    };
+    newPage();
+    const sorted = items.slice().sort((a, b) => (a.cat || '').localeCompare(b.cat || '', 'th') || a.name.localeCompare(b.name, 'th'));
+    let lastCat = null, no = 0;
+    sorted.forEach(it => {
+      if (it.cat !== lastCat) {
+        if (y + rh * 2 > BOTTOM) newPage();
+        fill(L, y, R, y + 7, '#f7f7f9'); P.text(it.cat || 'อื่นๆ', L + 2, y + 4.9, 10, { bold: true, color: '#444' });
+        y += 7; P.line(L, y, R, y, 0.12); lastCat = it.cat;
+      }
+      if (y + rh > BOTTOM) newPage();
+      const name = it.name + (it.off ? ' (ปิดขาย)' : '');
+      const cells = [String(++no), P.fit(name, cols[1].w - 4, 10.5), P.fit(it.sku || '-', cols[2].w - 4, 10), Number(it.stock || 0).toLocaleString('th-TH'), '', ''];
+      cells.forEach((v, i) => {
+        const c = cols[i];
+        if (v !== '') P.text(v, c.align === 'right' ? xs[i + 1] - 2 : xs[i] + 2, y + 5.8, i === 3 ? 11 : 10.5, { bold: i === 3, align: c.align === 'right' ? 'right' : 'left', color: it.off ? '#888' : '#111' });
+      });
+      // ช่องเขียนจำนวนที่นับได้
+      pg.ctx.strokeStyle = '#9aa0a6'; pg.ctx.lineWidth = 0.25 * K.MM;
+      pg.ctx.strokeRect((xs[4] + 2) * K.MM, (y + 1.2) * K.MM, (cols[4].w - 4) * K.MM, (rh - 2.4) * K.MM);
+      y += rh;
+      P.line(L, y, R, y, 0.12);
+    });
+    y += 5;
+    const total = items.reduce((t, it) => t + Number(it.stock || 0), 0);
+    if (y + 40 > 285) newPage();
+    P.text(`รวม ${items.length} รายการ · สต็อกในระบบรวม ${total.toLocaleString('th-TH')} หน่วย`, L, y, 11, { color: '#555' });
+    y += 10;
+    [[L + 10, 'ผู้นับ'], [R - 75, 'ผู้ตรวจสอบ']].forEach(([x, label]) => {
+      P.text('ลงชื่อ ..........................................................', x, y + 8, 11);
+      P.text('( .......................................................... )', x + 32, y + 16, 11, { align: 'center' });
+      P.text(label, x + 32, y + 23, 11, { align: 'center', color: '#555' });
+    });
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · ใบนับสต็อก · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
+    return pages.map(p => p.canvas);
+  }
+
   window.StockCountDoc = {
+    renderSheet,
+    sheetName: at => `ใบนับสต็อก-${String(at || '').slice(0, 10)}.pdf`,
     renderPages,
     async pdf(rec, opt) { return window.PdfKit.buildPdf(await renderPages(rec, opt)); },
     fileName: rec => `นับสต็อก-${rec.count_id}-${String(rec.datetime || '').slice(0, 10)}.pdf`
