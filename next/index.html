@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.21">
+<link rel="stylesheet" href="styles.css?v=2t1">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -120,13 +120,14 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.21 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body>
 <header class="top">
-  <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div></div></div>
+  <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="pickWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><button id="menuBtn">☰</button></div>
 </header>
 <div class="netbar" id="netBar" onclick="openPending()"></div>
 <div class="menu" id="menu"></div>
+<div class="modal" id="mWh"><div class="sheet" id="whSheet"></div></div>
 <div class="tabs" id="tabs"></div>
 
 <main>
@@ -235,13 +236,13 @@ tr.low td{color:var(--bad)}
 </div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.21"></script>
-<script src="config.js?v=1.21"></script>
-<script src="api.js?v=1.21"></script>
-<script src="requisition.js?v=1.21"></script>
-<script src="report.js?v=1.21"></script>
-<script src="receipt.js?v=1.21"></script>
-<script src="offline.js?v=1.21"></script>
+<script src="version.js?v=2t1"></script>
+<script src="config.js?v=2t1"></script>
+<script src="api.js?v=2t1"></script>
+<script src="requisition.js?v=2t1"></script>
+<script src="report.js?v=2t1"></script>
+<script src="receipt.js?v=2t1"></script>
+<script src="offline.js?v=2t1"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -271,7 +272,7 @@ function boot() {
   $('tabs').innerHTML = tabs.map(([k, l], i) => `<button data-t="${k}" class="${i ? '' : 'on'}">${l}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => tab(b.dataset.t, b));
   if (tabs.length === 1) $('tabs').style.display = 'none';
-  $('menu').innerHTML = `<div>${esc(me.display_name)} · ${POS.roleLabel(me.role)}</div>` +
+  $('menu').innerHTML = `<div>${esc(me.display_name)} · ${POS.roleLabel(me.role)}</div><a onclick="pickWh()">🏬 เปลี่ยนคลังที่ขาย</a>` +
     (POS.isAdmin() ? '<a href="admin.html">⚙️ หลังบ้าน</a><a onclick="POS.updateSystem()">🔄 อัปเดตระบบเป็นเวอร์ชันล่าสุด</a>' : '') + '<a onclick="safeLogout()">ออกจากระบบ</a>' +
     `<div style="font-size:12px;color:#999">เวอร์ชัน v${esc((window.APP_VERSION || {}).version || '?')}</div>` +
     '<a onclick="POS.bugReport()">🐞 แจ้งปัญหา</a>';
@@ -284,8 +285,44 @@ function boot() {
   Offline.refresh().then(() => { loadCatalog(); Offline.sync(); Offline.schedule(); });
 }
 
-const CAT_CACHE = 'pos_catalog_cache';
+const CAT_CACHE = 'posnext_catalog_cache';
+/* ---------- คลังที่ขาย (เลือกต่อเครื่อง) ---------- */
+const WH_ICON = { main: '🏭', store: '🏪', event: '🎪', other: '📦' };
+function sellWh() {
+  const ws = cat.warehouses || [], pref = POS.pref('sell_wh');
+  if (pref && ws.some(w => w.warehouse_id === pref)) return pref;
+  return cat.default_warehouse || (ws[0] || {}).warehouse_id || '';
+}
+const whRec = id => (cat.warehouses || []).find(w => w.warehouse_id === id);
+/** สต็อกบนจอ = สต็อกของคลังที่เครื่องนี้ขาย */
+function applyWh() {
+  const st = (cat.stock || {})[sellWh()] || {};
+  cat.products.forEach(p => { if (!p.has_variants) p.stock_qty = st[p.product_id] || 0; });
+  cat.variants.forEach(v => { v.stock_qty = st[v.variant_id] || 0; });
+  const w = whRec(sellWh());
+  $('whName').textContent = w ? `${WH_ICON[w.type] || '🏬'} ขายจาก: ${w.name} ▾` : '';
+}
+function pickWh(first) {
+  const ws = cat.warehouses || [];
+  if (!ws.length) return POS.toast('ยังไม่มีคลัง — รอโหลดข้อมูลสักครู่', true);
+  const cur = sellWh();
+  $('whSheet').innerHTML = `<h3>เครื่องนี้ขายจากคลังไหน?</h3><div class="hint" style="margin-bottom:10px">สต็อกที่เห็นและที่ตัดตอนขาย จะเป็นของคลังที่เลือก${first ? ' (เปลี่ยนได้ภายหลังที่เมนู ☰)' : ''}</div>` +
+    ws.map(w => { const n = Object.values((cat.stock || {})[w.warehouse_id] || {}).reduce((a, b) => a + b, 0);
+      return `<button class="btn ${w.warehouse_id === cur ? '' : 'line'}" style="margin-bottom:8px;text-align:left;display:flex;justify-content:space-between;align-items:center" data-wh="${esc(w.warehouse_id)}"><span>${WH_ICON[w.type] || '🏬'} ${esc(w.name)}</span><small style="font-weight:400;opacity:.85">${n} ชิ้น${w.warehouse_id === cur ? ' · ✓ ใช้อยู่' : ''}</small></button>`; }).join('') +
+    `<button class="btn g" onclick="closeM('mWh')">ปิด</button>`;
+  $('whSheet').querySelectorAll('[data-wh]').forEach(b => b.onclick = () => {
+    if (cart.length && b.dataset.wh !== cur && !confirm('เปลี่ยนคลังแล้วสินค้าในตะกร้าจะถูกล้าง ตกลงไหม?')) return;
+    if (b.dataset.wh !== cur) { cart = []; renderCart(); }
+    POS.pref('sell_wh', b.dataset.wh); POS.pref('sell_wh_set', '1');
+    applyWh();
+    renderChips(); renderGrid(); closeM('mWh');
+    POS.toast('ขายจาก ' + (whRec(sellWh()) || {}).name);
+  });
+  $('mWh').classList.add('on');
+}
+
 function applyCatalog() {
+  applyWh();
   $('shopName').textContent = (cat.settings.shop_name || 'MayProtein') + ' POS';
   POS.showLogo && POS.showLogo(cat.settings.logo_url || '');
   if (!POS.pref('event') && cat.settings.current_event) POS.pref('event', cat.settings.current_event);
@@ -311,10 +348,13 @@ async function loadCatalog() {
     const r = await POS.call('getCatalog', null, { timeout: 30000 });
     delete r.ok;
     cat = r;
-    // บิลที่ยังค้างส่ง: หักสต็อกบนจอไว้ก่อน เซิร์ฟเวอร์ยังไม่รู้
+    applyWh();
+    // บิลที่ยังค้างส่ง: หักสต็อกของคลังนั้นๆ บนจอไว้ก่อน เซิร์ฟเวอร์ยังไม่รู้
     Offline.items.forEach(it => applyDeductions(it.payload, -1));
     saveCatalogCache();
     applyCatalog();
+    // มีหลายคลังแต่เครื่องนี้ยังไม่เคยเลือก → ถามก่อนเริ่มขาย
+    if ((cat.warehouses || []).length > 1 && !POS.pref('sell_wh_set')) pickWh(true);
     return;
   } catch (e) { if (!(e.network && cat.products.length)) POS.toast(e.message, true); if (!cat.products.length) $('grid').innerHTML = `<div class="empty">${esc(e.message)}<br><br><a onclick="loadCatalog()">ลองใหม่</a></div>`; }
 }
@@ -530,7 +570,7 @@ async function pay() {
   const { net } = calc();
   paying = true; $('payBtn').disabled = true; $('payBtn').innerHTML = '<span class="spin"></span> กำลังบันทึก';
   const payload = {
-    client_id: clientId, event_name: POS.pref('event') || '', payment_method: method,
+    client_id: clientId, warehouse_id: sellWh(), event_name: POS.pref('event') || '', payment_method: method,
     discount_type: $('dtype').value, discount_value: +$('disc').value || 0, note: $('note').value.trim(),
     slip_data: needsSlip() && slip ? slip.data : '',
     lines: cart.map(c => ({ type: c.type, id: c.id, qty: c.qty, selections: c.selections }))
@@ -550,7 +590,8 @@ async function pay() {
     $('disc').value = 0; $('note').value = ''; clientId = null; slip = null;
     $('okSheet').innerHTML = `<div class="ic">✅</div><div>ขายสำเร็จ</div><div class="bn">${esc(b.bill_id)}</div><small style="color:#888">${esc(b.datetime)}</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
     $('mOk').classList.add('on');
-    b.items.forEach(i => { if (i.package_id && !i.slot) return; const p = P(i.item_id), v = V(i.item_id); if (p) p.stock_qty -= i.qty; if (v) v.stock_qty -= i.qty; });
+    const st = ((cat.stock = cat.stock || {})[sellWh()] = cat.stock[sellWh()] || {});
+    b.items.forEach(i => { if (i.package_id && !i.slot) return; const p = P(i.item_id), v = V(i.item_id); if (p) p.stock_qty -= i.qty; if (v) v.stock_qty -= i.qty; st[i.item_id] = (st[i.item_id] || 0) - i.qty; });
     saveCatalogCache(); renderGrid();
     loadCatalog();
   } catch (e) { POS.toast(e.message, true); }
@@ -562,7 +603,9 @@ const pad2 = n => String(n).padStart(2, '0');
 const localStamp = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 /** หัก (sign=-1) หรือคืน (+1) สต็อกบนจอตามบิล */
 function applyDeductions(payload, sign) {
-  const add = (id, q) => { const p = P(id), v = V(id); if (p && !p.has_variants) p.stock_qty += sign * q; if (v) v.stock_qty += sign * q; };
+  const wh = payload.warehouse_id || sellWh(), here = wh === sellWh();
+  const st = ((cat.stock = cat.stock || {})[wh] = cat.stock[wh] || {});
+  const add = (id, q) => { const p = P(id), v = V(id); if (here) { if (p && !p.has_variants) p.stock_qty += sign * q; if (v) v.stock_qty += sign * q; } st[id] = (st[id] || 0) + sign * q; };
   (payload.lines || []).forEach(l => {
     if (l.type !== 'package') return add(l.id, l.qty);
     const sel = l.selections || {};
@@ -869,5 +912,5 @@ function downloadCsv() {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
-if ('serviceWorker' in navigator) Promise.resolve().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script></body></html>

@@ -40,6 +40,17 @@
 - [x] ดาวน์โหลดสรุปท้ายวัน CSV
 - [x] ติดตั้ง Apps Script แล้ว, URL อยู่ใน config.js
 
+## เวอร์ชันทดสอบระบบหลายคลัง (/next) — เริ่ม 2026-12-01
+- อยู่ในโฟลเดอร์ `next/` ของ repo นี้ เปิดที่ /mayprotein-pos/next/ · **แยกจากระบบจริงทั้งหมด**: ใช้สำเนาชีต + เซิร์ฟเวอร์ทดสอบของตัวเอง (`next/apps-script/Code.gs`, Loader ชี้ไป path นี้) · localStorage ใช้ prefix `posnext_`, IndexedDB `mayprotein-pos-next`, service worker/แคชแยก (`mayprotein-pos-next-*`) · `next/config.js` ต้องเป็น URL เซิร์ฟเวอร์ทดสอบเท่านั้น · วิธีตั้งค่า: `next/SETUP-NEXT.md`
+- ออกเวอร์ชันทดสอบ: `python3 tools/release_next.py "สรุป"` (2.0-test.N) — `tools/release.py` ใช้กับระบบจริงเท่านั้น
+- **ข้อมูล:** ชีต Warehouses (W01…, type main/store/event/other, active, sort), Stock (warehouse_id, item_id, qty) = สต็อกรายคลัง, Products/Variants.stock_qty = ยอดรวมทุกคลัง (ไม่รวมของระหว่างทาง) · Transfers (TR####, status sent/received/cancelled, items_json qty_sent/qty_recv) · StockIn/Sales/StockCounts/Requisitions มีคอลัมน์ warehouse_id (StockIn มี ref)
+- **ครั้งแรก:** ensureWarehouses_ สร้าง "คลังออกบูธ" (W01) + ย้ายสต็อกเดิมเข้าไป + ตั้ง Settings.default_warehouse
+- **เซิร์ฟเวอร์:** stockIndex_(wh) / changeStock_(idx,id,delta,wh) คืนคงเหลือของคลัง · flushStock_ เขียนทั้งยอดรวมและชีต Stock · createTransfer_ ตัดต้นทางทันที → receiveTransfer_ เข้าปลายทาง (รับไม่ครบ = ขาดระหว่างทาง ไม่คืนต้นทาง) · cancelTransfer_ คืนต้นทาง · ปิดคลังได้เมื่อไม่มีสต็อกและไม่มีใบย้ายค้าง · catalog ส่ง warehouses + stock map + default_warehouse
+- **หลังบ้าน:** แท็บ "คลัง" = บอร์ดคอลัมน์ต่อคลัง ลากวางสินค้า (เมาส์ลากได้เลย / มือถือแตะค้าง 0.3 วิ) หรือแตะเพื่อเลือกปลายทาง → "รายการย้าย" (จำในเครื่อง posnext_move_tray) → ส่ง (1 ใบต่อคู่ต้นทาง→ปลายทาง) → ใบย้าย PDF (StockCountDoc.renderTransfer) → ยืนยันรับ/ยกเลิก · แท็บสต็อกเลือกดูรายคลัง/รวม, ใบเบิกเลือก "เข้าคลัง" (PDF แสดงคลัง), ปรับสต็อกเลือกคลัง · นับสต็อกเลือกคลัง (draft แยกต่อคลัง)
+- **หน้าขาย:** แต่ละเครื่องเลือก "ขายจาก" คลังไหน (POS.pref sell_wh, ถามตอนเปิดครั้งแรกถ้ามีหลายคลัง) สต็อกบนจอ/ที่ตัด = ของคลังนั้น · บิลเก็บ warehouse_id · ยกเลิกบิลคืนเข้าคลังของบิล
+- ทดสอบแล้วด้วยเซิร์ฟเวอร์จำลอง (รัน Code.gs จริงบนชีตในหน่วยความจำ + Playwright): ย้าย/รับไม่ครบ/ยกเลิก/ขาย/ยกเลิกบิล/นับ/ใบเบิก ยอดรวม = ผลรวมรายคลังเสมอ
+- ระบบจริง: sw.js ไม่ยุ่งกับ /next/ และลบเฉพาะแคชของตัวเอง
+
 ## แผนที่ยังไม่ได้ทำ
 - **บทวิเคราะห์ยอดขาย 3 บรรทัดในแท็บสรุป** (คุยไว้ 2026-11-27, ยังไม่เริ่ม):
   1. แบบไม่ใช้ AI (ฟรี) — เขียนจากตัวเลขอัตโนมัติ: สินค้าขายดีสุด + %, วันที่ขายดีสุด, สินค้าเหลือน้อยที่ควรเติม

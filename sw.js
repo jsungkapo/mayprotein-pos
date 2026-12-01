@@ -7,12 +7,13 @@ self.addEventListener('install', e => {
   self.skipWaiting();
 });
 self.addEventListener('activate', e => e.waitUntil(
-  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mayprotein-pos-v') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
 ));
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (new URL(req.url).pathname.includes('/next/')) return; // เวอร์ชันทดสอบมี service worker ของตัวเอง
   e.respondWith(
     // no-cache: ถามเซิร์ฟเวอร์ทุกครั้งว่าไฟล์เปลี่ยนไหม (ไม่ใช้ไฟล์เก่าจากแคชของเบราว์เซอร์)
     // (หน้า navigate สร้าง Request ใหม่จาก url เพราะใส่ option กับ Request แบบ navigate ตรงๆ ไม่ได้)

@@ -1,0 +1,376 @@
+/* MayProtein POS — shared API client + login screen (ใช้ทั้ง index.html และ admin.html) */
+(function () {
+  const LS = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  const ERR = {
+    unauthorized: 'กรุณาเข้าสู่ระบบใหม่',
+    forbidden: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
+    NO_API: 'ยังไม่ได้ตั้งค่า URL ของเซิร์ฟเวอร์',
+    NETWORK: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือ URL ของเซิร์ฟเวอร์'
+  };
+
+  const adminRole = r => r === 'admin' || r === 'master';
+  const POS = {
+    apiUrl() { return LS.get('posnext_api_url') || (window.POS_CONFIG && window.POS_CONFIG.API_URL) || ''; },
+    token() { return LS.get('posnext_token') || ''; },
+    user() { try { return JSON.parse(LS.get('posnext_user') || 'null'); } catch (e) { return null; } },
+    // สิทธิ์: master (สูงสุด) > admin > seller
+    isAdmin() { const u = this.user(); return !!u && (u.role === 'admin' || u.role === 'master'); },
+    isMaster() { const u = this.user(); return !!u && u.role === 'master'; },
+    roleLabel(r) { return { master: 'มาสเตอร์', admin: 'แอดมิน', seller: 'พนักงานขาย' }[r] || r; },
+    saveSession(token, user) { LS.set('posnext_token', token); LS.set('posnext_user', JSON.stringify(user)); },
+    clearSession() { LS.del('posnext_token'); LS.del('posnext_user'); LS.del('posnext_admin_cache'); },
+    pref(k, v) { if (v === undefined) return LS.get('posnext_pref_' + k); LS.set('posnext_pref_' + k, v); },
+
+    /** opts.timeout = มิลลิวินาที (ไม่ใส่ = ไม่จำกัด) · error ที่เกิดจากเน็ตจะมี e.network = true */
+    async call(action, payload, opts) {
+      opts = opts || {};
+      const url = this.apiUrl();
+      if (!url) throw new Error(ERR.NO_API);
+      const netErr = () => { const e = new Error(ERR.NETWORK); e.network = true; return e; };
+      if (navigator.onLine === false) throw netErr();
+      let res, timer;
+      const ctrl = window.AbortController ? new AbortController() : null;
+      if (ctrl && opts.timeout) timer = setTimeout(() => ctrl.abort(), opts.timeout);
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, payload: payload || {}, token: this.token() }),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } catch (e) { clearTimeout(timer); throw netErr(); }
+      let j;
+      try { j = await res.json(); } catch (e) { clearTimeout(timer); throw netErr(); }
+      clearTimeout(timer);
+      if (!j.ok) {
+        if (j.error === 'unauthorized') { this.clearSession(); setTimeout(() => location.reload(), 1200); }
+        throw new Error(ERR[j.error] || j.error || 'เกิดข้อผิดพลาด');
+      }
+      return j;
+    },
+
+    async logout() {
+      try { await this.call('logout'); } catch (e) {}
+      this.clearSession();
+      location.reload();
+    },
+
+    toast(msg, isErr) {
+      let t = document.getElementById('toast');
+      if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+      t.textContent = msg;
+      t.className = 'toast on' + (isErr ? ' err' : '');
+      clearTimeout(t._h);
+      t._h = setTimeout(() => { t.className = 'toast' + (isErr ? ' err' : ''); }, isErr ? 3500 : 2000);
+    },
+
+    esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    },
+
+    money(n) { return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 }); },
+
+    /** แสดงหน้าล็อกอินถ้ายังไม่ได้ล็อกอิน แล้วเรียก onReady(user) เมื่อพร้อม */
+    requireLogin(onReady, opts) {
+      opts = opts || {};
+      const u = this.user();
+      if (u && this.token()) {
+        if (opts.adminOnly && !adminRole(u.role)) { showLogin('หน้านี้สำหรับแอดมินเท่านั้น', true); return; }
+        onReady(u);
+        this.call('me').then(r => {
+          this.saveSession(this.token(), r.user);
+          // สิทธิ์เปลี่ยน (เช่น ถูกตั้งเป็นมาสเตอร์) → โหลดหน้าใหม่ให้เมนูตรงกับสิทธิ์
+          if ((opts.adminOnly && !adminRole(r.user.role)) || r.user.role !== u.role) location.reload();
+        }).catch(() => {});
+        return;
+      }
+      showLogin('', false);
+
+      function showLogin(msg, isErr) {
+        let el = document.getElementById('loginScreen');
+        if (!el) { el = document.createElement('div'); el.id = 'loginScreen'; document.body.appendChild(el); }
+        let mode = 'login';
+        const render = () => {
+          const url = POS.apiUrl();
+          el.innerHTML = `<div class="login-wrap">
+            <div class="login-logo"><div class="mark">M</div><h1>MayProtein POS</h1><p>${opts.adminOnly ? 'หลังบ้าน (แอดมิน)' : 'ระบบขายหน้าร้าน'}</p></div>
+            <div class="seg"><button data-m="login" class="${mode === 'login' ? 'on' : ''}">เข้าสู่ระบบ</button><button data-m="register" class="${mode === 'register' ? 'on' : ''}">สมัครพนักงานใหม่</button></div>
+            <form id="lf" autocomplete="on">
+              <label>ชื่อผู้ใช้ (ภาษาอังกฤษ)</label>
+              <input id="lfUser" autocapitalize="none" autocorrect="off" autocomplete="username" required>
+              ${mode === 'register' ? '<label>ชื่อที่แสดง</label><input id="lfName" placeholder="เช่น เมย์" required>' : ''}
+              <label>PIN (ตัวเลข 4–6 หลัก)</label>
+              <input id="lfPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required>
+              ${mode === 'register' ? '<label>ยืนยัน PIN</label><input id="lfPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" required>' : ''}
+              <br><br><button class="btn" id="lfBtn">${mode === 'login' ? 'เข้าสู่ระบบ' : 'สมัคร'}</button>
+            </form>
+            <div class="login-msg ${isErr ? 'err' : 'ok'}" id="lfMsg">${POS.esc(msg)}</div>
+            ${mode === 'register' ? '<div class="login-foot">สมัครแล้วต้องรอแอดมินอนุมัติก่อนใช้งาน<br>(คนแรกที่สมัครจะเป็นแอดมินอัตโนมัติ)</div>' : ''}
+            <div class="login-foot"><a id="lfApi">${url ? 'ตั้งค่าเซิร์ฟเวอร์' : '⚠️ ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์ — แตะเพื่อตั้งค่า'}</a></div>
+          </div>`;
+          el.classList.add('on');
+          el.querySelectorAll('.seg button').forEach(b => b.onclick = () => { mode = b.dataset.m; msg = ''; render(); });
+          el.querySelector('#lfApi').onclick = () => {
+            const v = prompt('วาง URL ของ Apps Script Web App (ลงท้ายด้วย /exec)', POS.apiUrl());
+            if (v !== null) { if (v.trim()) LS.set('posnext_api_url', v.trim()); else LS.del('posnext_api_url'); render(); }
+          };
+          el.querySelector('#lf').onsubmit = async ev => {
+            ev.preventDefault();
+            const m = el.querySelector('#lfMsg');
+            const btn = el.querySelector('#lfBtn');
+            const username = el.querySelector('#lfUser').value.trim().toLowerCase();
+            const pin = el.querySelector('#lfPin').value.trim();
+            m.className = 'login-msg';
+            if (mode === 'register' && pin !== el.querySelector('#lfPin2').value.trim()) { m.className = 'login-msg err'; m.textContent = 'PIN ทั้งสองช่องไม่ตรงกัน'; return; }
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+            try {
+              if (mode === 'register') {
+                const r = await POS.call('register', { username, pin, display_name: el.querySelector('#lfName').value.trim() });
+                mode = 'login';
+                if (r.user.status === 'active') { msg = 'สมัครสำเร็จ คุณเป็นมาสเตอร์ (ผู้ใช้คนแรก) เข้าสู่ระบบได้เลย'; }
+                else { msg = 'สมัครสำเร็จ รอแอดมินอนุมัติแล้วค่อยเข้าสู่ระบบ'; }
+                isErr = false; render();
+                el.querySelector('#lfUser').value = username;
+                return;
+              }
+              const r = await POS.call('login', { username, pin });
+              if (opts.adminOnly && !adminRole(r.user.role)) throw new Error('หน้านี้สำหรับแอดมินเท่านั้น');
+              POS.saveSession(r.token, r.user);
+              el.classList.remove('on');
+              onReady(r.user);
+            } catch (e) {
+              m.className = 'login-msg err'; m.textContent = e.message;
+              btn.disabled = false; btn.textContent = mode === 'login' ? 'เข้าสู่ระบบ' : 'สมัคร';
+            }
+          };
+        };
+        render();
+      }
+    },
+
+    /** ครอปรูปเป็นสี่เหลี่ยมจัตุรัสตรงกลาง ย่อเหลือ size px แล้วคืน base64 JPEG (ไม่มี prefix) */
+    squareImage(file, size) {
+      size = size || 600;
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const s = Math.min(img.naturalWidth, img.naturalHeight);
+          const c = document.createElement('canvas');
+          c.width = c.height = Math.min(size, s);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('อ่านไฟล์รูปไม่ได้')); };
+        img.src = url;
+      });
+    },
+
+    /** อ่านรูปตามสัดส่วนเดิม (สำหรับ QR) ย่อด้านยาวสุดเหลือ max px */
+    scaledImage(file, max, transparent) {
+      max = max || 1000;
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          const ctx = c.getContext('2d');
+          if (!transparent) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/png').split(',')[1]);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('อ่านไฟล์รูปไม่ได้')); };
+        img.src = url;
+      });
+    },
+
+    /** เปิดตัวเลือกไฟล์/กล้อง แล้วคืนไฟล์ หรือ null ถ้ากดยกเลิก (ต้องเรียกจากการกดปุ่มโดยตรง) */
+    pickFile(input) {
+      return new Promise(resolve => {
+        input.value = '';
+        let done = false;
+        const finish = v => { if (done) return; done = true; window.removeEventListener('focus', onFocus); resolve(v); };
+        const onFocus = () => setTimeout(() => { if (!input.files.length) finish(null); }, 3000);
+        input.oncancel = () => finish(null);
+        input.onchange = () => finish(input.files[0] || null);
+        window.addEventListener('focus', onFocus);
+        input.click();
+      });
+    },
+
+    /** ย่อรูปถ่าย (เช่น สลิป) ให้ด้านยาวไม่เกิน max px แล้วคืน base64 JPEG (ไม่มี prefix) */
+    jpegImage(file, max, quality) {
+      max = max || 1280;
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/jpeg', quality || 0.7).split(',')[1]);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('อ่านไฟล์รูปไม่ได้')); };
+        img.src = url;
+      });
+    },
+
+    /** รหัสไฟล์ Google Drive จากลิงก์รูป */
+    driveId(url) { const m = String(url || '').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); return m ? (m[1] || m[2]) : ''; },
+
+    /** รูปจาก Drive โหลดไม่ขึ้น: ลองลิงก์แบบ thumbnail แทน ถ้ายังไม่ได้ก็ซ่อน (ใช้ใน onerror) */
+    imgFix(img) {
+      const id = POS.driveId(img.getAttribute('src'));
+      if (id && !img.dataset.tried) { img.dataset.tried = '1'; img.src = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1000'; return; }
+      if (img.dataset.keep) return;
+      img.style.visibility = 'hidden';
+    },
+
+    /** โหลดรูปผ่านเซิร์ฟเวอร์ (ไม่พึ่งลิงก์สาธารณะของ Drive) แล้วจำไว้ในเครื่อง คืน data URI */
+    async imageData(url) {
+      if (!url) return '';
+      const key = 'posnext_img_' + POS.driveId(url);
+      const hit = LS.get(key);
+      if (hit) return hit;
+      const r = await POS.call('getImage', { url });
+      const data = 'data:' + r.mime + ';base64,' + r.data;
+      LS.set(key, data);
+      return data;
+    },
+
+    /** ให้เซิร์ฟเวอร์ดึงโค้ดล่าสุดจาก GitHub ทันที แล้วโหลดหน้าเว็บใหม่ (ไม่ต้องจำว่าต้องเติม ?refresh=1) */
+    async updateSystem(btn) {
+      const url = POS.apiUrl();
+      if (!url) return POS.toast('ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์', true);
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin dark"></span> กำลังอัปเดต'; }
+      let ok = false;
+      try { const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'refresh=1&t=' + Date.now()); const j = await r.json(); ok = !!(j && j.refreshed); }
+      catch (e) { try { await fetch(url + '?refresh=1&t=' + Date.now(), { mode: 'no-cors' }); ok = true; } catch (e2) {} }
+      try { const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; await Promise.all(regs.map(r => r.update())); } catch (e) {}
+      POS.toast(ok ? 'อัปเดตระบบเป็นเวอร์ชันล่าสุดแล้ว' : 'อัปเดตหน้าเว็บแล้ว (เซิร์ฟเวอร์จะอัปเดตเองภายใน 5–10 นาที)', !ok);
+      setTimeout(() => location.reload(), 1200);
+    },
+
+    /** แสดงโลโก้ร้านที่มุมซ้ายบน (โหลดผ่านเซิร์ฟเวอร์แล้วจำไว้ในเครื่อง) */
+    async showLogo(url) {
+      const el = document.getElementById('logo');
+      if (!el) return;
+      if (!url) { el.style.display = 'none'; LS.del('posnext_logo_src'); return; }
+      const cached = LS.get('posnext_logo_src');
+      if (cached) { el.src = cached; el.style.display = ''; }
+      try {
+        const data = url.startsWith('data:') ? url : await POS.imageData(url);
+        el.src = data; el.style.display = ''; LS.set('posnext_logo_src', data);
+      } catch (e) { if (!cached) el.style.display = 'none'; }
+    },
+    logoFromCache() {
+      const el = document.getElementById('logo'), c = LS.get('posnext_logo_src');
+      if (el && c) { el.src = c; el.style.display = ''; }
+    },
+
+    /** ฟอร์มแจ้งปัญหา (ทุกสิทธิ์) หัวข้อ + รายละเอียด + รูปได้ 3 รูป · ชื่อผู้ส่ง = บัญชีที่ล็อกอิน · ทวนก่อนส่ง */
+    bugReport() {
+      const me = POS.user() || {};
+      let m = document.getElementById('mBug');
+      if (!m) {
+        m = document.createElement('div'); m.className = 'modal'; m.id = 'mBug';
+        m.innerHTML = '<div class="sheet" id="bugSheet"></div>';
+        document.body.appendChild(m);
+        const st = document.createElement('style');
+        st.textContent = '#bugSheet .bimgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#bugSheet .bimg{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;background:#f2f2f4;flex:none}#bugSheet .bimg img{width:100%;height:100%;object-fit:cover}#bugSheet .bimg button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:13px}#bugSheet .badd{width:88px;height:88px;border-radius:10px;border:2px dashed #ccc;background:#fff;font-size:13px;color:#888}#bugSheet .bwho{background:#f5f5f7;border-radius:10px;padding:10px;font-size:14px}#bugSheet .brev{background:#f8f8fa;border-radius:12px;padding:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}#bugSheet .brev b{display:block;font-size:16px;margin-bottom:4px}#bugSheet textarea{min-height:110px}';
+        document.head.appendChild(st);
+      }
+      const el = m.querySelector('#bugSheet');
+      const f = { title: '', detail: '', imgs: [] }; // imgs: base64 jpeg
+      const close = () => m.classList.remove('on');
+      const who = `${POS.esc(me.display_name || '')} <small style="color:#888">@${POS.esc(me.username || '')}</small>`;
+      const ver = (window.APP_VERSION || {}).version || '';
+      const keep = () => { const t = el.querySelector('#bgT'), d = el.querySelector('#bgD'); if (t) f.title = t.value; if (d) f.detail = d.value; };
+      const form = () => {
+        el.innerHTML = `<h3>🐞 แจ้งปัญหา</h3>
+          <label>ผู้แจ้ง</label><div class="bwho">${who}</div>
+          <label>หัวข้อ *</label><input id="bgT" maxlength="200" placeholder="เช่น กดยืนยันการขายแล้วค้าง" value="${POS.esc(f.title)}">
+          <label>รายละเอียด *</label><textarea id="bgD" maxlength="5000" placeholder="ทำอะไรอยู่ กดตรงไหน แล้วเกิดอะไรขึ้น">${POS.esc(f.detail)}</textarea>
+          <label>รูปประกอบ (ไม่เกิน 3 รูป)</label>
+          <div class="bimgs">${f.imgs.map((b, i) => `<div class="bimg"><img src="data:image/jpeg;base64,${b}"><button data-rm="${i}">✕</button></div>`).join('')}${f.imgs.length < 3 ? '<button class="badd" id="bgAdd">＋ เพิ่มรูป</button>' : ''}</div>
+          <input type="file" id="bgFile" accept="image/*" multiple style="display:none">
+          <br><button class="btn" id="bgNext">ถัดไป: ตรวจสอบก่อนส่ง</button><br><br><button class="btn g" id="bgX">ยกเลิก</button>`;
+        el.querySelector('#bgX').onclick = close;
+        el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); f.imgs.splice(+b.dataset.rm, 1); form(); });
+        const add = el.querySelector('#bgAdd'), inp = el.querySelector('#bgFile');
+        if (add) add.onclick = () => inp.click();
+        inp.onchange = async () => {
+          keep();
+          const files = [...inp.files].slice(0, 3 - f.imgs.length);
+          if (inp.files.length > files.length) POS.toast('แนบได้สูงสุด 3 รูป', true);
+          for (const file of files) { try { f.imgs.push(await POS.jpegImage(file, 1280, 0.75)); } catch (e) { POS.toast(e.message, true); } }
+          form();
+        };
+        el.querySelector('#bgNext').onclick = () => {
+          keep();
+          if (!f.title.trim()) return POS.toast('กรุณาใส่หัวข้อ', true);
+          if (!f.detail.trim()) return POS.toast('กรุณาใส่รายละเอียด', true);
+          review();
+        };
+      };
+      const review = () => {
+        el.innerHTML = `<h3>ตรวจสอบก่อนส่ง</h3>
+          <div class="brev"><b>${POS.esc(f.title.trim())}</b>${POS.esc(f.detail.trim())}</div>
+          ${f.imgs.length ? `<div class="bimgs">${f.imgs.map(b => `<div class="bimg"><img src="data:image/jpeg;base64,${b}"></div>`).join('')}</div>` : '<div class="hint" style="font-size:13px;color:#888;margin-top:8px">ไม่มีรูปแนบ</div>'}
+          <div style="font-size:13px;color:#666;margin-top:10px">ผู้แจ้ง: ${who}${ver ? ' · เวอร์ชัน v' + POS.esc(ver) : ''}</div>
+          <br><button class="btn" id="bgSend">📤 ยืนยันส่งรายงาน</button><br><br><button class="btn g" id="bgBack">กลับไปแก้</button>`;
+        el.querySelector('#bgBack').onclick = form;
+        const send = el.querySelector('#bgSend');
+        send.onclick = async () => {
+          send.disabled = true; send.innerHTML = '<span class="spin"></span> กำลังส่ง';
+          try {
+            const r = await POS.call('submitBug', { title: f.title.trim(), detail: f.detail.trim(), images: f.imgs, app_version: ver, device: navigator.userAgent }, { timeout: 60000 });
+            el.innerHTML = `<h3>ส่งรายงานแล้ว ✓</h3><div class="brev">เลขที่ <b style="display:inline">${POS.esc(r.report_id)}</b>\nขอบคุณที่แจ้งปัญหา</div><br><button class="btn" id="bgDone">ปิด</button>`;
+            el.querySelector('#bgDone').onclick = close;
+          } catch (e) { POS.toast(e.network ? 'ส่งไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง' : e.message, true); send.disabled = false; send.textContent = '📤 ยืนยันส่งรายงาน'; }
+        };
+      };
+      form();
+      m.classList.add('on');
+      el.scrollTop = 0;
+    },
+
+    uuid() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+    }
+  };
+
+  window.POS = POS;
+
+  // ปลุกเซิร์ฟเวอร์ตั้งแต่เปิดหน้า (Apps Script ที่ไม่ได้ใช้สักพักจะตื่นช้า)
+  try { const u = POS.apiUrl(); if (u) fetch(u, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}
+})();
+
+/* แถบบอกว่าเป็นเวอร์ชันทดสอบ — กันสับสนกับระบบจริง */
+(function () {
+  const add = () => {
+    if (document.getElementById('testRibbon')) return;
+    const d = document.createElement('div');
+    d.id = 'testRibbon';
+    d.textContent = '🧪 เวอร์ชันทดสอบ (หลายคลัง) — ข้อมูลไม่ใช่ของจริง';
+    d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#ffd84d;color:#3a2e00;font:600 12px/1.6 system-ui,sans-serif;text-align:center;padding:2px 6px;pointer-events:none;opacity:.95';
+    document.body.appendChild(d);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
