@@ -86,6 +86,7 @@
     P.text('พ.ศ.', 162, 46, 13);
     P.field(171, R, 46, td.y);
 
+    if (req.warehouse_name) P.text('เข้าคลัง: ' + req.warehouse_name, R, 53.5, 12, { align: 'right', bold: true, color: '#0b3d91' });
     // ข้อความขอเบิก
     P.text('แผนก', L, 60, 13);
     P.field(32, 92, 60, req.department);
