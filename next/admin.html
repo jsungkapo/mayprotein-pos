@@ -160,19 +160,23 @@ body.dragging .whc:not(.src) .drop{display:block}
   <div class="who"><span id="whoName"></span><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
 </header>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="prod">สินค้า</button><button data-t="pkg">แพ็กเกจ</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-prod">
+    <div class="seg" id="prodSeg" style="margin-bottom:10px"><button type="button" data-v="prod" class="on">📦 สินค้า</button><button type="button" data-v="pkg">🎁 แพ็กเกจ / เซต <span id="pkgCnt"></span></button></div>
+    <div id="prodView">
     <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
     <div class="list" id="prodList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
     <div id="bulkBar"><div class="row1"><b id="bulkCnt">เลือก 0 รายการ</b><span><a onclick="bulkAll()" id="bulkAllBtn">เลือกทั้งหมด</a> · <a onclick="bulkMode(false)">ยกเลิก</a></span></div>
       <div class="row2"><button class="btn" id="bulkOn" onclick="bulkSet(true)">✅ เปิดขาย</button><button class="btn danger" id="bulkOff" onclick="bulkSet(false)">⛔ ปิดขาย</button></div></div>
-  </div>
-  <div class="page" id="p-pkg">
+    </div>
+    <div id="pkgView" style="display:none">
     <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
-    <div class="list" id="pkgList"></div>
+        <div class="list" id="pkgList"></div>
+    </div>
   </div>
+
   <div class="page" id="p-users"><div id="userList"></div></div>
   <div class="page" id="p-wh">
     <div class="whtool"><input id="whQ" placeholder="🔍 ค้นหาสินค้า"><button class="btn sm" style="width:auto;padding:10px 14px" onclick="editWh()">+ เพิ่มคลัง</button></div>
@@ -320,7 +324,9 @@ async function load() {
     if (!D.products.length) $('prodList').innerHTML = `<div class="empty">${esc(e.message)}<br><br><a onclick="load()">ลองใหม่</a></div>`;
   }
 }
-function renderAll() { POS.showLogo && POS.showLogo(D.settings.logo_url || ''); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); }
+let prodViewSet = false;
+function renderAll() {
+  if (!prodViewSet) { prodViewSet = true; if (POS.pref('prod_view') === 'pkg') prodView('pkg'); } POS.showLogo && POS.showLogo(D.settings.logo_url || ''); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); }
 
 /* ---------- image picking ---------- */
 // รูปจะขึ้นตัวอย่างทันที แล้วอัปโหลดไป Google Drive เบื้องหลัง ปุ่มบันทึกจะรอให้อัปโหลดเสร็จก่อน
@@ -562,6 +568,7 @@ function sellables() {
   return a;
 }
 function renderPackages() {
+  $('pkgCnt').textContent = D.packages.length ? `(${D.packages.length})` : '';
   $('pkgList').innerHTML = D.packages.map(k => `<div class="it ${k.active ? '' : 'off'}" onclick="editPackage('${k.package_id}')"><div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
     <div class="t"><b>${esc(k.name)}${k.active ? '' : '<span class="tag">ปิดขาย</span>'}</b><small>${(d => `รวม ${d.total} ชิ้น · ติดแพ็กเกจ ${d.fixed.reduce((a, f) => a + f.qty, 0)} · ให้เลือก ${d.pool.length} รายการ`)(pkgDef(k))}</small></div><div class="r"><b>${money(k.price)}฿</b></div></div>`).join('') || '<div class="empty">ยังไม่มีแพ็กเกจ</div>';
 }
@@ -654,6 +661,16 @@ function editPackage(id, copy) {
 }
 
 /* ---------- stock count ---------- */
+/* ---------- แท็บสินค้า: สลับ สินค้า / แพ็กเกจ ---------- */
+function prodView(v) {
+  POS.pref('prod_view', v);
+  $('prodSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('prodView').style.display = v === 'prod' ? '' : 'none';
+  $('pkgView').style.display = v === 'pkg' ? '' : 'none';
+  if (v === 'pkg' && bulk.on) bulkMode(false);
+}
+$('prodSeg').querySelectorAll('button').forEach(b => b.onclick = () => prodView(b.dataset.v));
+
 /* ---------- คลังสินค้า (ข้อมูล) ---------- */
 const WHS = () => D.warehouses || [];
 const whAct = () => WHS().filter(w => w.active);

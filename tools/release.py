@@ -17,7 +17,7 @@ import json, os, re, shutil, subprocess, sys, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEEP = 3
-FILES = ['index.html', 'admin.html', 'styles.css', 'config.js', 'api.js', 'offline.js', 'requisition.js',
+FILES = ['index.html', 'admin.html', 'styles.css', 'config.js', 'api.js', 'offline.js', 'requisition.js', 'stockcount.js',
          'report.js', 'receipt.js', 'version.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
          'icons/apple-touch-icon.png', 'apps-script/Code.gs']
 

@@ -1412,6 +1412,9 @@ function ensureWarehouses_() {
   withLock_(function () {
     if (!readTable_('Warehouses').length) {
       const when = now_();
+      // สำรองไฟล์ชีตทั้งไฟล์ก่อนเริ่มระบบหลายคลัง (ย้อนกลับได้)
+      let backupName = '';
+      try { const f = DriveApp.getFileById(ss_().getId()); backupName = f.makeCopy(f.getName() + ' — สำรองก่อนเริ่มระบบหลายคลัง ' + when).getName(); } catch (e) { backupName = 'สำรองไม่สำเร็จ: ' + e.message; }
       appendRow_('Warehouses', { warehouse_id: 'W01', name: 'คลังออกบูธ', type: 'event', note: 'สต็อกเดิมก่อนเริ่มระบบหลายคลัง', active: true, sort: 1, created_at: when });
       const rows = [];
       readTable_('Products').forEach(function (r) { if (!bool_(r.has_variants) && num_(r.stock_qty)) rows.push({ warehouse_id: 'W01', item_id: str_(r.product_id), qty: num_(r.stock_qty), updated_at: when }); });
@@ -1420,7 +1423,7 @@ function ensureWarehouses_() {
       const st = readTable_('Settings').filter(function (r) { return r.key === 'default_warehouse'; })[0];
       if (st) updateRow_('Settings', st._row, { value: 'W01' }); else appendRow_('Settings', { key: 'default_warehouse', value: 'W01' });
       WH_MEMO = null;
-      log_({ display_name: 'ระบบ', username: 'system' }, 'เพิ่ม', 'คลัง', 'W01', 'คลังออกบูธ', 'เริ่มระบบหลายคลัง: ย้ายสต็อกเดิม ' + rows.length + ' รายการเข้าคลังออกบูธ');
+      log_({ display_name: 'ระบบ', username: 'system' }, 'เพิ่ม', 'คลัง', 'W01', 'คลังออกบูธ', 'เริ่มระบบหลายคลัง: ย้ายสต็อกเดิม ' + rows.length + ' รายการเข้าคลังออกบูธ · สำรองไฟล์ "' + backupName + '"');
       catalogChanged_();
     }
     cache.put('wh_ok_v1', '1', 21600);
