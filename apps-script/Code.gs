@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.31'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.32'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -19,6 +19,7 @@ const BUG_STATUS = ['ใหม่', 'กำลังแก้', 'แก้แล
 const SCHEMA = {
   Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active'],
   Variants: ['variant_id', 'product_id', 'sku', 'size', 'color', 'price', 'cost', 'stock_qty', 'image_url', 'active'],
+  Issues: ['issue_id', 'created_at', 'doc_date', 'warehouse_id', 'purpose', 'campaign', 'requester', 'approver', 'total_cost', 'note', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   Purchases: ['gr_id', 'created_at', 'doc_date', 'warehouse_id', 'supplier', 'bill_no', 'bill_date', 'subtotal', 'discount', 'vat', 'total', 'note', 'bill_file', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   Lots: ['lot_id', 'item_id', 'lot_no', 'exp_date', 'note', 'status', 'created_at', 'created_by', 'source'],
   Shops: ['shop_id', 'label', 'active', 'sort', 'data_json', 'created_at'],
@@ -93,7 +94,7 @@ const ADMIN_ACTIONS = {
   uploadImage: uploadImage_, stockCount: stockCount_, getLogs: getLogs_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
   setProductsActive: setProductsActive_, listStockCounts: listStockCounts_,
-  saveLot: saveLot_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
+  saveLot: saveLot_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
 const MASTER_ACTIONS = { saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
@@ -163,7 +164,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n4')) return;
+  if (cache.get('setup_ok_n5')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -187,13 +188,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n4')) return;
+    if (cache.get('setup_ok_n5')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n4', '1', 21600);
+    cache.put('setup_ok_n5', '1', 21600);
   });
 }
 
@@ -1492,6 +1493,88 @@ function reorderWarehouses_(p, user) {
   });
 }
 
+/* ---------------- Issues (ใบเบิกใช้ / ตัดจ่ายสินค้า) ----------------
+ * เบิกของออกจากคลังไปใช้โดยไม่ได้ขาย: การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + มูลค่าตามต้นทุน */
+const ISSUE_PURPOSES = ['การตลาด', 'ของแถม / ของรางวัล', 'ใช้ภายใน', 'ชำรุด / หมดอายุ', 'อื่นๆ'];
+function cleanIssue_(r) {
+  let items = [];
+  try { items = JSON.parse(str_(r.items_json) || '[]'); } catch (e) {}
+  return {
+    issue_id: str_(r.issue_id), created_at: str_(r.created_at), doc_date: dateStr_(r.doc_date), warehouse_id: str_(r.warehouse_id), warehouse_name: whName_(str_(r.warehouse_id)),
+    purpose: str_(r.purpose), campaign: str_(r.campaign), requester: str_(r.requester), approver: str_(r.approver), total_cost: num_(r.total_cost), note: str_(r.note),
+    status: str_(r.status) || 'issued', created_by: str_(r.created_by), cancelled_at: str_(r.cancelled_at), cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), items: items
+  };
+}
+/** p = { warehouse_id, doc_date, purpose, campaign, requester, approver, note, allow_negative, items: [{ item_id, qty, lot_no, note }] } */
+function createIssue_(p, user) {
+  const wh = validWh_(p.warehouse_id);
+  const purpose = str_(p.purpose);
+  if (!purpose) throw new Error('กรุณาเลือกวัตถุประสงค์');
+  const lines = (p.items || []).map(function (x) { return { item_id: str_(x.item_id), qty: Math.round(num_(x.qty)), lot_no: str_(x.lot_no), note: str_(x.note) }; }).filter(function (x) { return x.item_id; });
+  if (!lines.length) throw new Error('ใบเบิกต้องมีอย่างน้อย 1 รายการ');
+  if (lines.some(function (x) { return x.qty <= 0; })) throw new Error('จำนวนต้องมากกว่า 0 ทุกบรรทัด');
+  return withLock_(function () {
+    const idx = stockIndex_(wh);
+    const want = {};
+    lines.forEach(function (x) { if (!idx[x.item_id]) throw new Error('ไม่พบสินค้า ' + x.item_id); want[x.item_id] = (want[x.item_id] || 0) + x.qty; });
+    const short = Object.keys(want).filter(function (id) { return whQty_(idx, wh, id) < want[id]; });
+    if (short.length && !p.allow_negative) throw new Error('SHORT:สต็อกใน' + whName_(wh) + 'ไม่พอ: ' + short.map(function (id) { return idx[id].name + ' (มี ' + whQty_(idx, wh, id) + ' จะเบิก ' + want[id] + ')'; }).join(', '));
+    const isId = nextId_(readTable_('Issues'), 'issue_id', 'IS', 4);
+    const when = now_();
+    let totalCost = 0;
+    const items = lines.map(function (x) {
+      const it = idx[x.item_id];
+      const prod = it.product || (idx[str_(it.variant.product_id)] || {}).product || {};
+      const cost = num_(prod.cost), tc = Math.round(cost * x.qty * 100) / 100;
+      totalCost += tc;
+      const after = changeStock_(idx, x.item_id, -x.qty, wh);
+      return { item_id: x.item_id, name: it.name, sku: str_((it.variant || it.product || {}).sku), unit: str_(prod.unit), qty: x.qty, unit_cost: cost, total_cost: tc, lot_no: x.lot_no, note: x.note, stock_after: after };
+    });
+    totalCost = Math.round(totalCost * 100) / 100;
+    const autoHidden = flushStock_(idx, user);
+    const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+    appendRows_('StockIn', items.map(function (o, i) {
+      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: str_(p.campaign), item_id: o.item_id, qty: -o.qty,
+        note: 'เบิกใช้ ' + isId + ' · ' + purpose + (p.campaign ? ' · ' + str_(p.campaign) : '') + (o.lot_no ? ' · Lot ' + o.lot_no : ''), staff: user.display_name, warehouse_id: wh, ref: isId };
+    }));
+    const rec = { issue_id: isId, created_at: when, doc_date: dateStr_(p.doc_date) || today_(), warehouse_id: wh, purpose: purpose, campaign: str_(p.campaign), requester: str_(p.requester) || user.display_name,
+      approver: str_(p.approver), total_cost: totalCost, note: str_(p.note), status: 'issued', created_by: user.display_name, items_json: JSON.stringify(items) };
+    appendRow_('Issues', rec);
+    log_(user, 'เบิกใช้', 'ใบเบิก', isId, purpose + (rec.campaign ? ' · ' + rec.campaign : ''), 'จาก' + whName_(wh) + ' · ' +
+      items.map(function (o) { return o.name + ' -' + o.qty; }).join(', ') + ' · มูลค่าทุน ' + totalCost + ' บาท' + (short.length ? ' · เบิกเกินสต็อก' : ''));
+    return { issue: cleanIssue_(rec), auto_hidden: autoHidden };
+  });
+}
+function listIssues_() {
+  const rows = readTable_('Issues');
+  const camp = {};
+  rows.forEach(function (r) { const c = str_(r.campaign); if (c) camp[c] = true; });
+  return { issues: rows.slice(-80).reverse().map(cleanIssue_), purposes: ISSUE_PURPOSES, campaigns: Object.keys(camp).sort() };
+}
+/** ยกเลิกใบเบิกใช้ (ลงผิด) — คืนสต็อกเข้าคลังเดิม: { issue_id, reason } */
+function cancelIssue_(p, user) {
+  const reason = str_(p.reason);
+  if (!reason) throw new Error('กรุณาใส่เหตุผลที่ยกเลิก');
+  return withLock_(function () {
+    const r = readTable_('Issues').filter(function (x) { return str_(x.issue_id) === str_(p.issue_id); })[0];
+    if (!r) throw new Error('ไม่พบใบเบิก');
+    if (str_(r.status) === 'cancelled') throw new Error('ใบนี้ถูกยกเลิกไปแล้ว');
+    const g = cleanIssue_(r);
+    const idx = stockIndex_(g.warehouse_id);
+    g.items.forEach(function (o) { if (idx[o.item_id]) changeStock_(idx, o.item_id, o.qty, g.warehouse_id); });
+    flushStock_(idx, user);
+    const when = now_();
+    const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+    appendRows_('StockIn', g.items.map(function (o, i) {
+      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: o.qty, note: 'ยกเลิกใบเบิก ' + g.issue_id + ' · ' + reason, staff: user.display_name, warehouse_id: g.warehouse_id, ref: g.issue_id };
+    }));
+    const patch = { status: 'cancelled', cancelled_at: when, cancelled_by: user.display_name, cancel_reason: reason };
+    updateRow_('Issues', r._row, patch);
+    log_(user, 'ยกเลิก', 'ใบเบิก', g.issue_id, g.purpose, 'คืนสต็อกเข้า' + g.warehouse_name + ' · ' + reason);
+    return { issue: cleanIssue_(Object.assign({}, r, patch)) };
+  });
+}
+
 /* ---------------- Purchases (ใบรับสินค้าเข้าคลัง — ซื้อเข้า) ----------------
  * ซื้อจากใคร บิลเลขที่ไหน วันไหน สินค้าอะไร จำนวน ราคาทุน lot/EXP → เพิ่มสต็อกเข้าคลังที่เลือก */
 function cleanPurchase_(r) {
@@ -1959,7 +2042,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n4');
+  CacheService.getScriptCache().remove('setup_ok_n5');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);

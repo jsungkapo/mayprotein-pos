@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.28">
+<link rel="stylesheet" href="styles.css?v=1.31">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -120,7 +120,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.28 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.31 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="pickWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><button id="menuBtn">☰</button></div>
@@ -236,13 +236,13 @@ tr.low td{color:var(--bad)}
 </div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.28"></script>
-<script src="config.js?v=1.28"></script>
-<script src="api.js?v=1.28"></script>
-<script src="requisition.js?v=1.28"></script>
-<script src="report.js?v=1.28"></script>
-<script src="receipt.js?v=1.28"></script>
-<script src="offline.js?v=1.28"></script>
+<script src="version.js?v=1.31"></script>
+<script src="config.js?v=1.31"></script>
+<script src="api.js?v=1.31"></script>
+<script src="requisition.js?v=1.31"></script>
+<script src="report.js?v=1.31"></script>
+<script src="receipt.js?v=1.31"></script>
+<script src="offline.js?v=1.31"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -314,27 +314,42 @@ function pickWh(first) {
     if (cart.length && b.dataset.wh !== cur && !confirm('เปลี่ยนคลังแล้วสินค้าในตะกร้าจะถูกล้าง ตกลงไหม?')) return;
     if (b.dataset.wh !== cur) { cart = []; renderCart(); }
     POS.pref('sell_wh', b.dataset.wh); POS.pref('sell_wh_set', '1');
-    applyWh();
+    applyWh(); applyShop();
     renderChips(); renderGrid(); closeM('mWh');
     POS.toast('ขายจาก ' + (whRec(sellWh()) || {}).name);
   });
   $('mWh').classList.add('on');
 }
 
+/* ---------- ร้านค้า / บริษัท ของจุดขาย: ชื่อ โลโก้ QR รับเงิน ใบเสร็จ ---------- */
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+function shopById(id) { const l = cat.shops || []; return l.find(x => x.shop_id === id) || l[0] || null; }
+/** ค่าตั้งค่าที่ใช้จริง = ค่ากลาง ทับด้วยข้อมูลร้านของคลัง (หรือร้านที่ระบุ เช่น ร้านของบิลเก่า) */
+function shopSettings(shopId) {
+  const sh = shopById(shopId !== undefined ? shopId : (whRec(sellWh()) || {}).shop_id);
+  const o = Object.assign({}, cat.settings);
+  if (sh) SHOP_KEYS.forEach(k => { o[k] = sh[k]; });
+  return o;
+}
+function applyShop() {
+  const S = shopSettings();
+  $('shopName').textContent = (S.shop_name || 'MayProtein') + ' POS';
+  POS.showLogo && POS.showLogo(S.logo_url || '');
+  preloadQr();
+}
+
 function applyCatalog() {
   applyWh();
-  $('shopName').textContent = (cat.settings.shop_name || 'MayProtein') + ' POS';
-  POS.showLogo && POS.showLogo(cat.settings.logo_url || '');
+  applyShop();
   if (!POS.pref('event') && cat.settings.current_event) POS.pref('event', cat.settings.current_event);
   showEvent();
   cart = cart.filter(c => c.type === 'package' ? cat.packages.some(k => k.package_id === c.id) : !!(P(c.id) || V(c.id)));
   renderChips(); renderCart();
-  preloadQr();
 }
 /* รูป QR: โหลดผ่านเซิร์ฟเวอร์แล้วจำไว้ในเครื่อง จะได้ขึ้นแน่นอนและเร็ว แม้ลิงก์ Drive ใช้ไม่ได้ */
 let qrSrc = '';
 async function preloadQr() {
-  const url = cat.settings.promptpay_qr_image_url;
+  const url = shopSettings().promptpay_qr_image_url;
   if (!url) { qrSrc = ''; return; }
   try { qrSrc = await POS.imageData(url); if ($('qrImg')) $('qrImg').src = qrSrc; } catch (e) { qrSrc = ''; }
 }
@@ -552,11 +567,11 @@ function renderQr() {
   const box = $('qrBox');
   if (method !== 'transfer') { box.style.display = 'none'; return; }
   box.style.display = 'block';
-  const url = cat.settings.promptpay_qr_image_url;
+  const url = shopSettings().promptpay_qr_image_url;
   box.innerHTML = url ? `<img class="qrimg" id="qrImg" src="${esc(qrSrc || url)}" alt="QR" data-keep="1" onerror="POS.imgFix(this)"><button class="btn sm line" onclick="showQrFull()">🔍 แสดง QR เต็มจอให้ลูกค้าสแกน</button>` : '<div class="empty" style="padding:6px 0">ยังไม่ได้อัปโหลดรูป QR พร้อมเพย์ (ตั้งค่าได้ที่หลังบ้าน) · ลูกค้าโอนเข้าบัญชีได้ตามปกติ</div>';
 }
 function showQrFull() {
-  const url = cat.settings.promptpay_qr_image_url;
+  const url = shopSettings().promptpay_qr_image_url;
   $('qrFull').innerHTML = `<img src="${esc(qrSrc || url)}" alt="QR" onerror="POS.imgFix(this)"><div class="amt">${money(calc().net)} บาท</div><div style="color:#888">แตะเพื่อปิด</div>`;
   $('qrFull').classList.add('on');
 }
@@ -763,7 +778,7 @@ async function openReceipt(id) {
   $('rcBody').innerHTML = '<div class="loading"><span class="spin dark"></span>กำลังสร้างใบเสร็จ</div>';
   $('mRcpt').classList.add('on');
   try {
-    const c = await Receipt.render(b, cat.settings);
+    const c = await Receipt.render(b, shopSettings(b.shop_id || (whRec(b.warehouse_id || sellWh()) || {}).shop_id));
     rcBlob = await Receipt.blob(c);
     const url = URL.createObjectURL(rcBlob);
     $('rcBody').innerHTML = `<img src="${url}" alt="ใบเสร็จ">`;
@@ -883,7 +898,7 @@ function askReport() {
     if (!title) return POS.toast('ใส่ชื่องานขายก่อน เช่น ATM', true);
     const b = $('askOk'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังสร้าง PDF';
     try {
-      const blob = await SalesReport.pdf({ title, from: sum.from, to: sum.to, bills: sum.bills, stock: stockRows(SalesReport.aggregate(sum.bills)), shop: cat.settings.shop_name, by: me.display_name, printedAt: new Date().toLocaleString('th-TH') });
+      const blob = await SalesReport.pdf({ title, from: sum.from, to: sum.to, bills: sum.bills, stock: stockRows(SalesReport.aggregate(sum.bills)), shop: shopSettings().shop_name, by: me.display_name, printedAt: new Date().toLocaleString('th-TH') });
       const name = `สรุปยอดขาย-${title.replace(/[\\/:*?"<>|]/g, '')}-${sum.from}${sum.to !== sum.from ? '_' + sum.to : ''}.pdf`;
       const file = new File([blob], name, { type: 'application/pdf' });
       closeM('mAsk');
