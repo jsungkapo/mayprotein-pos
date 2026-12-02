@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.27">
+<link rel="stylesheet" href="styles.css?v=1.30">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -106,6 +106,15 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 #bulkBar .row1{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px}
 #bulkBar .row2{display:flex;gap:8px}
 #bulkBar .row2 .btn{flex:1}
+/* ---------- lot / วันหมดอายุ: น้อยกว่า 1 ปี = ส้ม, น้อยกว่า 6 เดือน = แดง ---------- */
+.exp{font-size:12px;font-weight:700;white-space:nowrap}
+.exp-ok{color:#2e7d32}.exp-orange{color:#e67700}.exp-red,.exp-expired{color:#d93025}
+.lotrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f2f5;font-size:14px}
+.lotrow .t{flex:1;min-width:0}
+.lotrow .t small{display:block;color:var(--muted);font-size:12px}
+.lotrow.done{opacity:.5}
+.lotrow button{flex:none}
+.explist .lotrow{cursor:pointer}
 /* ---------- คลังสินค้า: การ์ดคลัง + ฟอร์มใบย้าย ---------- */
 .whcards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:2px}
 .whcard{flex:0 0 auto;min-width:150px;background:#fff;border-radius:14px;border-top:4px solid var(--acc,#888);box-shadow:0 1px 3px #0001;padding:10px 12px;cursor:pointer;position:relative}
@@ -117,14 +126,15 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .trsel{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
 .trsel>div{flex:1;min-width:0}
 .trsel .swap{border:1px solid #dfe4ea;background:#fff;border-radius:10px;height:42px;width:42px;font-size:18px;flex:none}
-.tfr{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #f0f2f5}
+.tfr{display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #f0f2f5}
 .tfr input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--pink)}
 .tfr .nm{flex:1;min-width:0;font-size:14px;line-height:1.3}
 .tfr .nm small{display:block;color:var(--muted);font-size:11px}
+.tfr .have{flex:none;min-width:40px;text-align:right;font-size:15px;font-weight:800;color:#1b1f24;line-height:1.1;border:0;background:none;padding:2px 0;border-bottom:1px dashed #b8c2cc;border-radius:0}
+.tfr .have small{display:block;font-size:10px;font-weight:400;color:var(--muted)}
 .tfr .stp{opacity:.35;pointer-events:none}
 .tfr.on{background:#f6faff}
 .tfr.on .stp{opacity:1;pointer-events:auto}
-.tfr .mx{font-size:12px;border:0;background:none;color:var(--pink);padding:4px;flex:none}
 .tfbar{position:sticky;bottom:0;z-index:5;background:#fff;box-shadow:0 -6px 12px -8px #0003;margin:12px -4px -4px;padding:10px 4px max(6px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;border-top:1px solid #eef1f4}
 .tfbar span{flex:1;font-size:14px}
 .tfbar .btn{width:auto;flex:none;padding:12px 18px}
@@ -145,7 +155,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .trow .acts .btn{flex:1}
 .whsel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .whsel label{margin:0;white-space:nowrap}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.27 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.30 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
   <div class="who"><span id="whoName"></span><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
@@ -174,7 +184,8 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
     <div class="box" id="trForm">
       <b>🚚 สร้างใบย้ายสินค้า</b>
       <div class="trsel"><div><label>จากคลัง</label><select id="tfFrom"></select></div><button type="button" class="swap" id="tfSwap" title="สลับ">⇄</button><div><label>ไปคลัง</label><select id="tfTo"></select></div></div>
-      <div class="row" style="gap:6px;margin:10px 0 4px"><input id="tfQ" placeholder="🔍 ค้นหาสินค้าในคลังต้นทาง"><button type="button" class="btn sm line" id="tfAll" style="flex:none;width:auto;padding:8px 12px">เลือกทั้งหมด</button></div>
+      <div class="hint" style="margin-top:8px">ติ๊กสินค้าที่จะย้ายแล้วใส่จำนวน · แตะตัวเลข "มี" เพื่อย้ายทั้งหมด</div>
+      <div class="row" style="gap:6px;margin:6px 0 4px"><input id="tfQ" placeholder="🔍 ค้นหาสินค้าในคลังต้นทาง"><button type="button" class="btn sm line" id="tfAll" style="flex:none;width:auto;padding:8px 12px">เลือกทั้งหมด</button></div>
       <div id="tfList"></div>
       <label>หมายเหตุ</label><input id="tfNote" placeholder="(ถ้ามี) เช่น เติมของหน้าร้าน">
       <label class="chk"><input type="checkbox" id="tfNow"> ✅ ของถึงปลายทางแล้ว — รับเข้าทันที (ไม่ต้องกดยืนยันรับอีกรอบ)</label>
@@ -218,6 +229,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
     <div class="box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>สต็อกคงเหลือ</b><a onclick="load().then(renderStockTab)">↻ รีเฟรช</a></div>
       <div class="row" style="gap:6px;margin:8px 0"><select id="stWh" style="flex:none;width:44%"></select><input id="stQ" placeholder="🔍 ค้นหา"></div>
+      <div id="expBox"></div>
       <table id="stTable"></table>
       <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบเบิก</div>
     </div>
@@ -263,12 +275,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.27"></script>
-<script src="config.js?v=1.27"></script>
-<script src="api.js?v=1.27"></script>
-<script src="requisition.js?v=1.27"></script>
-<script src="stockcount.js?v=1.27"></script>
-<script src="receipt.js?v=1.27"></script>
+<script src="version.js?v=1.30"></script>
+<script src="config.js?v=1.30"></script>
+<script src="api.js?v=1.30"></script>
+<script src="requisition.js?v=1.30"></script>
+<script src="stockcount.js?v=1.30"></script>
+<script src="receipt.js?v=1.30"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -322,7 +334,7 @@ async function load() {
 }
 let prodViewSet = false;
 function renderAll() {
-  if (!prodViewSet) { prodViewSet = true; if (POS.pref('prod_view') === 'pkg') prodView('pkg'); } POS.showLogo && POS.showLogo(D.settings.logo_url || ''); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); }
+  if (!prodViewSet) { prodViewSet = true; if (POS.pref('prod_view') === 'pkg') prodView('pkg'); } POS.showLogo && POS.showLogo(headLogo()); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); }
 
 /* ---------- image picking ---------- */
 // รูปจะขึ้นตัวอย่างทันที แล้วอัปโหลดไป Google Drive เบื้องหลัง ปุ่มบันทึกจะรอให้อัปโหลดเสร็จก่อน
@@ -402,7 +414,7 @@ function renderProducts() {
     const st = p.has_variants ? vs.reduce((a, v) => a + v.stock_qty, 0) : p.stock_qty;
     const sel = bulk.on && bulk.ids.has(p.product_id);
     return `<div class="it ${p.active ? '' : 'off'} ${sel ? 'sel' : ''}" onclick="${bulk.on ? `bulkPick('${p.product_id}')` : `editProduct('${p.product_id}')`}">${bulk.on ? `<div class="ck">${sel ? '✓' : ''}</div>` : ''}<div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" onerror="POS.imgFix(this)">` : '📦'}</div>
-      <div class="t"><b>${esc(p.name)}${p.active ? '' : `<span class="tag ${st <= 0 ? 'bad' : ''}">${st <= 0 ? 'หมด · ปิดขาย' : 'ปิดขาย'}</span>`}</b><small>${esc(p.sku || '-')} · ${esc([p.category, p.subcategory].filter(Boolean).join(' › '))}${p.has_variants ? ` · ${vs.length} ตัวเลือก` : ''}</small></div>
+      <div class="t"><b>${esc(p.name)}${p.active ? '' : `<span class="tag ${st <= 0 ? 'bad' : ''}">${st <= 0 ? 'หมด · ปิดขาย' : 'ปิดขาย'}</span>`}</b><small>${esc(p.sku || '-')} · ${esc([p.category, p.subcategory].filter(Boolean).join(' › '))}${p.has_variants ? ` · ${vs.length} ตัวเลือก` : ''}</small>${(() => { const l = nearestLot(prodIds(p)); return l ? `<div>${expBadge(l)}</div>` : ''; })()}</div>
       <div class="r"><b>${money(p.price)}฿</b><br><small style="color:${st <= 0 ? 'var(--bad)' : 'var(--muted)'}">สต็อก ${st}</small></div></div>`;
   }).join('') || '<div class="empty">ยังไม่มีสินค้า</div>';
   bulk.shown = rows.map(p => p.product_id);
@@ -473,6 +485,7 @@ function editProduct(id, copy) {
       ${id ? `<div class="sec"><h4><span>ไซซ์ / สี (variation)</span><button class="btn sm line" onclick="editVariant('${id}')">+ เพิ่ม</button></h4>
         ${vs.map(v => `<div class="vrow" onclick="editVariant('${id}','${v.variant_id}')"><span>${esc(vLabel(v))} <small style="color:#888">${esc(v.sku)}</small>${v.active ? '' : '<span class="tag">ปิด</span>'}</span><span>${money(v.price == null ? p.price : v.price)}฿ · สต็อก ${v.stock_qty}</span></div>`).join('') || '<div class="hint">ไม่มี — ถ้าสินค้ามีไซซ์หรือสีให้เลือก (เช่น ถุงเท้า) ให้กดเพิ่ม แต่ละตัวเลือกจะมี SKU และสต็อกแยกกัน</div>'}
       </div>` : copyVars.length ? '' : '<div class="hint" style="margin-top:12px">บันทึกสินค้าก่อน แล้วจึงเพิ่มไซซ์/สีได้</div>'}
+      ${id ? `<div class="sec" id="lotSec">${lotSecHtml(id)}</div>` : ''}
       <br><button class="btn" id="fSave">บันทึก</button>
       ${id ? '<br><br><button class="btn line" id="fCopy">📄 คัดลอกเป็นสินค้าใหม่</button><br><br><button class="btn danger" id="fDel">🗑 ลบสินค้านี้</button>' : ''}
       <br><br><button class="btn g" onclick="closeM('mEdit')">ปิด</button>`;
@@ -667,6 +680,63 @@ function prodView(v) {
 }
 $('prodSeg').querySelectorAll('button').forEach(b => b.onclick = () => prodView(b.dataset.v));
 
+/* ---------- lot / วันหมดอายุ ---------- */
+const LOTS = () => D.lots || [];
+const EXP_ORANGE = 365, EXP_RED = 183;  // วัน: ต่ำกว่า 1 ปี = ส้ม, ต่ำกว่า 6 เดือน = แดง
+function expInfo(d) {
+  if (!d) return null;
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(d + 'T00:00:00') - t0) / 864e5);
+  const lvl = days < 0 ? 'expired' : days < EXP_RED ? 'red' : days < EXP_ORANGE ? 'orange' : 'ok';
+  const [y, m, dd] = d.split('-');
+  const left = days < 0 ? 'หมดอายุแล้ว' : days < 60 ? `เหลือ ${days} วัน` : `เหลือ ${Math.floor(days / 30.44)} เดือน`;
+  return { days, lvl, date: `${dd}/${m}/${y}`, left };
+}
+function expBadge(l, short) {
+  const e = l && expInfo(l.exp_date);
+  if (!e) return '';
+  return `<span class="exp exp-${e.lvl}">${e.lvl === 'expired' ? '⛔' : e.lvl === 'ok' ? '' : '⚠️ '}EXP ${e.date}${short ? '' : ' · ' + e.left}</span>`;
+}
+/** lot ที่ยังมีของ เรียงหมดอายุก่อน (ids = สินค้า/ตัวเลือก) */
+function lotsOf(ids, withDone) { ids = [].concat(ids); return LOTS().filter(l => ids.includes(l.item_id) && (withDone || l.status === 'active')).sort((a, b) => (a.exp_date || '9999') < (b.exp_date || '9999') ? -1 : 1); }
+const nearestLot = ids => lotsOf(ids).find(l => l.exp_date);
+const prodIds = p => [p.product_id, ...varsOf(p.product_id).map(v => v.variant_id)];
+
+/** ฟอร์มเพิ่ม/แก้ lot (เปิดซ้อนหน้าแก้สินค้า) */
+function editLot(productId, lotId) {
+  const p = P(productId), vs = varsOf(productId);
+  const l = lotId ? LOTS().find(x => x.lot_id === lotId) : { item_id: p.has_variants ? (vs[0] || {}).variant_id : productId, lot_no: '', exp_date: '', note: '', status: 'active' };
+  const el = $('subSheet');
+  el.innerHTML = `<h3>${lotId ? 'แก้ไข lot' : 'เพิ่ม lot'} · ${esc(p.name)}</h3>
+    ${p.has_variants ? `<label>ตัวเลือก</label><select id="ltItem">${vs.map(v => `<option value="${esc(v.variant_id)}" ${v.variant_id === l.item_id ? 'selected' : ''}>${esc(vLabel(v))}</option>`).join('')}</select>` : ''}
+    <label>เลข lot</label><input id="ltNo" value="${esc(l.lot_no)}" placeholder="เช่น 250315A" autocapitalize="characters">
+    <label>วันหมดอายุ (EXP)</label><input id="ltExp" type="date" value="${esc(l.exp_date)}">
+    <div id="ltPrev" style="margin-top:6px"></div>
+    <label>หมายเหตุ</label><input id="ltNote" value="${esc(l.note)}" placeholder="(ถ้ามี)">
+    ${lotId ? `<label class="chk"><input type="checkbox" id="ltDone" ${l.status === 'done' ? 'checked' : ''}> lot นี้ใช้หมดแล้ว (ไม่นับในสถานะวันหมดอายุ)</label>` : ''}
+    <br><button class="btn" id="ltOk">บันทึก</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
+  const prev = () => { $('ltPrev').innerHTML = expBadge({ exp_date: $('ltExp').value }); };
+  $('ltExp').oninput = prev; prev();
+  $('ltOk').onclick = async () => {
+    const b = $('ltOk'); busy(b, true);
+    try {
+      const r = await POS.call('saveLot', { lot_id: lotId || '', item_id: p.has_variants ? $('ltItem').value : productId, lot_no: $('ltNo').value.trim(), exp_date: $('ltExp').value, note: $('ltNote').value.trim(), status: lotId && $('ltDone').checked ? 'done' : 'active' });
+      D.lots = r.lots; closeM('mSub'); POS.toast('บันทึก lot แล้ว');
+      if ($('mEdit').classList.contains('on') && $('lotSec')) $('lotSec').innerHTML = lotSecHtml(productId);
+      renderProducts(); renderStockTab && renderStockTab();
+    } catch (e) { POS.toast(e.message, true); busy(b, false); }
+  };
+  $('mSub').classList.add('on');
+}
+function lotSecHtml(productId) {
+  const p = P(productId), all = lotsOf(prodIds(p), true);
+  const act = all.filter(l => l.status === 'active'), done = all.filter(l => l.status !== 'active');
+  const row = l => `<div class="lotrow ${l.status === 'active' ? '' : 'done'}" onclick="editLot('${productId}','${l.lot_id}')"><div class="t"><b>${l.lot_no ? 'Lot ' + esc(l.lot_no) : '(ไม่มีเลข lot)'}</b>${p.has_variants ? ` <small style="display:inline">· ${esc(itemName(l.item_id).replace(p.name, '').trim())}</small>` : ''}<small>${l.status === 'active' ? expBadge(l) || 'ไม่ได้ใส่วันหมดอายุ' : 'ใช้หมดแล้ว · EXP ' + esc(l.exp_date || '-')}${l.note ? ' · ' + esc(l.note) : ''}</small></div><span style="color:var(--muted)">›</span></div>`;
+  return `<h4><span>📅 Lot / วันหมดอายุ</span><button class="btn sm line" onclick="editLot('${productId}')">+ เพิ่ม lot</button></h4>
+    ${act.map(row).join('') || '<div class="hint">ยังไม่มี lot — กดเพิ่ม หรือใส่ตอนรับของด้วยใบเบิก · ใกล้หมดอายุ: ต่ำกว่า 1 ปี = <span class="exp exp-orange">สีส้ม</span>, ต่ำกว่า 6 เดือน = <span class="exp exp-red">สีแดง</span></div>'}
+    ${done.length ? `<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">lot ที่ใช้หมดแล้ว (${done.length})</summary>${done.map(row).join('')}</details>` : ''}`;
+}
+
 /* ---------- คลังสินค้า (ข้อมูล) ---------- */
 const WHS = () => D.warehouses || [];
 const whAct = () => WHS().filter(w => w.active);
@@ -808,7 +878,7 @@ function renderBoard() {   // ชื่อเดิม: เรียกจาก
     const ids = Object.keys(st).filter(id => st[id]);
     const tot = ids.reduce((t, id) => t + st[id], 0);
     return `<div class="whcard whacc-${esc(w.type)} ${w.warehouse_id === TF.from ? 'on' : ''}" data-wh="${esc(w.warehouse_id)}"><button class="ed" title="แก้ไขคลัง" data-ed="${esc(w.warehouse_id)}">⋯</button>
-      <b>${WH_ICON[w.type] || '📦'} ${esc(w.name)}</b><small>${ids.length} รายการ · ${money(tot)} ชิ้น${w.warehouse_id === D.default_warehouse ? '<br>⭐ คลังเริ่มต้นของ POS' : ''}</small></div>`;
+      <b>${WH_ICON[w.type] || '📦'} ${esc(w.name)}</b><small>${shopOf(w.shop_id) ? '🏪 ' + esc(shopOf(w.shop_id).label) + '<br>' : ''}${ids.length} รายการ · ${money(tot)} ชิ้น${w.warehouse_id === D.default_warehouse ? '<br>⭐ คลังเริ่มต้นของ POS' : ''}</small></div>`;
   }).join('') + `<div class="whcard add" onclick="editWh()">＋ เพิ่มคลัง</div>`;
   $('whCards').querySelectorAll('[data-wh]').forEach(c => c.onclick = e => {
     if (e.target.dataset.ed) return editWh(e.target.dataset.ed);
@@ -847,9 +917,9 @@ function renderTfList() {
     if (x.cat !== last) { html += `<div class="grp">${esc(x.cat)}</div>`; last = x.cat; }
     const on = TF.sel[x.id] > 0;
     html += `<div class="tfr ${on ? 'on' : ''}" data-id="${esc(x.id)}"><input type="checkbox" ${on ? 'checked' : ''}>
-      <div class="nm">${esc(x.name)}<small>${esc(x.sku || '')} · มี ${x.have}</small></div>
-      <div class="stp"><button type="button" data-s="-1">−</button><input type="number" inputmode="numeric" pattern="[0-9]*" value="${on ? TF.sel[x.id] : ''}" placeholder="0"><button type="button" data-s="1">+</button></div>
-      <button type="button" class="mx">ทั้งหมด</button></div>`;
+      <div class="nm">${esc(x.name)}<small>${esc(x.sku || '')}</small></div>
+      <button type="button" class="have" title="แตะเพื่อย้ายทั้งหมด"><small>มี</small>${x.have}</button>
+      <div class="stp"><button type="button" data-s="-1">−</button><input type="number" inputmode="numeric" pattern="[0-9]*" value="${on ? TF.sel[x.id] : ''}" placeholder="0"><button type="button" data-s="1">+</button></div></div>`;
   });
   $('tfList').innerHTML = html || `<div class="empty">${all.length ? 'ไม่พบสินค้า' : 'คลังนี้ยังไม่มีสินค้า'}</div>`;
   $('tfAll').textContent = show.length && show.every(x => TF.sel[x.id] > 0) ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด';
@@ -867,7 +937,7 @@ function renderTfList() {
     row.querySelector('.nm').onclick = () => set(TF.sel[id] ? 0 : 1);
     row.querySelectorAll('[data-s]').forEach(b => b.onclick = () => set((TF.sel[id] || 0) + +b.dataset.s));
     inp.onchange = () => set(inp.value);
-    row.querySelector('.mx').onclick = () => set(it.have);
+    row.querySelector('.have').onclick = () => set(TF.sel[id] === it.have ? 0 : it.have);  // แตะตัวเลข "มี" = ย้ายทั้งหมด
   });
   tfSummary();
 }
@@ -988,6 +1058,7 @@ function editWh(id) {
     <label>ชื่อคลัง *</label><input id="whN" value="${esc(w.name)}" placeholder="เช่น คลังหลัก, หน้าคลินิก, บูธ Fit Expo">
     <label>ประเภท</label><div class="seg" id="whT">${Object.keys(WH_TYPE).map(k => `<button type="button" data-k="${k}" class="${w.type === k ? 'on' : ''}">${WH_ICON[k]} ${WH_TYPE[k]}</button>`).join('')}</div>
     <label>หมายเหตุ</label><input id="whNote" value="${esc(w.note || '')}" placeholder="(ถ้ามี) เช่น ที่อยู่ ผู้ดูแล">
+    <label>ร้านค้า / บริษัท (ชื่อ QR รับเงิน ใบเสร็จ ตอนขายจากคลังนี้)</label><select id="whShop">${SHOPS().filter(x => x.active).map(x => `<option value="${esc(x.shop_id)}" ${x.shop_id === (w.shop_id || (SHOPS()[0] || {}).shop_id) ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="whDef" ${id && id === D.default_warehouse ? 'checked disabled' : ''}> ⭐ ตั้งเป็นคลังเริ่มต้นของ POS (เครื่องที่ยังไม่ได้เลือกคลัง)</label>
     ${id ? `<label class="chk"><input type="checkbox" id="whAct" ${w.active ? 'checked' : ''}> เปิดใช้งาน${n ? ` <small style="color:var(--muted)">(ปิดได้เมื่อย้ายสินค้าออกหมด — ตอนนี้มี ${n} รายการ)</small>` : ''}</label>` : ''}
     <br><button class="btn" id="whOk">บันทึก</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
@@ -997,7 +1068,7 @@ function editWh(id) {
     const name = $('whN').value.trim(); if (!name) return POS.toast('ใส่ชื่อคลัง', true);
     const b = $('whOk'); busy(b, true);
     try {
-      const r = await POS.call('saveWarehouse', { warehouse_id: id || '', name, type, note: $('whNote').value.trim(), active: id ? $('whAct').checked : true, make_default: $('whDef').checked && !$('whDef').disabled });
+      const r = await POS.call('saveWarehouse', { warehouse_id: id || '', name, type, note: $('whNote').value.trim(), shop_id: $('whShop').value, active: id ? $('whAct').checked : true, make_default: $('whDef').checked && !$('whDef').disabled });
       D.warehouses = r.warehouses; D.default_warehouse = r.default_warehouse;
       closeM('mSub'); POS.toast('บันทึกคลังแล้ว'); renderBoard(); whSelects();
       load().then(renderBoard);
@@ -1030,7 +1101,14 @@ function openCountDoc(c) {
 }
 
 /* ---------- stock in ---------- */
+function renderExpBox() {
+  const soon = LOTS().filter(l => l.status === 'active' && l.exp_date && expInfo(l.exp_date).days < EXP_ORANGE).sort((a, b) => a.exp_date < b.exp_date ? -1 : 1);
+  $('expBox').innerHTML = soon.length ? `<details class="box explist" style="background:#fff8f0;margin:0 0 8px" ${soon.some(l => expInfo(l.exp_date).lvl !== 'orange') ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">⚠️ ใกล้หมดอายุ / หมดอายุ ${soon.length} lot</summary>
+    ${soon.map(l => { const pid = P(l.item_id) ? l.item_id : (V(l.item_id) || {}).product_id; return `<div class="lotrow" onclick="editLot('${esc(pid)}','${esc(l.lot_id)}')"><div class="t"><b>${esc(itemName(l.item_id))}</b><small>${l.lot_no ? 'Lot ' + esc(l.lot_no) + ' · ' : ''}${expBadge(l)}</small></div><span style="color:var(--muted)">›</span></div>`; }).join('')}
+    <div class="hint">แตะเพื่อแก้ไข หรือติ๊ก "ใช้หมดแล้ว" เมื่อ lot นั้นไม่มีของเหลือ</div></details>` : '';
+}
 function renderStockTab() {
+  renderExpBox();
   const vw = $('stWh').value, a = countItems(vw || undefined), sel = $('stItem').value, q = $('stQ').value.trim().toLowerCase();
   const adj = countItems($('stAdjWh').value || undefined);
   if (!$('stEv').value) $('stEv').value = POS.pref('event') || D.settings.current_event || '';
@@ -1040,7 +1118,8 @@ function renderStockTab() {
   a.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q)).forEach(x => {
     if (x.cat !== last) { html += `<tr><td colspan="2" class="grp" style="padding-top:10px">${esc(x.cat)}</td></tr>`; last = x.cat; }
     const parts = vw ? '' : whAct().filter(w => whQty(w.warehouse_id, x.id)).map(w => `${esc(w.name)} ${whQty(w.warehouse_id, x.id)}`).join(' · ');
-    html += `<tr data-id="${esc(x.id)}" style="cursor:pointer${x.stock <= 0 ? ';color:var(--bad)' : ''}"><td>${esc(x.name)}${x.off ? ' <span class="tag">ปิดขาย</span>' : ''}${parts ? `<br><small style="color:var(--muted)">${parts}</small>` : ''}</td><td class="n"><b>${x.stock}</b></td></tr>`;
+    const nl = nearestLot(x.id);
+    html += `<tr data-id="${esc(x.id)}" style="cursor:pointer${x.stock <= 0 ? ';color:var(--bad)' : ''}"><td>${esc(x.name)}${x.off ? ' <span class="tag">ปิดขาย</span>' : ''}${parts ? `<br><small style="color:var(--muted)">${parts}</small>` : ''}${nl ? `<br>${expBadge(nl)}` : ''}</td><td class="n"><b>${x.stock}</b></td></tr>`;
   });
   $('stTable').innerHTML = html || '<tr><td class="empty">ยังไม่มีสินค้า</td></tr>';
   $('stTable').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => {
@@ -1099,6 +1178,7 @@ function keepReq() {
     l.custom = sel === '__custom';
     const nm = el.querySelector('[data-f=name]'); l.name = nm ? nm.value : '';
     l.qty_req = el.querySelector('[data-f=req]').value; l.qty_recv = el.querySelector('[data-f=recv]').value; l.note = el.querySelector('[data-f=note]').value;
+    const lt = el.querySelector('[data-f=lot]'), ex = el.querySelector('[data-f=exp]'); l.lot_no = lt ? lt.value.trim() : ''; l.exp_date = ex ? ex.value : '';
   });
 }
 function renderReqLines() {
@@ -1111,6 +1191,7 @@ function renderReqLines() {
       ${l.custom ? `<input data-f="name" value="${esc(l.name)}" placeholder="เช่น กระบอกเชค สีละ 3 กระบอก" style="margin-top:6px">` : ''}
       <div class="row"><div><label>จำนวนขอเบิก${it && it.unit ? ' (' + esc(it.unit) + ')' : ''}</label><input data-f="req" type="number" inputmode="numeric" value="${esc(l.qty_req)}"></div>
       <div><label>จำนวนที่ได้รับ</label><input data-f="recv" type="number" inputmode="numeric" value="${esc(l.qty_recv)}" placeholder="= ขอเบิก"></div></div>
+      ${l.custom ? '' : `<div class="row"><div><label>เลข lot</label><input data-f="lot" value="${esc(l.lot_no || '')}" placeholder="(ถ้ามี)" autocapitalize="characters"></div><div><label>วันหมดอายุ</label><input data-f="exp" type="date" value="${esc(l.exp_date || '')}"></div></div>`}
       <label>หมายเหตุ</label><input data-f="note" value="${esc(l.note)}" placeholder="เช่น ของเก่า 27"></div>`;
   }).join('');
   $('rqLines').querySelectorAll('select').forEach(sel => sel.onchange = () => { keepReq(); renderReqLines(); });
@@ -1132,7 +1213,7 @@ $('rqSave').onclick = async () => {
     POS.pref('dept', $('rqDept').value.trim()); POS.pref('event', $('rqAct').value.trim());
     const r = await POS.call('createRequisition', {
       warehouse_id: $('rqWh').value, doc_date: $('rqDate').value, department: $('rqDept').value.trim(), activity: $('rqAct').value.trim(), requester: $('rqBy').value.trim(), note: $('rqNote').value.trim(),
-      items: lines.map(l => ({ item_id: l.item_id, name: l.item_id ? '' : l.name.trim(), unit: '', qty_req: l.qty_req === '' ? '' : +l.qty_req, qty_recv: l.qty_recv === '' ? '' : +l.qty_recv, note: l.note.trim() }))
+      items: lines.map(l => ({ item_id: l.item_id, name: l.item_id ? '' : l.name.trim(), unit: '', qty_req: l.qty_req === '' ? '' : +l.qty_req, qty_recv: l.qty_recv === '' ? '' : +l.qty_recv, note: [l.note.trim(), l.lot_no ? 'Lot ' + l.lot_no : '', l.exp_date ? 'EXP ' + l.exp_date.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '), lot_no: l.lot_no || '', exp_date: l.exp_date || '' }))
     });
     const offNames = lines.filter(l => l.item_id && (countItems().find(x => x.id === l.item_id) || {}).off).map(l => itemName(l.item_id));
     POS.toast('บันทึกใบเบิก ' + r.requisition.req_id + ' แล้ว' + (offNames.length ? ' · สินค้าที่ยังปิดขายอยู่: ' + offNames.join(', ') + ' (เปิดได้ที่แท็บสินค้า)' : ''), !!offNames.length);
@@ -1295,55 +1376,99 @@ async function loadBugImg(img) {
 }
 function dataBlob(u) { const [h, b] = u.split(','); const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.slice(5).split(';')[0] }); }
 const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const SHOPS = () => D.shops || [];
+const shopOf = id => SHOPS().find(x => x.shop_id === id);
+/** โลโก้หัวหลังบ้าน = ร้านของคลังเริ่มต้น */
+function headLogo() { const sh = shopOf((whOf(D.default_warehouse) || {}).shop_id) || SHOPS()[0]; return (sh && sh.logo_url) || D.settings.logo_url || ''; }
+let shopEdit = null; // shop_id ที่กำลังแก้ ('' = ร้านใหม่)
 function renderSettings() {
   const s = { ...D.settings };
   const el = $('setBox');
-  const keep = () => ['shop_name', 'current_event', 'categories', 'subcategories', 'units', 'department', ...RC_KEYS].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
+  if (shopEdit === null || (shopEdit && !shopOf(shopEdit))) shopEdit = (SHOPS()[0] || {}).shop_id || '';
+  const src = shopEdit ? shopOf(shopEdit) : null;
+  // ข้อมูลร้านที่กำลังแก้ (ร้านใหม่: เริ่มจากค่าว่าง ใบเสร็จแสดงโลโก้)
+  const sh = src ? { ...src } : { shop_id: '', label: '', active: true, receipt_logo: 'on', receipt_qr: 'none' };
+  const usedBy = id => WHS().filter(w => w.shop_id === id);
+  const keepG = () => ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
+  const keepS = () => { if ($('sh_label')) sh.label = $('sh_label').value; ['shop_name', ...RC_KEYS].forEach(k => { if ($('s_' + k)) sh[k] = $('s_' + k).value; }); };
   const render = () => {
-    el.innerHTML = `<label>ชื่อร้าน</label><input id="s_shop_name" value="${esc(s.shop_name)}">
-      <label>ชื่องานเริ่มต้น (พนักงานเปลี่ยนในเครื่องตัวเองได้)</label><input id="s_current_event" value="${esc(s.current_event)}">
-      <label>หมวดหมู่ (คั่นด้วย ,)</label><input id="s_categories" value="${esc(s.categories)}">
-      <label>หมวดย่อย (คั่นด้วย ,)</label><input id="s_subcategories" value="${esc(s.subcategories)}">
-      <label>หน่วย (คั่นด้วย ,)</label><input id="s_units" value="${esc(s.units)}">
-      <label>แผนก (ใช้ในใบเบิก)</label><input id="s_department" value="${esc(s.department || '')}">
-      <div class="sec" id="logoSec"><h4>โลโก้ร้าน (มุมซ้ายบน)</h4>${imgBlock(s.logo_url, '🏷️', 'qr', 'รูปโลโก้')}<div class="hint">แนะนำไฟล์ PNG พื้นหลังโปร่งใส แสดงทั้งหน้าขายและหลังบ้าน</div></div>
-      <div class="sec" id="qrSec"><h4>QR พร้อมเพย์</h4>${imgBlock(s.promptpay_qr_image_url, '📱', 'qr')}</div>
-      <div class="sec" id="rcSec"><h4>ใบเสร็จ</h4>
-        <label>ชื่อบนใบเสร็จ (ชื่อร้าน / บริษัท)</label><input id="s_receipt_name" value="${esc(s.receipt_name || '')}" placeholder="${esc(s.shop_name || '')}">
-        <label>ที่อยู่</label><textarea id="s_receipt_address" rows="2">${esc(s.receipt_address || '')}</textarea>
-        <div class="row"><div><label>เบอร์โทร</label><input id="s_receipt_phone" inputmode="tel" value="${esc(s.receipt_phone || '')}"></div>
-        <div><label>เลขประจำตัวผู้เสียภาษี</label><input id="s_receipt_tax_id" inputmode="numeric" maxlength="20" value="${esc(s.receipt_tax_id || '')}"></div></div>
-        <label>แสดงโลโก้บนใบเสร็จ</label><select id="s_receipt_logo"><option value="on">แสดง</option><option value="off">ไม่แสดง</option></select>
-        <label>ข้อความท้ายใบเสร็จ</label><textarea id="s_receipt_footer" rows="2" placeholder="เช่น ขอบคุณที่อุดหนุนค่ะ">${esc(s.receipt_footer || '')}</textarea>
-        <label>QR ท้ายใบเสร็จ</label><select id="s_receipt_qr"><option value="none">ไม่ใส่</option><option value="payment">QR รับเงิน (พร้อมเพย์ ด้านล่าง)</option><option value="custom">อัปโหลด QR เอง (เช่น LINE / IG / Facebook)</option></select>
-        <div id="rcQrBox" style="${s.receipt_qr === 'custom' ? '' : 'display:none'}"><div style="margin-top:8px">${imgBlock(s.receipt_qr_url, '🔳', 'qr', 'QR โซเชียล / LINE OA / เว็บไซต์')}</div></div>
-        <div id="rcLblBox" style="${s.receipt_qr && s.receipt_qr !== 'none' ? '' : 'display:none'}"><label>ข้อความใต้ QR</label><input id="s_receipt_qr_label" value="${esc(s.receipt_qr_label || '')}" placeholder="เช่น สแกนเพิ่มเพื่อน LINE รับโปรโมชั่น"></div>
-        <button class="btn sm line" id="rcPrev" style="margin-top:12px">👀 ดูตัวอย่างใบเสร็จ</button>
-        <div id="rcPrevBox" style="margin-top:10px"></div>
+    el.innerHTML = `
+      <div class="sec" style="margin-top:0"><h4>🏪 ร้านค้า / บริษัท</h4>
+        <div class="hint" style="margin-bottom:8px">แต่ละร้านมีชื่อ โลโก้ QR รับเงิน และใบเสร็จของตัวเอง แล้วเลือกว่าคลัง/จุดขายไหนใช้ร้านไหน เช่น หน้าคลินิก = บริษัท A, ออกบูธ = บริษัท B</div>
+        <div class="seg" id="shSeg" style="flex-wrap:wrap">${SHOPS().map(x => `<button type="button" data-sh="${esc(x.shop_id)}" class="${x.shop_id === shopEdit ? 'on' : ''}">${esc(x.label)}${x.active ? '' : ' (ปิด)'}</button>`).join('')}<button type="button" data-sh="" class="${shopEdit === '' ? 'on' : ''}">＋ เพิ่มร้าน</button></div>
+        <div class="box" style="margin-top:10px;background:#f9fbfd">
+          <label>ชื่อเรียกร้าน (ใช้ในระบบ) *</label><input id="sh_label" value="${esc(sh.label)}" placeholder="เช่น บริษัท A / หน้าคลินิก">
+          <label>ชื่อร้านบนหน้าจอขาย</label><input id="s_shop_name" value="${esc(sh.shop_name || '')}" placeholder="เช่น MayProtein">
+          <label>ใช้กับคลัง / จุดขาย</label>
+          <div id="shWh">${whAct().map(w => { const cur = shopOf(w.shop_id); return `<label class="chk"><input type="checkbox" value="${esc(w.warehouse_id)}" ${w.shop_id === sh.shop_id && sh.shop_id ? 'checked disabled' : ''}> ${WH_ICON[w.type] || ''} ${esc(w.name)}${cur && cur.shop_id !== sh.shop_id ? ` <small style="color:var(--muted)">(ตอนนี้ใช้ ${esc(cur.label)})</small>` : ''}</label>`; }).join('') || '<div class="hint">ยังไม่มีคลัง</div>'}</div>
+          <div class="hint">ติ๊กเพื่อย้ายจุดขายมาใช้ร้านนี้ (จุดขายหนึ่งใช้ได้ร้านเดียว ถ้าจะเปลี่ยนไปร้านอื่น ให้ไปติ๊กที่ร้านนั้น)</div>
+          <div class="sec" id="logoSec"><h4>โลโก้ร้าน</h4>${imgBlock(sh.logo_url, '🏷️', 'qr', 'รูปโลโก้')}<div class="hint">แนะนำไฟล์ PNG พื้นหลังโปร่งใส แสดงมุมซ้ายบนหน้าขาย และบนใบเสร็จ</div></div>
+          <div class="sec" id="qrSec"><h4>QR รับเงิน (โอน / พร้อมเพย์)</h4>${imgBlock(sh.promptpay_qr_image_url, '📱', 'qr')}<div class="hint">ลูกค้าจะเห็น QR นี้ตอนเลือกจ่ายแบบโอน ที่จุดขายที่ใช้ร้านนี้</div></div>
+          <div class="sec" id="rcSec"><h4>ใบเสร็จ</h4>
+            <label>ชื่อบนใบเสร็จ (ชื่อร้าน / บริษัท)</label><input id="s_receipt_name" value="${esc(sh.receipt_name || '')}" placeholder="${esc(sh.shop_name || '')}">
+            <label>ที่อยู่</label><textarea id="s_receipt_address" rows="2">${esc(sh.receipt_address || '')}</textarea>
+            <div class="row"><div><label>เบอร์โทร</label><input id="s_receipt_phone" inputmode="tel" value="${esc(sh.receipt_phone || '')}"></div>
+            <div><label>เลขประจำตัวผู้เสียภาษี</label><input id="s_receipt_tax_id" inputmode="numeric" maxlength="20" value="${esc(sh.receipt_tax_id || '')}"></div></div>
+            <label>แสดงโลโก้บนใบเสร็จ</label><select id="s_receipt_logo"><option value="on">แสดง</option><option value="off">ไม่แสดง</option></select>
+            <label>ข้อความท้ายใบเสร็จ</label><textarea id="s_receipt_footer" rows="2" placeholder="เช่น ขอบคุณที่อุดหนุนค่ะ">${esc(sh.receipt_footer || '')}</textarea>
+            <label>QR ท้ายใบเสร็จ</label><select id="s_receipt_qr"><option value="none">ไม่ใส่</option><option value="payment">QR รับเงินของร้านนี้</option><option value="custom">อัปโหลด QR เอง (เช่น LINE / IG / Facebook)</option></select>
+            <div id="rcQrBox" style="${sh.receipt_qr === 'custom' ? '' : 'display:none'}"><div style="margin-top:8px">${imgBlock(sh.receipt_qr_url, '🔳', 'qr', 'QR โซเชียล / LINE OA / เว็บไซต์')}</div></div>
+            <div id="rcLblBox" style="${sh.receipt_qr && sh.receipt_qr !== 'none' ? '' : 'display:none'}"><label>ข้อความใต้ QR</label><input id="s_receipt_qr_label" value="${esc(sh.receipt_qr_label || '')}" placeholder="เช่น สแกนเพิ่มเพื่อน LINE รับโปรโมชั่น"></div>
+            <button class="btn sm line" id="rcPrev" style="margin-top:12px">👀 ดูตัวอย่างใบเสร็จ</button>
+            <div id="rcPrevBox" style="margin-top:10px"></div>
+          </div>
+          ${sh.shop_id ? `<label class="chk" style="margin-top:10px"><input type="checkbox" id="sh_active" ${sh.active ? 'checked' : ''}> เปิดใช้งานร้านนี้${usedBy(sh.shop_id).length ? ` <small style="color:var(--muted)">(ปิดได้เมื่อไม่มีจุดขายใช้อยู่)</small>` : ''}</label>` : ''}
+          <br><button class="btn" id="shSave">${sh.shop_id ? 'บันทึกร้าน ' + esc(sh.label) : 'เพิ่มร้านนี้'}</button>
+        </div>
       </div>
-      <br><button class="btn" id="sSave">บันทึกการตั้งค่า</button>
+      <div class="sec"><h4>⚙️ ตั้งค่าทั่วไป</h4>
+        <label>ชื่องานเริ่มต้น (พนักงานเปลี่ยนในเครื่องตัวเองได้)</label><input id="s_current_event" value="${esc(s.current_event)}">
+        <label>หมวดหมู่ (คั่นด้วย ,)</label><input id="s_categories" value="${esc(s.categories)}">
+        <label>หมวดย่อย (คั่นด้วย ,)</label><input id="s_subcategories" value="${esc(s.subcategories)}">
+        <label>หน่วย (คั่นด้วย ,)</label><input id="s_units" value="${esc(s.units)}">
+        <label>แผนก (ใช้ในใบเบิก)</label><input id="s_department" value="${esc(s.department || '')}">
+        <br><button class="btn" id="sSave">บันทึกการตั้งค่าทั่วไป</button>
+      </div>
       <div class="sec"><h4>อัปเดตระบบ</h4><div class="hint" style="margin-bottom:8px">ปกติระบบอัปเดตเองภายใน 5–10 นาทีหลังมีการแก้ไข กดปุ่มนี้ถ้าอยากได้เวอร์ชันล่าสุดทันที (หรือกด 🔄 มุมขวาบน)</div>
       <button class="btn line" onclick="POS.updateSystem(this)">🔄 อัปเดตระบบเป็นเวอร์ชันล่าสุด</button></div>
       ${versionHtml()}`;
     renderBugs();
-    bindImg($('qrSec'), () => s.promptpay_qr_image_url, (u, re) => { if (re === false) { s.promptpay_qr_image_url = u; return; } keep(); s.promptpay_qr_image_url = u; render(); }, 'qr');
-    $('s_receipt_logo').value = s.receipt_logo || 'on';
-    $('s_receipt_qr').value = s.receipt_qr || 'none';
+    el.querySelectorAll('#shSeg [data-sh]').forEach(b => b.onclick = () => { keepG(); shopEdit = b.dataset.sh; renderSettings(); });
+    bindImg($('qrSec'), () => sh.promptpay_qr_image_url, (u, re) => { if (re === false) { sh.promptpay_qr_image_url = u; return; } keepG(); keepS(); sh.promptpay_qr_image_url = u; render(); }, 'qr');
+    $('s_receipt_logo').value = sh.receipt_logo || 'on';
+    $('s_receipt_qr').value = sh.receipt_qr || 'none';
     $('s_receipt_qr').onchange = () => { const v = $('s_receipt_qr').value; $('rcQrBox').style.display = v === 'custom' ? '' : 'none'; $('rcLblBox').style.display = v !== 'none' ? '' : 'none'; };
-    bindImg($('rcQrBox'), () => s.receipt_qr_url, (u, re) => { if (re === false) { s.receipt_qr_url = u; return; } keep(); s.receipt_qr_url = u; render(); }, 'qr');
+    bindImg($('rcQrBox'), () => sh.receipt_qr_url, (u, re) => { if (re === false) { sh.receipt_qr_url = u; return; } keepG(); keepS(); sh.receipt_qr_url = u; render(); }, 'qr');
+    bindImg($('logoSec'), () => sh.logo_url, (u, re) => { if (re === false) { sh.logo_url = u; return; } keepG(); keepS(); sh.logo_url = u; render(); }, 'logo');
     $('rcPrev').onclick = async () => {
-      keep(); const b = $('rcPrev'); busy(b, true);
-      try { const c = await Receipt.render(Receipt.SAMPLE, s); c.style.cssText = 'width:100%;max-width:360px;display:block;margin:0 auto;box-shadow:0 2px 8px #0003;border-radius:4px'; $('rcPrevBox').innerHTML = ''; $('rcPrevBox').appendChild(c); }
+      keepS(); const b = $('rcPrev'); busy(b, true);
+      try { const c = await Receipt.render(Receipt.SAMPLE, Object.assign({}, s, sh)); c.style.cssText = 'width:100%;max-width:360px;display:block;margin:0 auto;box-shadow:0 2px 8px #0003;border-radius:4px'; $('rcPrevBox').innerHTML = ''; $('rcPrevBox').appendChild(c); }
       catch (e) { POS.toast(e.message, true); }
       busy(b, false, '👀 ดูตัวอย่างใบเสร็จ');
     };
-    bindImg($('logoSec'), () => s.logo_url, (u, re) => { if (re === false) { s.logo_url = u; return; } keep(); s.logo_url = u; render(); }, 'logo');
-    $('sSave').onclick = async () => {
-      keep(); const b = $('sSave'); busy(b, true);
+    $('shSave').onclick = async () => {
+      keepS(); const b = $('shSave');
+      if (!sh.label.trim()) return POS.toast('ใส่ชื่อเรียกร้าน', true);
+      busy(b, true);
       await waitUploads(b);
-      if (isTemp(s.promptpay_qr_image_url) || isTemp(s.logo_url) || isTemp(s.receipt_qr_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false, 'บันทึกการตั้งค่า'); return; }
-      try { const r = await POS.call('saveSettings', s); D.settings = r.settings; POS.showLogo && POS.showLogo(r.settings.logo_url || ''); POS.toast('บันทึกแล้ว'); busy(b, false); }
-      catch (e) { POS.toast(e.message, true); busy(b, false); }
+      if (isTemp(sh.promptpay_qr_image_url) || isTemp(sh.logo_url) || isTemp(sh.receipt_qr_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false); return; }
+      const data = {}; SHOP_KEYS.forEach(k => data[k] = sh[k] || '');
+      const whs = [...el.querySelectorAll('#shWh input:checked:not(:disabled)')].map(x => x.value);
+      try {
+        const r = await POS.call('saveShop', { shop_id: sh.shop_id, label: sh.label.trim(), active: sh.shop_id ? $('sh_active').checked : true, data, warehouses: whs });
+        D.shops = r.shops; D.warehouses = r.warehouses;
+        if (!sh.shop_id) shopEdit = r.shops[r.shops.length - 1].shop_id;
+        POS.toast('บันทึกร้านแล้ว'); POS.showLogo && POS.showLogo(headLogo());
+        renderSettings(); renderBoard && $('p-wh').classList.contains('on') && renderBoard();
+      } catch (e) { POS.toast(e.message, true); busy(b, false); }
+    };
+    $('sSave').onclick = async () => {
+      keepG(); const b = $('sSave'); busy(b, true);
+      try {
+        const g = {}; ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => g[k] = s[k]);
+        const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast('บันทึกแล้ว'); busy(b, false);
+      } catch (e) { POS.toast(e.message, true); busy(b, false); }
     };
   };
   render();

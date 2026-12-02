@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.30">
+<link rel="stylesheet" href="styles.css?v=1.31">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -199,7 +199,13 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
   </div>
   <div class="page" id="p-stock">
     <div class="box">
-      <b>📋 ใบเบิกสินค้า (เพิ่มสต็อกเข้าระบบ)</b>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🧾 รับสินค้าเข้าคลัง (ซื้อเข้า)</b><a onclick="loadGrs()">↻</a></div>
+      <div class="hint" style="margin:4px 0 8px">สินค้าที่ซื้อเข้ามาใหม่: ซื้อจากใคร บิลเลขที่ไหน จำนวน ราคาทุน lot / วันหมดอายุ → เพิ่มสต็อกเข้าคลังที่เลือก</div>
+      <button class="btn" onclick="openGr()">+ สร้างใบรับสินค้าเข้า</button>
+      <div id="grList" style="margin-top:10px"></div>
+    </div>
+    <div class="box">
+      <b>📋 ใบเบิกสินค้า</b>
       <div class="whsel" style="margin-top:8px"><label>เข้าคลัง</label><select id="rqWh"></select></div>
       <div class="row"><div><label>วันที่</label><input type="date" id="rqDate"></div><div><label>แผนก</label><input id="rqDept" placeholder="เช่น Protein"></div></div>
       <label>เพื่อในกิจกรรม / งาน *</label><input id="rqAct" placeholder="เช่น ATM, Bangkok Fit Expo">
@@ -275,12 +281,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.30"></script>
-<script src="config.js?v=1.30"></script>
-<script src="api.js?v=1.30"></script>
-<script src="requisition.js?v=1.30"></script>
-<script src="stockcount.js?v=1.30"></script>
-<script src="receipt.js?v=1.30"></script>
+<script src="version.js?v=1.31"></script>
+<script src="config.js?v=1.31"></script>
+<script src="api.js?v=1.31"></script>
+<script src="requisition.js?v=1.31"></script>
+<script src="stockcount.js?v=1.31"></script>
+<script src="receipt.js?v=1.31"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -310,7 +316,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.t));
   if (b.dataset.t === 'users') load();
-  if (b.dataset.t === 'stock') { renderStockTab(); initReq(); loadReqs(); load().then(() => { renderStockTab(); if (rq.lines.every(l => !l.item_id && !l.custom)) renderReqLines(); }); }
+  if (b.dataset.t === 'stock') { renderStockTab(); initReq(); loadReqs(); loadGrs(); load().then(() => { renderStockTab(); if (rq.lines.every(l => !l.item_id && !l.custom)) renderReqLines(); }); }
   if (b.dataset.t === 'count') { renderCount(); load().then(renderCount); loadCounts(); }
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
@@ -1076,6 +1082,132 @@ function editWh(id) {
   };
   $('mSub').classList.add('on');
   setTimeout(() => $('whN').focus(), 50);
+}
+
+/* ---------- ใบรับสินค้าเข้าคลัง (ซื้อเข้า) ---------- */
+const GR_KEY = 'pos_gr_draft';
+let GRS = null, SUPS = [];
+const grBlank = () => ({ item_id: '', qty: '', unit_cost: '', lot_no: '', exp_date: '' });
+let gr = (() => { try { return JSON.parse(localStorage.getItem(GR_KEY) || 'null'); } catch (e) { return null; } })();
+const saveGr = () => { try { localStorage.setItem(GR_KEY, JSON.stringify(gr)); } catch (e) {} };
+function grNew() {
+  const main = whAct().find(w => w.type === 'main') || whOf(D.default_warehouse) || whAct()[0] || {};
+  return { warehouse_id: main.warehouse_id || '', supplier: '', bill_no: '', bill_date: '', doc_date: today(), discount: '', vat: '', note: '', update_cost: true, bill_image: '', lines: [grBlank()] };
+}
+function today() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+/** ต้นทุนเดิมของสินค้า (ตัวเลือกไซซ์/สีใช้ต้นทุนของสินค้าหลัก) */
+const costOf = id => { const p = P(id) || P((V(id) || {}).product_id); return p ? +p.cost || 0 : 0; };
+const m2 = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function grSums() {
+  const sub = gr.lines.reduce((t, l) => t + (+l.qty || 0) * (+l.unit_cost || 0), 0);
+  const total = sub - (+gr.discount || 0) + (+gr.vat || 0);
+  return { sub, total };
+}
+function openGr() {
+  if (!gr || !gr.lines) gr = grNew();
+  const el = $('subSheet');
+  const items = countItems();
+  const keep = () => {
+    ['warehouse_id', 'supplier', 'bill_no', 'bill_date', 'doc_date', 'discount', 'vat', 'note'].forEach(k => { const x = $('gr_' + k); if (x) gr[k] = x.value; });
+    gr.update_cost = $('gr_upd').checked;
+    el.querySelectorAll('.grl').forEach((row, i) => { const l = gr.lines[i]; if (!l) return; row.querySelectorAll('[data-f]').forEach(x => l[x.dataset.f] = x.value); });
+    saveGr();
+  };
+  const sums = () => {
+    keep();
+    el.querySelectorAll('.grl').forEach((row, i) => { const l = gr.lines[i]; row.querySelector('.lt').textContent = m2((+l.qty || 0) * (+l.unit_cost || 0)); });
+    const s = grSums();
+    $('grSub').textContent = m2(s.sub); $('grTot').textContent = m2(s.total);
+  };
+  const render = () => {
+    el.innerHTML = `<h3>🧾 ใบรับสินค้าเข้าคลัง (ซื้อเข้า)</h3>
+      <label>รับเข้าคลัง</label><select id="gr_warehouse_id">${whOptions(gr.warehouse_id)}</select>
+      <label>ผู้ขาย / ซัพพลายเออร์ *</label><input id="gr_supplier" list="grSupList" value="${esc(gr.supplier)}" placeholder="เช่น บริษัท ผลิตโปรตีน จำกัด"><datalist id="grSupList">${SUPS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <div class="row"><div><label>เลขที่บิล / ใบกำกับ</label><input id="gr_bill_no" value="${esc(gr.bill_no)}" placeholder="เช่น INV-2612-001"></div><div><label>วันที่บิล</label><input id="gr_bill_date" type="date" value="${esc(gr.bill_date)}"></div></div>
+      <label>วันที่รับของ</label><input id="gr_doc_date" type="date" value="${esc(gr.doc_date)}">
+      <div class="sec"><h4>รายการสินค้า</h4>
+      ${gr.lines.map((l, i) => `<div class="rqline grl"><div style="display:flex;gap:6px;align-items:center"><select data-f="item_id" style="flex:1"><option value="">— เลือกสินค้า —</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === l.item_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${gr.lines.length > 1 ? `<button class="x" data-rm="${i}" style="border:0;background:none;font-size:20px;color:var(--muted)">✕</button>` : ''}</div>
+        <div class="row"><div><label>จำนวน</label><input data-f="qty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(l.qty)}"></div><div><label>ราคาทุน/หน่วย</label><input data-f="unit_cost" type="number" inputmode="decimal" step="0.01" value="${esc(l.unit_cost)}"></div><div style="flex:.8"><label>รวม</label><div class="lt" style="padding:10px 0;font-weight:700;text-align:right">0.00</div></div></div>
+        <div class="row"><div><label>เลข lot</label><input data-f="lot_no" value="${esc(l.lot_no)}" placeholder="(ถ้ามี)" autocapitalize="characters"></div><div><label>วันหมดอายุ</label><input data-f="exp_date" type="date" value="${esc(l.exp_date)}"></div></div></div>`).join('')}
+      <button class="btn sm line" id="grAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
+      <div class="row" style="margin-top:8px"><div><label>ส่วนลด (บาท)</label><input id="gr_discount" type="number" inputmode="decimal" value="${esc(gr.discount)}" placeholder="0"></div><div><label>VAT (บาท) <a id="grVat" style="font-weight:400">คิด 7%</a></label><input id="gr_vat" type="number" inputmode="decimal" value="${esc(gr.vat)}" placeholder="0"></div></div>
+      <div class="box" style="background:#f7f9fb;margin-top:10px"><div style="display:flex;justify-content:space-between"><span>รวมเป็นเงิน</span><b id="grSub">0.00</b></div><div style="display:flex;justify-content:space-between;font-size:18px;margin-top:4px"><b>ยอดสุทธิ</b><b id="grTot">0.00</b></div></div>
+      <label>รูปบิล / ใบกำกับ (ถ้ามี)</label><div style="display:flex;gap:10px;align-items:center">${gr.bill_image ? `<img src="data:image/jpeg;base64,${gr.bill_image}" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : ''}<button class="btn sm line" id="grPic" style="width:auto;padding:8px 14px">${gr.bill_image ? 'เปลี่ยนรูป' : '📷 ถ่าย / เลือกรูปบิล'}</button>${gr.bill_image ? '<a id="grPicX">ลบรูป</a>' : ''}<input type="file" id="grFile" accept="image/*" style="display:none"></div>
+      <label>หมายเหตุ</label><input id="gr_note" value="${esc(gr.note)}" placeholder="(ถ้ามี)">
+      <label class="chk"><input type="checkbox" id="gr_upd" ${gr.update_cost ? 'checked' : ''}> อัปเดตต้นทุนสินค้าเป็นราคาทุนในใบนี้</label>
+      <br><button class="btn" id="grSave">บันทึกรับเข้า + สร้าง PDF</button><br><br>
+      <div class="row"><button class="btn g" onclick="closeM('mSub')">ปิด (เก็บที่กรอกไว้)</button><button class="btn g" id="grClear">ล้างฟอร์ม</button></div>`;
+    el.querySelectorAll('input,select').forEach(x => x.addEventListener('input', sums));
+    el.querySelectorAll('.grl [data-f=item_id]').forEach((sel, i) => sel.onchange = () => { keep(); const l = gr.lines[i]; if (l.item_id && !l.unit_cost) l.unit_cost = costOf(l.item_id) || ''; saveGr(); render(); });
+    el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); gr.lines.splice(+b.dataset.rm, 1); saveGr(); render(); });
+    $('grAdd').onclick = () => { keep(); gr.lines.push(grBlank()); saveGr(); render(); };
+    $('grVat').onclick = () => { keep(); const s = grSums(); gr.vat = Math.round((s.sub - (+gr.discount || 0)) * 7) / 100; saveGr(); render(); };
+    $('grPic').onclick = () => $('grFile').click();
+    $('grFile').onchange = async () => { const f = $('grFile').files[0]; if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
+    if ($('grPicX')) $('grPicX').onclick = () => { keep(); gr.bill_image = ''; saveGr(); render(); };
+    $('grClear').onclick = async () => { if (!await confirmBox('ล้างฟอร์มใบรับสินค้า?', 'ที่กรอกไว้จะหายทั้งหมด', 'ล้าง', true)) return; gr = grNew(); saveGr(); render(); };
+    $('grSave').onclick = grSave;
+    sums();
+  };
+  const grSave = async () => {
+    keep();
+    const lines = gr.lines.filter(l => l.item_id);
+    if (!gr.supplier.trim()) return POS.toast('ใส่ชื่อผู้ขาย', true);
+    if (!lines.length) return POS.toast('เลือกสินค้าอย่างน้อย 1 รายการ', true);
+    if (lines.some(l => !(+l.qty > 0))) return POS.toast('ใส่จำนวนให้ครบทุกรายการ', true);
+    const s = grSums();
+    const msg = `${gr.supplier}${gr.bill_no ? ' · บิล ' + gr.bill_no : ''}\nเข้า ${whName(gr.warehouse_id)}\n\n` + lines.map(l => `• ${itemName(l.item_id)} +${l.qty}${+l.unit_cost ? ' @' + m2(l.unit_cost) : ''}${l.lot_no ? ' · Lot ' + l.lot_no : ''}`).join('\n') + `\n\nยอดสุทธิ ${m2(s.total)} บาท`;
+    if (!await confirmBox('บันทึกรับสินค้าเข้าคลัง?', msg, 'บันทึก')) return;
+    const b = $('grSave'); busy(b, true);
+    try {
+      const r = await POS.call('createPurchase', { warehouse_id: gr.warehouse_id, supplier: gr.supplier.trim(), bill_no: gr.bill_no.trim(), bill_date: gr.bill_date, doc_date: gr.doc_date,
+        discount: +gr.discount || 0, vat: +gr.vat || 0, note: gr.note.trim(), update_cost: gr.update_cost, bill_image: gr.bill_image,
+        items: lines.map(l => ({ item_id: l.item_id, qty: +l.qty, unit_cost: +l.unit_cost || 0, lot_no: l.lot_no.trim(), exp_date: l.exp_date })) }, { timeout: 60000 });
+      gr = grNew(); saveGr(); closeM('mSub');
+      POS.toast(`บันทึก ${r.purchase.gr_id} แล้ว · เข้า ${r.purchase.warehouse_name}` + (r.cost_changed.length ? ` · ปรับต้นทุน ${r.cost_changed.length} รายการ` : ''));
+      GRS = [r.purchase].concat(GRS || []); if (!SUPS.includes(r.purchase.supplier)) SUPS.push(r.purchase.supplier);
+      renderGrs(); await load(); renderStockTab();
+      openGrDoc(r.purchase);
+    } catch (e) { POS.toast(e.message, true); busy(b, false); }
+  };
+  render();
+  $('mSub').classList.add('on');
+  el.scrollTop = 0;
+}
+async function loadGrs() {
+  try { const r = await POS.call('listPurchases'); GRS = r.purchases; SUPS = r.suppliers; renderGrs(); }
+  catch (e) { $('grList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderGrs() {
+  if (!GRS) return;
+  $('grList').innerHTML = GRS.slice(0, 15).map(g => `<div class="trow"><div class="t1"><b>${esc(g.gr_id)} · ${esc(g.supplier)}</b>${g.status === 'cancelled' ? '<span class="tag">✖ ยกเลิก</span>' : `<b>${m2(g.total)}฿</b>`}</div>
+    <div class="its">${g.bill_no ? 'บิล ' + esc(g.bill_no) + ' · ' : ''}เข้า ${whPill(g.warehouse_id)} · ${esc(g.doc_date.split('-').reverse().join('/'))}</div>
+    <div class="its" style="color:#777">${g.items.map(i => `${esc(i.name)} ×${i.qty}`).join(' · ')}</div>
+    <div class="acts"><button class="btn sm line" data-gdoc="${esc(g.gr_id)}">📄 PDF</button>${g.has_bill ? `<button class="btn sm line" data-gbill="${esc(g.gr_id)}">🧾 รูปบิล</button>` : ''}${g.status !== 'cancelled' ? `<button class="btn sm danger" style="flex:none;width:auto;padding:8px 12px" data-gcx="${esc(g.gr_id)}">ยกเลิก</button>` : ''}</div></div>`).join('') || '<div class="empty">ยังไม่มีใบรับสินค้า</div>';
+  const G = id => GRS.find(x => x.gr_id === id);
+  $('grList').querySelectorAll('[data-gdoc]').forEach(b => b.onclick = () => openGrDoc(G(b.dataset.gdoc)));
+  $('grList').querySelectorAll('[data-gbill]').forEach(b => b.onclick = async () => {
+    busy(b, true);
+    try { const r = await POS.call('getPurchaseBill', { gr_id: b.dataset.gbill }); const w = window.open(); if (w) w.document.write(`<img src="data:${r.mime};base64,${r.data}" style="max-width:100%">`); else POS.toast('เบราว์เซอร์บล็อกหน้าต่างใหม่', true); }
+    catch (e) { POS.toast(e.message, true); }
+    busy(b, false, '🧾 รูปบิล');
+  });
+  $('grList').querySelectorAll('[data-gcx]').forEach(b => b.onclick = () => {
+    const g = G(b.dataset.gcx), el = $('subSheet');
+    el.innerHTML = `<h3>ยกเลิกใบรับสินค้า ${esc(g.gr_id)}?</h3><div class="hint">สต็อกที่รับเข้า ${esc(g.warehouse_name)} จะถูกหักออก (ใช้กรณีลงผิด)</div>
+      <label>เหตุผล *</label><input id="gcxWhy" placeholder="เช่น ลงซ้ำ / จำนวนผิด"><br><br><button class="btn danger" id="gcxOk">ยกเลิกใบรับสินค้า</button><br><br><button class="btn g" onclick="closeM('mSub')">ไม่ยกเลิก</button>`;
+    $('mSub').classList.add('on');
+    $('gcxOk').onclick = async () => {
+      const why = $('gcxWhy').value.trim(); if (!why) return POS.toast('ใส่เหตุผล', true);
+      const bb = $('gcxOk'); busy(bb, true);
+      try { const r = await POS.call('cancelPurchase', { gr_id: g.gr_id, reason: why }); Object.assign(g, r.purchase); closeM('mSub'); POS.toast('ยกเลิกแล้ว'); renderGrs(); await load(); renderStockTab(); }
+      catch (e) { POS.toast(e.message, true); busy(bb, false); }
+    };
+  });
+}
+function openGrDoc(g) {
+  showDoc({ title: `ใบรับสินค้าเข้าคลัง ${g.gr_id}`, what: 'ใบรับสินค้า', name: StockCountDoc.purchaseName(g),
+    pages: () => StockCountDoc.renderPurchase(g, { shop: D.settings.shop_name, printedAt: new Date().toLocaleString('th-TH'), by: me.display_name }) });
 }
 
 /* ---------- ใบสรุปการนับสต็อก ---------- */
