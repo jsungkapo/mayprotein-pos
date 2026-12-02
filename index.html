@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.33">
+<link rel="stylesheet" href="styles.css?v=1.34">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -234,15 +234,16 @@ tr.low td{color:var(--bad)}
   <div class="row" style="margin-top:12px"><button class="btn" id="rcShare">📤 แชร์ / บันทึกรูป</button><button class="btn line" id="rcPrint">🖨️ พิมพ์</button></div>
   <br><button class="btn g" onclick="closeM('mRcpt')">ปิด</button>
 </div></div>
+<div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.33"></script>
-<script src="config.js?v=1.33"></script>
-<script src="api.js?v=1.33"></script>
-<script src="requisition.js?v=1.33"></script>
-<script src="report.js?v=1.33"></script>
-<script src="receipt.js?v=1.33"></script>
-<script src="offline.js?v=1.33"></script>
+<script src="version.js?v=1.34"></script>
+<script src="config.js?v=1.34"></script>
+<script src="api.js?v=1.34"></script>
+<script src="requisition.js?v=1.34"></script>
+<script src="report.js?v=1.34"></script>
+<script src="receipt.js?v=1.34"></script>
+<script src="offline.js?v=1.34"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -322,7 +323,7 @@ function pickWh(first) {
 }
 
 /* ---------- ร้านค้า / บริษัท ของจุดขาย: ชื่อ โลโก้ QR รับเงิน ใบเสร็จ ---------- */
-const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 function shopById(id) { const l = cat.shops || []; return l.find(x => x.shop_id === id) || l[0] || null; }
 /** ค่าตั้งค่าที่ใช้จริง = ค่ากลาง ทับด้วยข้อมูลร้านของคลัง (หรือร้านที่ระบุ เช่น ร้านของบิลเก่า) */
 function shopSettings(shopId) {
@@ -721,6 +722,7 @@ function receiptHtml(b) {
   ${b.note ? `<div class="r"><small>หมายเหตุ: ${esc(b.note)}</small></div>` : ''}
   ${b.status === 'cancelled' ? `<div class="cxl">❌ ยกเลิกแล้ว โดย ${esc(b.cancelled_by)} · ${esc(String(b.cancelled_at).slice(11, 16))} น.<br>สาเหตุ: ${esc(b.cancel_reason)}<br><small>คืนสินค้าเข้าสต็อกแล้ว</small></div>` : ''}
   <button class="btn sm line" style="margin-top:8px" onclick="event.stopPropagation();openReceipt('${esc(b.bill_id)}')">🧾 ใบเสร็จ (แชร์ / พิมพ์)</button>
+  ${String(b.bill_id).startsWith('รอส่ง') ? '' : `<button class="btn sm line" style="margin-top:6px" onclick="event.stopPropagation();openA5('${esc(b.bill_id)}')">📄 ใบเสร็จเต็มรูป A5 (ใส่ชื่อลูกค้า)</button>`}
   ${b.slip_url ? `<div class="r">${POS.isAdmin() ? `<button class="btn sm line" style="margin-top:6px" onclick="event.stopPropagation();viewSlip('${esc(b.bill_id)}')">📎 ดูรูปสลิป</button>` : '<small>📎 เก็บรูปสลิปแล้ว</small>'}</div>` : ''}</div>`;
 }
 
@@ -765,6 +767,50 @@ async function doCancel(billId) {
     loadCatalog();
   } catch (e) { POS.toast(e.message, true); }
   b.disabled = false; b.textContent = 'ยืนยันยกเลิกบิล';
+}
+
+/* ---------- ใบเสร็จเต็มรูป A5 (ใส่ข้อมูลลูกค้า) ---------- */
+async function openA5(id) {
+  const b = RCB[id];
+  if (!b) return;
+  const el = $('a5Sheet');
+  const st = shopSettings(b.shop_id || (whRec(b.warehouse_id || sellWh()) || {}).shop_id);
+  el.innerHTML = `<h3>📄 ใบเสร็จเต็มรูป A5 · ${esc(b.bill_id)}</h3>
+    <div class="hint" style="font-size:13px;color:#777;margin-bottom:6px">${st.receipt_vat === 'on' ? 'ใบเสร็จรับเงิน / ใบกำกับภาษี' : 'ใบเสร็จรับเงิน'} ในนาม ${esc(st.receipt_name || st.shop_name || '')} · ยอด ${money(b.total)} บาท · ไม่กรอกก็ได้ (เว้นช่องไว้เขียนมือ)</div>
+    <label>ชื่อลูกค้า / บริษัท</label><input id="a5Name" value="${esc(b.customer_name || '')}" placeholder="เช่น คุณยุ้ย / บริษัท เอ บี ซี จำกัด">
+    <label>ที่อยู่</label><textarea id="a5Addr" rows="3" placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์">${esc(b.customer_address || '')}</textarea>
+    <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="a5Tax" inputmode="numeric" maxlength="17" value="${esc(b.customer_tax_id || '')}" placeholder="13 หลัก (ถ้ามี)"></div><div style="flex:.7"><label>สาขา</label><input id="a5Br" value="${esc(b.customer_branch || '')}" placeholder="เช่น สำนักงานใหญ่"></div></div>
+    <br><button class="btn" id="a5Go">สร้างใบเสร็จ A5</button>
+    <div id="a5Out" style="margin-top:12px"></div>
+    <br><button class="btn g" onclick="closeM('mA5')">ปิด</button>`;
+  $('mA5').classList.add('on'); el.scrollTop = 0;
+  $('a5Go').onclick = async () => {
+    const cu = { name: $('a5Name').value.trim(), address: $('a5Addr').value.trim(), tax_id: $('a5Tax').value.replace(/[\s-]/g, ''), branch: $('a5Br').value.trim() };
+    if (cu.tax_id && !/^\d{13}$/.test(cu.tax_id)) return POS.toast('เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก', true);
+    const btn = $('a5Go'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> กำลังสร้าง';
+    // เก็บข้อมูลลูกค้าไว้กับบิล (ครั้งหน้าเปิดใหม่ได้ข้อมูลเดิม)
+    if (cu.name !== (b.customer_name || '') || cu.address !== (b.customer_address || '') || cu.tax_id !== (b.customer_tax_id || '') || cu.branch !== (b.customer_branch || '')) {
+      try { await POS.call('setBillCustomer', { bill_id: b.bill_id, customer_name: cu.name, customer_address: cu.address, customer_tax_id: cu.tax_id, customer_branch: cu.branch }); }
+      catch (e) { POS.toast((e.network ? 'ไม่มีอินเทอร์เน็ต — ' : '') + 'ยังไม่ได้บันทึกข้อมูลลูกค้าเข้าระบบ แต่สร้างใบเสร็จให้แล้ว', true); }
+      Object.assign(b, { customer_name: cu.name, customer_address: cu.address, customer_tax_id: cu.tax_id, customer_branch: cu.branch });
+    }
+    try {
+      const pages = await Receipt.renderA5(b, st, cu);
+      const name = 'ใบเสร็จ-' + String(b.bill_id).replace(/[^\w\u0E00-\u0E7F-]+/g, '') + (cu.name ? '-' + cu.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 30) : '') + '.pdf';
+      let pdf = null;
+      const getPdf = () => pdf || (pdf = PdfKit.buildPdf(pages));
+      $('a5Out').innerHTML = `<div class="row"><button class="btn" id="a5Dl">⬇️ ดาวน์โหลด PDF</button><button class="btn line" id="a5Sh">📤 แชร์</button></div>
+        <div style="background:#eee;border-radius:10px;padding:8px;margin-top:10px">${pages.map(c => `<img src="${c.toDataURL('image/jpeg', 0.85)}" style="width:100%;display:block;margin-bottom:8px;box-shadow:0 1px 4px #0003">`).join('')}</div>`;
+      const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(getPdf()); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+      $('a5Dl').onclick = dl;
+      $('a5Sh').onclick = async () => {
+        const file = new File([getPdf()], name, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) {} } else dl();
+      };
+      $('a5Out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) { POS.toast('สร้างใบเสร็จไม่สำเร็จ: ' + e.message, true); }
+    btn.disabled = false; btn.textContent = 'สร้างใบเสร็จ A5 ใหม่';
+  };
 }
 
 /* ---------- slip viewer ---------- */
