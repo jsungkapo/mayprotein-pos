@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.29'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.30'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -18,6 +18,7 @@ const BUG_STATUS = ['ใหม่', 'กำลังแก้', 'แก้แล
 const SCHEMA = {
   Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active'],
   Variants: ['variant_id', 'product_id', 'sku', 'size', 'color', 'price', 'cost', 'stock_qty', 'image_url', 'active'],
+  Lots: ['lot_id', 'item_id', 'lot_no', 'exp_date', 'note', 'status', 'created_at', 'created_by', 'source'],
   Shops: ['shop_id', 'label', 'active', 'sort', 'data_json', 'created_at'],
   Warehouses: ['warehouse_id', 'name', 'type', 'note', 'active', 'sort', 'created_at', 'shop_id'],
   Stock: ['warehouse_id', 'item_id', 'qty', 'updated_at'],
@@ -90,7 +91,7 @@ const ADMIN_ACTIONS = {
   uploadImage: uploadImage_, stockCount: stockCount_, getLogs: getLogs_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
   setProductsActive: setProductsActive_, listStockCounts: listStockCounts_,
-  saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
+  saveLot: saveLot_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
 const MASTER_ACTIONS = { saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
@@ -160,7 +161,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n2')) return;
+  if (cache.get('setup_ok_n3')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -184,13 +185,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n2')) return;
+    if (cache.get('setup_ok_n3')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n2', '1', 21600);
+    cache.put('setup_ok_n3', '1', 21600);
   });
 }
 
@@ -265,7 +266,7 @@ function settingsMap_() {
 /* ---------------- Activity log ---------------- */
 
 const LABELS = {
-  name: 'ชื่อ', sku: 'SKU', category: 'หมวดหมู่', subcategory: 'หมวดย่อย', unit: 'หน่วย', price: 'ราคา', cost: 'ต้นทุน',
+  name: 'ชื่อ', sku: 'SKU', category: 'หมวดหมู่', subcategory: 'หมวดย่อย', unit: 'หน่วย', price: 'ราคา', cost: 'ต้นทุน', lot_no: 'เลข lot', exp_date: 'วันหมดอายุ', status: 'สถานะ',
   description: 'คำอธิบาย', total_qty: 'จำนวนชิ้นทั้งหมด', lock_fixed: 'ล็อกสินค้าติดแพ็กเกจ', size: 'ไซซ์', color: 'สี', shop_name: 'ชื่อร้าน', current_event: 'ชื่องาน',
   categories: 'หมวดหมู่', subcategories: 'หมวดย่อย', units: 'หน่วย', promptpay_qr_image_url: 'รูป QR', logo_url: 'โลโก้', department: 'แผนก',
   receipt_name: 'ชื่อบนใบเสร็จ', receipt_address: 'ที่อยู่', receipt_phone: 'เบอร์โทร', receipt_tax_id: 'เลขประจำตัวผู้เสียภาษี',
@@ -481,11 +482,11 @@ function catalog_(admin) {
       variants: variants.filter(function (v) { return v.active; }),
       packages: packages.filter(function (k) { return k.active; }),
       warehouses: warehouses.filter(function (w) { return w.active; }), stock: stock, default_warehouse: defaultWarehouse_(warehouses),
-      shops: loadShops_().filter(function (x) { return x.active; }),
+      shops: loadShops_().filter(function (x) { return x.active; }), lots: loadLots_(true),
       settings: settingsMap_()
     };
   }
-  return { products: products, variants: variants, packages: packages, warehouses: warehouses, stock: stock, default_warehouse: defaultWarehouse_(warehouses), shops: loadShops_(), settings: settingsMap_() };
+  return { products: products, variants: variants, packages: packages, warehouses: warehouses, stock: stock, default_warehouse: defaultWarehouse_(warehouses), shops: loadShops_(), lots: loadLots_(false), settings: settingsMap_() };
 }
 
 function cachedCatalog_(admin) {
@@ -1206,6 +1207,8 @@ function createRequisition_(p, user) {
       activity: activity, requester: str_(p.requester) || user.display_name, note: str_(p.note), created_by: user.display_name, warehouse_id: wh
     };
     appendRow_('Requisitions', Object.assign({}, req, { items_json: JSON.stringify(items) }));
+    // lot / วันหมดอายุ ที่กรอกในใบเบิก → บันทึกเป็น lot ของสินค้า
+    (p.items || []).forEach(function (o) { if (str_(o.lot_no) || str_(o.exp_date)) upsertLot_({ item_id: o.item_id, lot_no: o.lot_no, exp_date: o.exp_date, source: reqId }, user); });
     req.warehouse_name = whName_(wh);
     log_(user, 'เบิกสินค้า', 'ใบเบิก', reqId, activity, 'เข้า' + whName_(wh) + ' · ' + items.map(function (o) {
       return o.name + ' ' + (o.qty_recv !== '' ? o.qty_recv : o.qty_req) + (o.unit ? ' ' + o.unit : '');
@@ -1484,6 +1487,78 @@ function reorderWarehouses_(p, user) {
     WH_MEMO = null;
     catalogChanged_();
     return { warehouses: loadWarehouses_() };
+  });
+}
+
+/* ---------------- Lots (lot + วันหมดอายุ ต่อสินค้า) ----------------
+ * เก็บแค่เลข lot กับวันหมดอายุ (สต็อกยังนับรวมต่อสินค้า) · status: active = ยังมีของ, done = ใช้หมดแล้ว */
+function cleanLot_(r) {
+  return { lot_id: str_(r.lot_id), item_id: str_(r.item_id), lot_no: str_(r.lot_no), exp_date: dateStr_(r.exp_date), note: str_(r.note),
+    status: str_(r.status) || 'active', created_at: str_(r.created_at), created_by: str_(r.created_by), source: str_(r.source) };
+}
+/** วันที่ในชีตอาจเป็น Date หรือข้อความ → 'YYYY-MM-DD' */
+function dateStr_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd');
+  const t = str_(v);
+  const m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : t;
+}
+function loadLots_(activeOnly) {
+  return readTable_('Lots').map(cleanLot_).filter(function (l) { return !activeOnly || l.status === 'active'; })
+    .sort(function (a, b) { return (a.exp_date || '9999') < (b.exp_date || '9999') ? -1 : 1; });
+}
+function checkExp_(d) {
+  d = dateStr_(d);
+  if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('วันหมดอายุไม่ถูกต้อง');
+  return d;
+}
+/** เพิ่ม lot หรืออัปเดตวันหมดอายุถ้ามี lot เลขเดียวกันของสินค้านี้อยู่แล้ว (ใช้ตอนรับของด้วยใบเบิก) */
+function upsertLot_(o, user) {
+  const item = str_(o.item_id), no = str_(o.lot_no), exp = checkExp_(o.exp_date);
+  if (!item) return;
+  const rows = readTable_('Lots');
+  const ex = no ? rows.filter(function (r) { return str_(r.item_id) === item && str_(r.lot_no) === no; })[0] : null;
+  if (ex) {
+    const patch = { status: 'active' };
+    if (exp) patch.exp_date = exp;
+    updateRow_('Lots', ex._row, patch);
+    return str_(ex.lot_id);
+  }
+  const id = nextId_(rows, 'lot_id', 'L', 4);
+  appendRow_('Lots', { lot_id: id, item_id: item, lot_no: no, exp_date: exp, note: str_(o.note), status: 'active', created_at: now_(), created_by: user.display_name, source: str_(o.source) });
+  log_(user, 'เพิ่ม', 'lot', id, itemNameSafe_(item), 'lot ' + (no || '-') + ' · หมดอายุ ' + (exp || '-') + (o.source ? ' · จาก ' + o.source : ''));
+  return id;
+}
+function itemNameSafe_(id) {
+  const p = readTable_('Products').filter(function (r) { return str_(r.product_id) === id; })[0];
+  if (p) return str_(p.name);
+  const v = readTable_('Variants').filter(function (r) { return str_(r.variant_id) === id; })[0];
+  return v ? id : id;
+}
+/** เพิ่ม/แก้ lot: { lot_id?, item_id, lot_no, exp_date, note, status } */
+function saveLot_(p, user) {
+  const item = str_(p.item_id);
+  if (!item) throw new Error('ไม่ได้เลือกสินค้า');
+  if (!str_(p.lot_no) && !str_(p.exp_date)) throw new Error('ใส่เลข lot หรือวันหมดอายุอย่างน้อย 1 อย่าง');
+  const exp = checkExp_(p.exp_date);
+  const status = str_(p.status) === 'done' ? 'done' : 'active';
+  return withLock_(function () {
+    const rows = readTable_('Lots');
+    if (str_(p.lot_id)) {
+      const old = rows.filter(function (r) { return str_(r.lot_id) === str_(p.lot_id); })[0];
+      if (!old) throw new Error('ไม่พบ lot');
+      const obj = { lot_no: str_(p.lot_no), exp_date: exp, note: str_(p.note), status: status };
+      const d = diff_(cleanLot_(old), obj);
+      updateRow_('Lots', old._row, obj);
+      log_(user, 'แก้ไข', 'lot', str_(old.lot_id), itemNameSafe_(item), d || 'บันทึกโดยไม่มีการเปลี่ยนแปลง');
+    } else {
+      if (str_(p.lot_no) && rows.some(function (r) { return str_(r.item_id) === item && str_(r.lot_no) === str_(p.lot_no); })) throw new Error('สินค้านี้มี lot ' + str_(p.lot_no) + ' อยู่แล้ว');
+      const id = nextId_(rows, 'lot_id', 'L', 4);
+      appendRow_('Lots', { lot_id: id, item_id: item, lot_no: str_(p.lot_no), exp_date: exp, note: str_(p.note), status: 'active', created_at: now_(), created_by: user.display_name, source: 'manual' });
+      log_(user, 'เพิ่ม', 'lot', id, itemNameSafe_(item), 'lot ' + (str_(p.lot_no) || '-') + ' · หมดอายุ ' + (exp || '-'));
+    }
+    catalogChanged_();
+    return { lots: loadLots_(false) };
   });
 }
 
@@ -1768,7 +1843,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n2');
+  CacheService.getScriptCache().remove('setup_ok_n3');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);

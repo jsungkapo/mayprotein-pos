@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.26">
+<link rel="stylesheet" href="styles.css?v=1.29">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -106,37 +106,32 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 #bulkBar .row1{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px}
 #bulkBar .row2{display:flex;gap:8px}
 #bulkBar .row2 .btn{flex:1}
-/* ---------- คลังสินค้า: บอร์ดลากวาง ---------- */
-body.wide .wrap{max-width:1500px}
-body{padding-bottom:26px} /* เว้นที่ให้แถบเวอร์ชันทดสอบ */
-.whtool{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.whtool input{flex:1}
-.whb{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
-.whc{flex:0 0 min(78vw,280px);scroll-snap-align:start;background:#fff;border-radius:16px;box-shadow:0 1px 3px #0001;border-top:5px solid var(--acc,#888);display:flex;flex-direction:column;max-height:62vh;transition:box-shadow .15s,transform .15s}
-.whc.hot{box-shadow:0 0 0 3px var(--acc),0 8px 24px #0002;transform:translateY(-2px)}
-.whc.src{opacity:.55}
-.whc .hd{padding:10px 12px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;border-bottom:1px solid #eef1f4}
-.whc .hd b{font-size:16px;display:block}
-.whc .hd small{color:var(--muted);font-size:12px}
-.whc .hd .ed{border:0;background:#f3f5f8;border-radius:8px;width:32px;height:32px;font-size:16px;flex:none}
-.whc .ls{overflow-y:auto;padding:6px 8px 10px;flex:1;min-height:80px}
-.whc .drop{display:none;margin:8px;border:2px dashed var(--acc);border-radius:12px;padding:14px;text-align:center;color:var(--acc);font-weight:700;font-size:14px}
-body.dragging .whc:not(.src) .drop{display:block}
-.mvc{display:flex;align-items:center;gap:8px;padding:9px 10px;margin:6px 0;border:1px solid #e7ebf0;border-radius:12px;background:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
-.mvc:active{cursor:grabbing}
-.mvc .nm{flex:1;font-size:14px;line-height:1.3}
-.mvc .nm small{display:block;color:var(--muted);font-size:11px}
-.mvc .q{font-weight:800;font-size:16px;min-width:34px;text-align:right}
-.mvc .q.neg{color:var(--bad)}
-.mvc .hold{width:6px;align-self:stretch;border-radius:3px;background:repeating-linear-gradient(#d4dae2 0 2px,transparent 2px 4px);flex:none}
-.mvc.pressing{transform:scale(.97);background:#f6f8fb}
-.ghost{position:fixed;z-index:60;pointer-events:none;box-shadow:0 12px 30px #0003;transform:rotate(-2deg) scale(1.04);background:#fff;width:240px;opacity:.96}
+/* ---------- คลังสินค้า: การ์ดคลัง + ฟอร์มใบย้าย ---------- */
+.whcards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:2px}
+.whcard{flex:0 0 auto;min-width:150px;background:#fff;border-radius:14px;border-top:4px solid var(--acc,#888);box-shadow:0 1px 3px #0001;padding:10px 12px;cursor:pointer;position:relative}
+.whcard.on{box-shadow:0 0 0 2px var(--acc),0 4px 14px #0002}
+.whcard b{display:block;font-size:15px;padding-right:26px}
+.whcard small{color:var(--muted);font-size:12px}
+.whcard .ed{position:absolute;top:6px;right:6px;border:0;background:#f3f5f8;border-radius:8px;width:28px;height:28px}
+.whcard.add{border-top-color:#c4ccd6;display:flex;align-items:center;justify-content:center;color:var(--muted);min-width:120px}
+.trsel{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.trsel>div{flex:1;min-width:0}
+.trsel .swap{border:1px solid #dfe4ea;background:#fff;border-radius:10px;height:42px;width:42px;font-size:18px;flex:none}
+.tfr{display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #f0f2f5}
+.tfr input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--pink)}
+.tfr .nm{flex:1;min-width:0;font-size:14px;line-height:1.3}
+.tfr .nm small{display:block;color:var(--muted);font-size:11px}
+.tfr .have{flex:none;min-width:40px;text-align:right;font-size:15px;font-weight:800;color:#1b1f24;line-height:1.1;border:0;background:none;padding:2px 0;border-bottom:1px dashed #b8c2cc;border-radius:0}
+.tfr .have small{display:block;font-size:10px;font-weight:400;color:var(--muted)}
+.tfr .stp{opacity:.35;pointer-events:none}
+.tfr.on{background:#f6faff}
+.tfr.on .stp{opacity:1;pointer-events:auto}
+.tfbar{position:sticky;bottom:0;z-index:5;background:#fff;box-shadow:0 -6px 12px -8px #0003;margin:12px -4px -4px;padding:10px 4px max(6px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;border-top:1px solid #eef1f4}
+.tfbar span{flex:1;font-size:14px}
+.tfbar .btn{width:auto;flex:none;padding:12px 18px}
+.mvl .x{border:0;background:none;color:var(--muted);font-size:18px;width:28px}
 .whacc-main{--acc:#257de0}.whacc-store{--acc:#00a37a}.whacc-event{--acc:#e8336d}.whacc-other{--acc:#6a4ce2}
 .whpill{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--acc) 14%,#fff);color:var(--acc);font-weight:700}
-#mvTray{position:sticky;bottom:30px;z-index:8;background:#fff;border-radius:16px;box-shadow:0 -2px 18px #0002;padding:12px;margin-top:6px;display:none}
-#mvTray.on{display:block}
-#mvTray .grp2{margin-bottom:8px}
-#mvTray .grp2 .ttl{font-weight:700;font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mvl{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}
 .mvl .nm{flex:1}
 .stp{display:flex;align-items:center;border:1px solid #dfe4ea;border-radius:10px;overflow:hidden;flex:none}
@@ -149,12 +144,9 @@ body.dragging .whc:not(.src) .drop{display:block}
 .trow .its{font-size:13px;color:#555}
 .trow .acts{display:flex;gap:6px;margin-top:8px}
 .trow .acts .btn{flex:1}
-.dests{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
-.dests button{border:2px solid var(--acc);background:#fff;color:var(--acc);border-radius:12px;padding:10px 14px;font-weight:700;font-size:15px}
-.dests button.on{background:var(--acc);color:#fff}
 .whsel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .whsel label{margin:0;white-space:nowrap}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.26 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.29 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
   <div class="who"><span id="whoName"></span><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
@@ -179,10 +171,17 @@ body.dragging .whc:not(.src) .drop{display:block}
 
   <div class="page" id="p-users"><div id="userList"></div></div>
   <div class="page" id="p-wh">
-    <div class="whtool"><input id="whQ" placeholder="🔍 ค้นหาสินค้า"><button class="btn sm" style="width:auto;padding:10px 14px" onclick="editWh()">+ เพิ่มคลัง</button></div>
-    <div class="hint" style="margin:-2px 2px 8px">ลากสินค้าไปวางที่คลังปลายทาง (มือถือ: แตะค้างแล้วลาก) หรือแตะสินค้าเพื่อเลือกคลังปลายทาง</div>
-    <div class="whb" id="whBoard"></div>
-    <div id="mvTray"></div>
+    <div class="whcards" id="whCards"></div>
+    <div class="box" id="trForm">
+      <b>🚚 สร้างใบย้ายสินค้า</b>
+      <div class="trsel"><div><label>จากคลัง</label><select id="tfFrom"></select></div><button type="button" class="swap" id="tfSwap" title="สลับ">⇄</button><div><label>ไปคลัง</label><select id="tfTo"></select></div></div>
+      <div class="hint" style="margin-top:8px">ติ๊กสินค้าที่จะย้ายแล้วใส่จำนวน · แตะตัวเลข "มี" เพื่อย้ายทั้งหมด</div>
+      <div class="row" style="gap:6px;margin:6px 0 4px"><input id="tfQ" placeholder="🔍 ค้นหาสินค้าในคลังต้นทาง"><button type="button" class="btn sm line" id="tfAll" style="flex:none;width:auto;padding:8px 12px">เลือกทั้งหมด</button></div>
+      <div id="tfList"></div>
+      <label>หมายเหตุ</label><input id="tfNote" placeholder="(ถ้ามี) เช่น เติมของหน้าร้าน">
+      <label class="chk"><input type="checkbox" id="tfNow"> ✅ ของถึงปลายทางแล้ว — รับเข้าทันที (ไม่ต้องกดยืนยันรับอีกรอบ)</label>
+      <div class="tfbar" id="tfBar"><span id="tfSum">ยังไม่ได้เลือกสินค้า</span><button class="btn" id="tfGo" disabled>สร้างใบย้าย</button></div>
+    </div>
     <div class="box" style="margin-top:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🚚 ใบย้ายสินค้า</b><a onclick="loadTransfers()">↻ รีเฟรช</a></div>
       <select id="trF" style="margin:8px 0"><option value="sent">รอปลายทางยืนยันรับ</option><option value="">ทั้งหมด</option><option value="received">รับของแล้ว</option><option value="cancelled">ยกเลิก</option></select>
@@ -266,12 +265,12 @@ body.dragging .whc:not(.src) .drop{display:block}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.26"></script>
-<script src="config.js?v=1.26"></script>
-<script src="api.js?v=1.26"></script>
-<script src="requisition.js?v=1.26"></script>
-<script src="stockcount.js?v=1.26"></script>
-<script src="receipt.js?v=1.26"></script>
+<script src="version.js?v=1.29"></script>
+<script src="config.js?v=1.29"></script>
+<script src="api.js?v=1.29"></script>
+<script src="requisition.js?v=1.29"></script>
+<script src="stockcount.js?v=1.29"></script>
+<script src="receipt.js?v=1.29"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -303,7 +302,6 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'users') load();
   if (b.dataset.t === 'stock') { renderStockTab(); initReq(); loadReqs(); load().then(() => { renderStockTab(); if (rq.lines.every(l => !l.item_id && !l.custom)) renderReqLines(); }); }
   if (b.dataset.t === 'count') { renderCount(); load().then(renderCount); loadCounts(); }
-  document.body.classList.toggle('wide', b.dataset.t === 'wh');
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
   if (b.dataset.t === 'set') loadBugs();
@@ -326,7 +324,7 @@ async function load() {
 }
 let prodViewSet = false;
 function renderAll() {
-  if (!prodViewSet) { prodViewSet = true; if (POS.pref('prod_view') === 'pkg') prodView('pkg'); } POS.showLogo && POS.showLogo(D.settings.logo_url || ''); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); }
+  if (!prodViewSet) { prodViewSet = true; if (POS.pref('prod_view') === 'pkg') prodView('pkg'); } POS.showLogo && POS.showLogo(headLogo()); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); }
 
 /* ---------- image picking ---------- */
 // รูปจะขึ้นตัวอย่างทันที แล้วอัปโหลดไป Google Drive เบื้องหลัง ปุ่มบันทึกจะรอให้อัปโหลดเสร็จก่อน
@@ -795,193 +793,123 @@ $('cSave').onclick = async () => {
   } catch (e) { POS.toast(e.message, true); busy(b, false); }
 };
 
-/* ---------- คลัง: บอร์ดลากวาง + รายการย้าย + ใบย้าย ---------- */
-const MV_KEY = 'pos_move_tray';
-let MV = (() => { try { return JSON.parse(localStorage.getItem(MV_KEY) || '[]'); } catch (e) { return []; } })(); // [{from,to,id,qty}]
-const saveMV = () => { try { localStorage.setItem(MV_KEY, JSON.stringify(MV)); } catch (e) {} };
+/* ---------- คลัง: การ์ดคลัง + ฟอร์มใบย้าย (ติ๊กเลือกหลายรายการ) ---------- */
 let TRS = null;
+const TF_KEY = 'pos_transfer_form';
+let TF = (() => { try { return JSON.parse(localStorage.getItem(TF_KEY) || 'null') || {}; } catch (e) { return {}; } })(); // { from, to, sel: { id: qty } }
+const saveTF = () => { try { localStorage.setItem(TF_KEY, JSON.stringify(TF)); } catch (e) {} };
 
-/** จำนวนที่ยังย้ายได้ = คงเหลือในคลัง − ที่อยู่ในรายการย้ายแล้ว */
-function mvLeft(from, id, except) { return whQty(from, id) - MV.filter(m => m !== except && m.from === from && m.id === id).reduce((t, m) => t + m.qty, 0); }
-
-function renderBoard() {
-  if (!WHS().length) { $('whBoard').innerHTML = '<div class="empty">กำลังโหลด…</div>'; return; }
-  const q = $('whQ').value.trim().toLowerCase();
-  const items = countItems();
-  const byId = {}; items.forEach(x => byId[x.id] = x);
-  $('whBoard').innerHTML = whAct().map(w => {
+function renderBoard() {   // ชื่อเดิม: เรียกจากที่อื่นตอนข้อมูลเปลี่ยน
+  if (!WHS().length) { $('whCards').innerHTML = '<div class="empty">กำลังโหลด…</div>'; return; }
+  const act = whAct();
+  if (!act.some(w => w.warehouse_id === TF.from)) TF.from = (act[0] || {}).warehouse_id || '';
+  if (!act.some(w => w.warehouse_id === TF.to) || TF.to === TF.from) TF.to = (act.find(w => w.warehouse_id !== TF.from) || {}).warehouse_id || '';
+  TF.sel = TF.sel || {};
+  $('whCards').innerHTML = act.map(w => {
     const st = (D.stock || {})[w.warehouse_id] || {};
-    const ids = Object.keys(st).filter(id => st[id] && byId[id]);
-    const list = ids.map(id => byId[id]).filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q))
-      .sort((a, b) => a.cat.localeCompare(b.cat, 'th') || a.name.localeCompare(b.name, 'th'));
-    const total = ids.reduce((t, id) => t + st[id], 0);
-    const isDef = w.warehouse_id === D.default_warehouse;
-    return `<div class="whc whacc-${esc(w.type)}" data-wh="${esc(w.warehouse_id)}">
-      <div class="hd"><div><b>${WH_ICON[w.type] || '📦'} ${esc(w.name)}</b><small>${esc(WH_TYPE[w.type] || '')} · ${ids.length} รายการ · ${money(total)} ชิ้น${isDef ? ' · ⭐ คลังเริ่มต้นของ POS' : ''}</small></div>
-        <button class="ed" title="แก้ไขคลัง" onclick="editWh('${esc(w.warehouse_id)}')">⋯</button></div>
-      <div class="drop">วางที่นี่ → ย้ายเข้า ${esc(w.name)}</div>
-      <div class="ls">${list.map(x => `<div class="mvc" data-id="${esc(x.id)}" data-from="${esc(w.warehouse_id)}"><span class="hold"></span><div class="nm">${esc(x.name)}<small>${esc(x.sku || '')}</small></div><span class="q ${st[x.id] < 0 ? 'neg' : ''}">${st[x.id]}</span></div>`).join('') || `<div class="empty" style="padding:24px 8px">${q ? 'ไม่พบสินค้า' : 'ยังไม่มีสินค้าในคลังนี้<br><small>ลากสินค้าจากคลังอื่นมาวาง หรือรับเข้าด้วยใบเบิก</small>'}</div>`}</div>
-    </div>`;
-  }).join('') + `<div class="whc" style="--acc:#c4ccd6;justify-content:center;align-items:center;cursor:pointer;min-height:140px" onclick="editWh()"><div style="text-align:center;color:var(--muted)"><div style="font-size:30px">＋</div>เพิ่มคลัง / จุดเก็บสินค้า</div></div>`;
-  $('whBoard').querySelectorAll('.mvc').forEach(dndInit);
-  renderTray();
-}
-$('whQ').oninput = renderBoard;
-
-/* --- ลากวาง: เมาส์ลากได้ทันที / มือถือแตะค้าง 0.3 วิ แล้วลาก (ไม่งั้นเลื่อนดูรายการได้ตามปกติ) --- */
-let PRESS = null;
-function dndInit(card) {
-  card.addEventListener('mousedown', e => { if (e.button === 0) pressStart(card, e.clientX, e.clientY, 'mouse'); });
-  card.addEventListener('touchstart', e => { const t = e.touches[0]; pressStart(card, t.clientX, t.clientY, 'touch'); }, { passive: true });
-  card.addEventListener('contextmenu', e => e.preventDefault());
-}
-function pressStart(card, x, y, kind) {
-  pressEnd(null, true);
-  PRESS = { card, x0: x, y0: y, x, y, kind, drag: false, dead: false };
-  if (kind === 'touch') PRESS.timer = setTimeout(() => { if (PRESS && !PRESS.dead) dragBegin(); }, 300);
-  card.classList.add('pressing');
-}
-function dragBegin() {
-  const P = PRESS; P.drag = true;
-  if (navigator.vibrate) navigator.vibrate(12);
-  const g = P.card.cloneNode(true); g.classList.add('ghost'); g.classList.remove('pressing');
-  document.body.appendChild(g); P.ghost = g;
-  document.body.classList.add('dragging');
-  const src = P.card.closest('.whc'); src.classList.add('src'); P.src = src;
-  dragMove(P.x, P.y);
-}
-function dragMove(x, y) {
-  const P = PRESS; P.x = x; P.y = y;
-  P.ghost.style.left = (x - 120) + 'px'; P.ghost.style.top = (y - 24) + 'px';
-  const el = document.elementFromPoint(x, y);
-  const col = el && el.closest('.whc[data-wh]');
-  document.querySelectorAll('.whc.hot').forEach(c => c !== col && c.classList.remove('hot'));
-  P.over = col && col !== P.src ? col : null;
-  if (P.over) P.over.classList.add('hot');
-  // เลื่อนบอร์ดเองเมื่อลากไปชิดขอบ
-  const b = $('whBoard').getBoundingClientRect();
-  clearInterval(P.auto);
-  const dx = x < b.left + 40 ? -14 : x > b.right - 40 ? 14 : 0;
-  if (dx) P.auto = setInterval(() => { $('whBoard').scrollLeft += dx; }, 16);
-}
-function pressMove(x, y, ev) {
-  const P = PRESS; if (!P) return;
-  const far = Math.hypot(x - P.x0, y - P.y0);
-  if (!P.drag) {
-    if (P.kind === 'touch' && far > 8) { P.dead = true; pressEnd(null, true); return; }  // เลื่อนจอ ไม่ใช่ลาก
-    if (P.kind === 'mouse' && far > 5) dragBegin(); else return;
-  }
-  if (ev && ev.cancelable) ev.preventDefault();
-  dragMove(x, y);
-}
-function pressEnd(ev, silent) {
-  const P = PRESS; if (!P) return;
-  PRESS = null;
-  clearTimeout(P.timer); clearInterval(P.auto);
-  P.card.classList.remove('pressing');
-  if (P.ghost) P.ghost.remove();
-  document.body.classList.remove('dragging');
-  document.querySelectorAll('.whc.hot,.whc.src').forEach(c => c.classList.remove('hot', 'src'));
-  if (silent) return;
-  const id = P.card.dataset.id, from = P.card.dataset.from;
-  if (P.drag) { if (P.over) openMove(from, P.over.dataset.wh, id); }
-  else if (!P.dead) openMove(from, null, id);   // แตะเฉยๆ = เลือกปลายทาง
-  if (ev && ev.cancelable && (P.drag || !P.dead)) ev.preventDefault();
-}
-document.addEventListener('mousemove', e => PRESS && pressMove(e.clientX, e.clientY, e));
-document.addEventListener('mouseup', e => pressEnd(e));
-document.addEventListener('touchmove', e => { if (PRESS) { const t = e.touches[0]; pressMove(t.clientX, t.clientY, e); } }, { passive: false });
-document.addEventListener('touchend', e => pressEnd(e), { passive: false });
-document.addEventListener('touchcancel', () => pressEnd(null, true));
-
-/* --- เลือกจำนวน + ปลายทาง --- */
-function openMove(from, to, id) {
-  const others = whAct().filter(w => w.warehouse_id !== from);
-  if (!others.length) return POS.toast('ต้องมีอย่างน้อย 2 คลังถึงจะย้ายได้ — กด "+ เพิ่มคลัง"', true);
-  const left = mvLeft(from, id);
-  if (left <= 0) return POS.toast(`${itemName(id)} ใน${whName(from)} อยู่ในรายการย้ายครบแล้ว`, true);
-  let dest = to || (others.length === 1 ? others[0].warehouse_id : '');
-  let qty = Math.min(left, Math.max(1, left));
-  const el = $('subSheet');
-  const draw = () => {
-    el.innerHTML = `<h3>ย้ายสินค้า</h3>
-      <div style="font-size:17px;font-weight:700">${esc(itemName(id))}</div>
-      <div class="hint">จาก ${whPill(from)} · ย้ายได้ ${left}</div>
-      <label>ไปที่คลัง</label>
-      <div class="dests">${others.map(w => `<button class="whacc-${esc(w.type)} ${w.warehouse_id === dest ? 'on' : ''}" data-to="${esc(w.warehouse_id)}">${WH_ICON[w.type] || ''} ${esc(w.name)}</button>`).join('')}</div>
-      <label>จำนวน</label>
-      <div style="display:flex;gap:8px;align-items:center"><div class="stp"><button data-s="-1">−</button><input id="mvQ" type="number" inputmode="numeric" pattern="[0-9]*" value="${qty}"><button data-s="1">+</button></div>
-        <button class="btn sm line" id="mvAll" style="width:auto;padding:8px 12px">ทั้งหมด (${left})</button></div>
-      <br><button class="btn" id="mvOk" ${dest ? '' : 'disabled'}>ใส่ในรายการย้าย</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
-    el.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { qty = +$('mvQ').value || qty; dest = b.dataset.to; draw(); });
-    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { $('mvQ').value = Math.max(1, Math.min(left, (+$('mvQ').value || 0) + +b.dataset.s)); });
-    $('mvAll').onclick = () => { $('mvQ').value = left; };
-    $('mvOk').onclick = () => {
-      const n = Math.round(+$('mvQ').value || 0);
-      if (n < 1) return POS.toast('ใส่จำนวน', true);
-      if (n > left) return POS.toast(`ย้ายได้ไม่เกิน ${left}`, true);
-      const ex = MV.find(m => m.from === from && m.to === dest && m.id === id);
-      if (ex) ex.qty += n; else MV.push({ from, to: dest, id, qty: n });
-      saveMV(); closeM('mSub'); renderTray();
-      POS.toast(`ใส่ ${itemName(id)} ×${n} → ${whName(dest)} แล้ว`);
-    };
-  };
-  draw();
-  $('mSub').classList.add('on');
-}
-
-/* --- รายการย้าย (รวมตามคู่ ต้นทาง → ปลายทาง = 1 ใบย้าย) --- */
-function mvGroups() {
-  const g = {};
-  MV = MV.filter(m => whOf(m.from) && whOf(m.to) && m.qty > 0);
-  MV.forEach(m => { (g[m.from + '>' + m.to] = g[m.from + '>' + m.to] || { from: m.from, to: m.to, lines: [] }).lines.push(m); });
-  return Object.values(g);
-}
-function renderTray() {
-  const gs = mvGroups();
-  $('mvTray').classList.toggle('on', gs.length > 0);
-  if (!gs.length) { $('mvTray').innerHTML = ''; return; }
-  $('mvTray').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>📦 รายการย้าย (${gs.length} ใบ)</b><a onclick="clearTray()">ล้าง</a></div>` +
-    gs.map(g => `<div class="grp2"><div class="ttl">${whPill(g.from)} → ${whPill(g.to)}</div>${g.lines.map(m => `<div class="mvl" data-k="${esc(m.from + '|' + m.to + '|' + m.id)}"><span class="nm">${esc(itemName(m.id))}</span>
-      <div class="stp"><button data-s="-1">−</button><input type="number" inputmode="numeric" pattern="[0-9]*" value="${m.qty}"><button data-s="1">+</button></div><button class="x" title="เอาออก">✕</button></div>`).join('')}</div>`).join('') +
-    `<button class="btn" id="mvSend">ตรวจสอบและส่ง ${gs.length} ใบย้าย</button>`;
-  $('mvTray').querySelectorAll('.mvl').forEach(row => {
-    const [from, to, id] = row.dataset.k.split('|');
-    const m = MV.find(x => x.from === from && x.to === to && x.id === id);
-    const max = () => mvLeft(from, id, m);
-    const setQ = v => { v = Math.round(+v || 0); if (v <= 0) { MV.splice(MV.indexOf(m), 1); } else m.qty = Math.min(v, max()); saveMV(); renderTray(); };
-    row.querySelectorAll('[data-s]').forEach(b => b.onclick = () => setQ(m.qty + +b.dataset.s));
-    row.querySelector('input').onchange = e => setQ(e.target.value);
-    row.querySelector('.x').onclick = () => setQ(0);
+    const ids = Object.keys(st).filter(id => st[id]);
+    const tot = ids.reduce((t, id) => t + st[id], 0);
+    return `<div class="whcard whacc-${esc(w.type)} ${w.warehouse_id === TF.from ? 'on' : ''}" data-wh="${esc(w.warehouse_id)}"><button class="ed" title="แก้ไขคลัง" data-ed="${esc(w.warehouse_id)}">⋯</button>
+      <b>${WH_ICON[w.type] || '📦'} ${esc(w.name)}</b><small>${shopOf(w.shop_id) ? '🏪 ' + esc(shopOf(w.shop_id).label) + '<br>' : ''}${ids.length} รายการ · ${money(tot)} ชิ้น${w.warehouse_id === D.default_warehouse ? '<br>⭐ คลังเริ่มต้นของ POS' : ''}</small></div>`;
+  }).join('') + `<div class="whcard add" onclick="editWh()">＋ เพิ่มคลัง</div>`;
+  $('whCards').querySelectorAll('[data-wh]').forEach(c => c.onclick = e => {
+    if (e.target.dataset.ed) return editWh(e.target.dataset.ed);
+    if (TF.from === c.dataset.wh) return;
+    setFrom(c.dataset.wh);
   });
-  $('mvSend').onclick = sendTray;
+  $('tfFrom').innerHTML = whOptions(TF.from); $('tfFrom').value = TF.from;
+  $('tfTo').innerHTML = act.filter(w => w.warehouse_id !== TF.from).map(w => `<option value="${esc(w.warehouse_id)}">${WH_ICON[w.type] || ''} ${esc(w.name)}</option>`).join('') || '<option value="">— ต้องมีอย่างน้อย 2 คลัง —</option>';
+  $('tfTo').value = TF.to;
+  $('tfNow').checked = POS.pref('tf_now') === '1';
+  renderTfList();
 }
-async function clearTray() {
-  if (!await confirmBox('ล้างรายการย้าย?', 'รายการที่ยังไม่ได้ส่งจะหายไป', 'ล้าง', true)) return;
-  MV = []; saveMV(); renderTray();
+function setFrom(wh) {
+  if (TF.to === wh) TF.to = TF.from;
+  TF.from = wh; TF.sel = {}; saveTF(); renderBoard();
 }
-async function sendTray() {
-  const gs = mvGroups();
-  const msg = gs.map(g => `${whName(g.from)} → ${whName(g.to)}\n` + g.lines.map(m => `  • ${itemName(m.id)} ×${m.qty}`).join('\n')).join('\n\n');
-  if (!await confirmBox(`ส่ง ${gs.length} ใบย้าย?`, msg + '\n\nสต็อกต้นทางจะถูกตัดทันที และจะเข้าคลังปลายทางเมื่อกด "ยืนยันรับ"', 'ส่งเลย')) return;
-  const b = $('mvSend'); busy(b, true);
-  const done = [];
-  for (const g of gs) {
-    try {
-      const r = await POS.call('createTransfer', { from_wh: g.from, to_wh: g.to, items: g.lines.map(m => ({ item_id: m.id, qty: m.qty })) });
-      done.push(r.transfer);
-      MV = MV.filter(m => !(m.from === g.from && m.to === g.to)); saveMV();
-    } catch (e) { POS.toast(`${whName(g.from)} → ${whName(g.to)}: ${e.message}`, true); }
-  }
-  busy(b, false);
-  if (done.length) {
-    TRS = done.concat(TRS || []);
-    $('trF').value = 'sent';
-    POS.toast(`ส่งแล้ว ${done.map(t => t.transfer_id).join(', ')} — รอปลายทางยืนยันรับ`);
-    await load(); renderBoard(); renderTransfers();
-    openTransferDoc(done[0]);
-  } else renderTray();
+$('tfFrom').onchange = () => setFrom($('tfFrom').value);
+$('tfTo').onchange = () => { TF.to = $('tfTo').value; saveTF(); renderBoard(); };
+$('tfSwap').onclick = () => { if (!TF.to) return; const f = TF.from; TF.from = TF.to; TF.to = f; TF.sel = {}; saveTF(); renderBoard(); };
+$('tfNow').onchange = () => POS.pref('tf_now', $('tfNow').checked ? '1' : '0');
+
+/** รายการสินค้าในคลังต้นทาง (มีสต็อก) + ติ๊กเลือก + จำนวน */
+function tfItems() {
+  const st = (D.stock || {})[TF.from] || {};
+  return countItems().filter(x => st[x.id] > 0).map(x => Object.assign(x, { have: st[x.id] }))
+    .sort((a, b) => a.cat.localeCompare(b.cat, 'th') || a.name.localeCompare(b.name, 'th'));
 }
+function renderTfList() {
+  const q = $('tfQ').value.trim().toLowerCase();
+  const all = tfItems();
+  // ตัดที่เลือกไว้แต่ไม่มีของแล้ว / เกินที่มี
+  Object.keys(TF.sel).forEach(id => { const it = all.find(x => x.id === id); if (!it) delete TF.sel[id]; else TF.sel[id] = Math.min(TF.sel[id], it.have); });
+  const show = all.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
+  let html = '', last = null;
+  show.forEach(x => {
+    if (x.cat !== last) { html += `<div class="grp">${esc(x.cat)}</div>`; last = x.cat; }
+    const on = TF.sel[x.id] > 0;
+    html += `<div class="tfr ${on ? 'on' : ''}" data-id="${esc(x.id)}"><input type="checkbox" ${on ? 'checked' : ''}>
+      <div class="nm">${esc(x.name)}<small>${esc(x.sku || '')}</small></div>
+      <button type="button" class="have" title="แตะเพื่อย้ายทั้งหมด"><small>มี</small>${x.have}</button>
+      <div class="stp"><button type="button" data-s="-1">−</button><input type="number" inputmode="numeric" pattern="[0-9]*" value="${on ? TF.sel[x.id] : ''}" placeholder="0"><button type="button" data-s="1">+</button></div></div>`;
+  });
+  $('tfList').innerHTML = html || `<div class="empty">${all.length ? 'ไม่พบสินค้า' : 'คลังนี้ยังไม่มีสินค้า'}</div>`;
+  $('tfAll').textContent = show.length && show.every(x => TF.sel[x.id] > 0) ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด';
+  $('tfList').querySelectorAll('.tfr').forEach(row => {
+    const id = row.dataset.id, it = all.find(x => x.id === id);
+    const inp = row.querySelector('input[type=number]'), cb = row.querySelector('input[type=checkbox]');
+    const set = v => {
+      v = Math.max(0, Math.min(it.have, Math.round(+v || 0)));
+      if (v) TF.sel[id] = v; else delete TF.sel[id];
+      saveTF();
+      row.classList.toggle('on', v > 0); cb.checked = v > 0; inp.value = v || '';
+      tfSummary();
+    };
+    cb.onchange = () => set(cb.checked ? (TF.sel[id] || 1) : 0);
+    row.querySelector('.nm').onclick = () => set(TF.sel[id] ? 0 : 1);
+    row.querySelectorAll('[data-s]').forEach(b => b.onclick = () => set((TF.sel[id] || 0) + +b.dataset.s));
+    inp.onchange = () => set(inp.value);
+    row.querySelector('.have').onclick = () => set(TF.sel[id] === it.have ? 0 : it.have);  // แตะตัวเลข "มี" = ย้ายทั้งหมด
+  });
+  tfSummary();
+}
+function tfSummary() {
+  const ids = Object.keys(TF.sel).filter(id => TF.sel[id] > 0);
+  const n = ids.reduce((t, id) => t + TF.sel[id], 0);
+  $('tfSum').innerHTML = ids.length ? `เลือก <b>${ids.length}</b> รายการ · <b>${money(n)}</b> ชิ้น` : 'ยังไม่ได้เลือกสินค้า';
+  $('tfGo').disabled = !ids.length || !TF.to;
+}
+$('tfQ').oninput = renderTfList;
+$('tfAll').onclick = () => {
+  const q = $('tfQ').value.trim().toLowerCase();
+  const show = tfItems().filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
+  const allOn = show.length && show.every(x => TF.sel[x.id] > 0);
+  show.forEach(x => { if (allOn) delete TF.sel[x.id]; else if (!(TF.sel[x.id] > 0)) TF.sel[x.id] = 1; });
+  saveTF(); renderTfList();
+};
+$('tfGo').onclick = async () => {
+  const ids = Object.keys(TF.sel).filter(id => TF.sel[id] > 0);
+  if (!ids.length || !TF.to) return;
+  const now = $('tfNow').checked;
+  const msg = `${whName(TF.from)} → ${whName(TF.to)}\n` + ids.map(id => `• ${itemName(id)} ×${TF.sel[id]}`).join('\n') +
+    (now ? '\n\nรับเข้าปลายทางทันที สต็อกทั้งสองคลังอัปเดตเลย' : '\n\nสต็อกต้นทางจะถูกตัดทันที และเข้าคลังปลายทางเมื่อกด "ยืนยันรับ"');
+  if (!await confirmBox(`สร้างใบย้าย ${ids.length} รายการ?`, msg, now ? 'ย้ายเลย' : 'ส่งเลย')) return;
+  const b = $('tfGo'); busy(b, true);
+  try {
+    let t = (await POS.call('createTransfer', { from_wh: TF.from, to_wh: TF.to, note: $('tfNote').value.trim(), items: ids.map(id => ({ item_id: id, qty: TF.sel[id] })) })).transfer;
+    if (now) {
+      try { t = (await POS.call('receiveTransfer', { transfer_id: t.transfer_id, note: 'รับทันทีตอนสร้างใบย้าย' })).transfer; }
+      catch (e) { POS.toast(`สร้าง ${t.transfer_id} แล้ว แต่รับเข้าไม่สำเร็จ: ${e.message} — กดยืนยันรับในรายการใบย้าย`, true); }
+    }
+    TF.sel = {}; saveTF(); $('tfNote').value = '';
+    TRS = [t].concat(TRS || []);
+    $('trF').value = t.status === 'sent' ? 'sent' : '';
+    POS.toast(t.status === 'received' ? `ย้ายแล้ว ${t.transfer_id} · ${t.from_name} → ${t.to_name}` : `ส่งแล้ว ${t.transfer_id} — รอ ${t.to_name} ยืนยันรับ`);
+    busy(b, false);
+    await load(); renderBoard(); renderTransfers(); whSelects();
+    openTransferDoc(t);
+  } catch (e) { POS.toast(e.message, true); busy(b, false); tfSummary(); }
+};
 
 /* --- ใบย้าย: รายการ / รับของ / ยกเลิก / PDF --- */
 async function loadTransfers() {
@@ -1062,6 +990,7 @@ function editWh(id) {
     <label>ชื่อคลัง *</label><input id="whN" value="${esc(w.name)}" placeholder="เช่น คลังหลัก, หน้าคลินิก, บูธ Fit Expo">
     <label>ประเภท</label><div class="seg" id="whT">${Object.keys(WH_TYPE).map(k => `<button type="button" data-k="${k}" class="${w.type === k ? 'on' : ''}">${WH_ICON[k]} ${WH_TYPE[k]}</button>`).join('')}</div>
     <label>หมายเหตุ</label><input id="whNote" value="${esc(w.note || '')}" placeholder="(ถ้ามี) เช่น ที่อยู่ ผู้ดูแล">
+    <label>ร้านค้า / บริษัท (ชื่อ QR รับเงิน ใบเสร็จ ตอนขายจากคลังนี้)</label><select id="whShop">${SHOPS().filter(x => x.active).map(x => `<option value="${esc(x.shop_id)}" ${x.shop_id === (w.shop_id || (SHOPS()[0] || {}).shop_id) ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="whDef" ${id && id === D.default_warehouse ? 'checked disabled' : ''}> ⭐ ตั้งเป็นคลังเริ่มต้นของ POS (เครื่องที่ยังไม่ได้เลือกคลัง)</label>
     ${id ? `<label class="chk"><input type="checkbox" id="whAct" ${w.active ? 'checked' : ''}> เปิดใช้งาน${n ? ` <small style="color:var(--muted)">(ปิดได้เมื่อย้ายสินค้าออกหมด — ตอนนี้มี ${n} รายการ)</small>` : ''}</label>` : ''}
     <br><button class="btn" id="whOk">บันทึก</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
@@ -1071,7 +1000,7 @@ function editWh(id) {
     const name = $('whN').value.trim(); if (!name) return POS.toast('ใส่ชื่อคลัง', true);
     const b = $('whOk'); busy(b, true);
     try {
-      const r = await POS.call('saveWarehouse', { warehouse_id: id || '', name, type, note: $('whNote').value.trim(), active: id ? $('whAct').checked : true, make_default: $('whDef').checked && !$('whDef').disabled });
+      const r = await POS.call('saveWarehouse', { warehouse_id: id || '', name, type, note: $('whNote').value.trim(), shop_id: $('whShop').value, active: id ? $('whAct').checked : true, make_default: $('whDef').checked && !$('whDef').disabled });
       D.warehouses = r.warehouses; D.default_warehouse = r.default_warehouse;
       closeM('mSub'); POS.toast('บันทึกคลังแล้ว'); renderBoard(); whSelects();
       load().then(renderBoard);
@@ -1369,55 +1298,99 @@ async function loadBugImg(img) {
 }
 function dataBlob(u) { const [h, b] = u.split(','); const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.slice(5).split(';')[0] }); }
 const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const SHOPS = () => D.shops || [];
+const shopOf = id => SHOPS().find(x => x.shop_id === id);
+/** โลโก้หัวหลังบ้าน = ร้านของคลังเริ่มต้น */
+function headLogo() { const sh = shopOf((whOf(D.default_warehouse) || {}).shop_id) || SHOPS()[0]; return (sh && sh.logo_url) || D.settings.logo_url || ''; }
+let shopEdit = null; // shop_id ที่กำลังแก้ ('' = ร้านใหม่)
 function renderSettings() {
   const s = { ...D.settings };
   const el = $('setBox');
-  const keep = () => ['shop_name', 'current_event', 'categories', 'subcategories', 'units', 'department', ...RC_KEYS].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
+  if (shopEdit === null || (shopEdit && !shopOf(shopEdit))) shopEdit = (SHOPS()[0] || {}).shop_id || '';
+  const src = shopEdit ? shopOf(shopEdit) : null;
+  // ข้อมูลร้านที่กำลังแก้ (ร้านใหม่: เริ่มจากค่าว่าง ใบเสร็จแสดงโลโก้)
+  const sh = src ? { ...src } : { shop_id: '', label: '', active: true, receipt_logo: 'on', receipt_qr: 'none' };
+  const usedBy = id => WHS().filter(w => w.shop_id === id);
+  const keepG = () => ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
+  const keepS = () => { if ($('sh_label')) sh.label = $('sh_label').value; ['shop_name', ...RC_KEYS].forEach(k => { if ($('s_' + k)) sh[k] = $('s_' + k).value; }); };
   const render = () => {
-    el.innerHTML = `<label>ชื่อร้าน</label><input id="s_shop_name" value="${esc(s.shop_name)}">
-      <label>ชื่องานเริ่มต้น (พนักงานเปลี่ยนในเครื่องตัวเองได้)</label><input id="s_current_event" value="${esc(s.current_event)}">
-      <label>หมวดหมู่ (คั่นด้วย ,)</label><input id="s_categories" value="${esc(s.categories)}">
-      <label>หมวดย่อย (คั่นด้วย ,)</label><input id="s_subcategories" value="${esc(s.subcategories)}">
-      <label>หน่วย (คั่นด้วย ,)</label><input id="s_units" value="${esc(s.units)}">
-      <label>แผนก (ใช้ในใบเบิก)</label><input id="s_department" value="${esc(s.department || '')}">
-      <div class="sec" id="logoSec"><h4>โลโก้ร้าน (มุมซ้ายบน)</h4>${imgBlock(s.logo_url, '🏷️', 'qr', 'รูปโลโก้')}<div class="hint">แนะนำไฟล์ PNG พื้นหลังโปร่งใส แสดงทั้งหน้าขายและหลังบ้าน</div></div>
-      <div class="sec" id="qrSec"><h4>QR พร้อมเพย์</h4>${imgBlock(s.promptpay_qr_image_url, '📱', 'qr')}</div>
-      <div class="sec" id="rcSec"><h4>ใบเสร็จ</h4>
-        <label>ชื่อบนใบเสร็จ (ชื่อร้าน / บริษัท)</label><input id="s_receipt_name" value="${esc(s.receipt_name || '')}" placeholder="${esc(s.shop_name || '')}">
-        <label>ที่อยู่</label><textarea id="s_receipt_address" rows="2">${esc(s.receipt_address || '')}</textarea>
-        <div class="row"><div><label>เบอร์โทร</label><input id="s_receipt_phone" inputmode="tel" value="${esc(s.receipt_phone || '')}"></div>
-        <div><label>เลขประจำตัวผู้เสียภาษี</label><input id="s_receipt_tax_id" inputmode="numeric" maxlength="20" value="${esc(s.receipt_tax_id || '')}"></div></div>
-        <label>แสดงโลโก้บนใบเสร็จ</label><select id="s_receipt_logo"><option value="on">แสดง</option><option value="off">ไม่แสดง</option></select>
-        <label>ข้อความท้ายใบเสร็จ</label><textarea id="s_receipt_footer" rows="2" placeholder="เช่น ขอบคุณที่อุดหนุนค่ะ">${esc(s.receipt_footer || '')}</textarea>
-        <label>QR ท้ายใบเสร็จ</label><select id="s_receipt_qr"><option value="none">ไม่ใส่</option><option value="payment">QR รับเงิน (พร้อมเพย์ ด้านล่าง)</option><option value="custom">อัปโหลด QR เอง (เช่น LINE / IG / Facebook)</option></select>
-        <div id="rcQrBox" style="${s.receipt_qr === 'custom' ? '' : 'display:none'}"><div style="margin-top:8px">${imgBlock(s.receipt_qr_url, '🔳', 'qr', 'QR โซเชียล / LINE OA / เว็บไซต์')}</div></div>
-        <div id="rcLblBox" style="${s.receipt_qr && s.receipt_qr !== 'none' ? '' : 'display:none'}"><label>ข้อความใต้ QR</label><input id="s_receipt_qr_label" value="${esc(s.receipt_qr_label || '')}" placeholder="เช่น สแกนเพิ่มเพื่อน LINE รับโปรโมชั่น"></div>
-        <button class="btn sm line" id="rcPrev" style="margin-top:12px">👀 ดูตัวอย่างใบเสร็จ</button>
-        <div id="rcPrevBox" style="margin-top:10px"></div>
+    el.innerHTML = `
+      <div class="sec" style="margin-top:0"><h4>🏪 ร้านค้า / บริษัท</h4>
+        <div class="hint" style="margin-bottom:8px">แต่ละร้านมีชื่อ โลโก้ QR รับเงิน และใบเสร็จของตัวเอง แล้วเลือกว่าคลัง/จุดขายไหนใช้ร้านไหน เช่น หน้าคลินิก = บริษัท A, ออกบูธ = บริษัท B</div>
+        <div class="seg" id="shSeg" style="flex-wrap:wrap">${SHOPS().map(x => `<button type="button" data-sh="${esc(x.shop_id)}" class="${x.shop_id === shopEdit ? 'on' : ''}">${esc(x.label)}${x.active ? '' : ' (ปิด)'}</button>`).join('')}<button type="button" data-sh="" class="${shopEdit === '' ? 'on' : ''}">＋ เพิ่มร้าน</button></div>
+        <div class="box" style="margin-top:10px;background:#f9fbfd">
+          <label>ชื่อเรียกร้าน (ใช้ในระบบ) *</label><input id="sh_label" value="${esc(sh.label)}" placeholder="เช่น บริษัท A / หน้าคลินิก">
+          <label>ชื่อร้านบนหน้าจอขาย</label><input id="s_shop_name" value="${esc(sh.shop_name || '')}" placeholder="เช่น MayProtein">
+          <label>ใช้กับคลัง / จุดขาย</label>
+          <div id="shWh">${whAct().map(w => { const cur = shopOf(w.shop_id); return `<label class="chk"><input type="checkbox" value="${esc(w.warehouse_id)}" ${w.shop_id === sh.shop_id && sh.shop_id ? 'checked disabled' : ''}> ${WH_ICON[w.type] || ''} ${esc(w.name)}${cur && cur.shop_id !== sh.shop_id ? ` <small style="color:var(--muted)">(ตอนนี้ใช้ ${esc(cur.label)})</small>` : ''}</label>`; }).join('') || '<div class="hint">ยังไม่มีคลัง</div>'}</div>
+          <div class="hint">ติ๊กเพื่อย้ายจุดขายมาใช้ร้านนี้ (จุดขายหนึ่งใช้ได้ร้านเดียว ถ้าจะเปลี่ยนไปร้านอื่น ให้ไปติ๊กที่ร้านนั้น)</div>
+          <div class="sec" id="logoSec"><h4>โลโก้ร้าน</h4>${imgBlock(sh.logo_url, '🏷️', 'qr', 'รูปโลโก้')}<div class="hint">แนะนำไฟล์ PNG พื้นหลังโปร่งใส แสดงมุมซ้ายบนหน้าขาย และบนใบเสร็จ</div></div>
+          <div class="sec" id="qrSec"><h4>QR รับเงิน (โอน / พร้อมเพย์)</h4>${imgBlock(sh.promptpay_qr_image_url, '📱', 'qr')}<div class="hint">ลูกค้าจะเห็น QR นี้ตอนเลือกจ่ายแบบโอน ที่จุดขายที่ใช้ร้านนี้</div></div>
+          <div class="sec" id="rcSec"><h4>ใบเสร็จ</h4>
+            <label>ชื่อบนใบเสร็จ (ชื่อร้าน / บริษัท)</label><input id="s_receipt_name" value="${esc(sh.receipt_name || '')}" placeholder="${esc(sh.shop_name || '')}">
+            <label>ที่อยู่</label><textarea id="s_receipt_address" rows="2">${esc(sh.receipt_address || '')}</textarea>
+            <div class="row"><div><label>เบอร์โทร</label><input id="s_receipt_phone" inputmode="tel" value="${esc(sh.receipt_phone || '')}"></div>
+            <div><label>เลขประจำตัวผู้เสียภาษี</label><input id="s_receipt_tax_id" inputmode="numeric" maxlength="20" value="${esc(sh.receipt_tax_id || '')}"></div></div>
+            <label>แสดงโลโก้บนใบเสร็จ</label><select id="s_receipt_logo"><option value="on">แสดง</option><option value="off">ไม่แสดง</option></select>
+            <label>ข้อความท้ายใบเสร็จ</label><textarea id="s_receipt_footer" rows="2" placeholder="เช่น ขอบคุณที่อุดหนุนค่ะ">${esc(sh.receipt_footer || '')}</textarea>
+            <label>QR ท้ายใบเสร็จ</label><select id="s_receipt_qr"><option value="none">ไม่ใส่</option><option value="payment">QR รับเงินของร้านนี้</option><option value="custom">อัปโหลด QR เอง (เช่น LINE / IG / Facebook)</option></select>
+            <div id="rcQrBox" style="${sh.receipt_qr === 'custom' ? '' : 'display:none'}"><div style="margin-top:8px">${imgBlock(sh.receipt_qr_url, '🔳', 'qr', 'QR โซเชียล / LINE OA / เว็บไซต์')}</div></div>
+            <div id="rcLblBox" style="${sh.receipt_qr && sh.receipt_qr !== 'none' ? '' : 'display:none'}"><label>ข้อความใต้ QR</label><input id="s_receipt_qr_label" value="${esc(sh.receipt_qr_label || '')}" placeholder="เช่น สแกนเพิ่มเพื่อน LINE รับโปรโมชั่น"></div>
+            <button class="btn sm line" id="rcPrev" style="margin-top:12px">👀 ดูตัวอย่างใบเสร็จ</button>
+            <div id="rcPrevBox" style="margin-top:10px"></div>
+          </div>
+          ${sh.shop_id ? `<label class="chk" style="margin-top:10px"><input type="checkbox" id="sh_active" ${sh.active ? 'checked' : ''}> เปิดใช้งานร้านนี้${usedBy(sh.shop_id).length ? ` <small style="color:var(--muted)">(ปิดได้เมื่อไม่มีจุดขายใช้อยู่)</small>` : ''}</label>` : ''}
+          <br><button class="btn" id="shSave">${sh.shop_id ? 'บันทึกร้าน ' + esc(sh.label) : 'เพิ่มร้านนี้'}</button>
+        </div>
       </div>
-      <br><button class="btn" id="sSave">บันทึกการตั้งค่า</button>
+      <div class="sec"><h4>⚙️ ตั้งค่าทั่วไป</h4>
+        <label>ชื่องานเริ่มต้น (พนักงานเปลี่ยนในเครื่องตัวเองได้)</label><input id="s_current_event" value="${esc(s.current_event)}">
+        <label>หมวดหมู่ (คั่นด้วย ,)</label><input id="s_categories" value="${esc(s.categories)}">
+        <label>หมวดย่อย (คั่นด้วย ,)</label><input id="s_subcategories" value="${esc(s.subcategories)}">
+        <label>หน่วย (คั่นด้วย ,)</label><input id="s_units" value="${esc(s.units)}">
+        <label>แผนก (ใช้ในใบเบิก)</label><input id="s_department" value="${esc(s.department || '')}">
+        <br><button class="btn" id="sSave">บันทึกการตั้งค่าทั่วไป</button>
+      </div>
       <div class="sec"><h4>อัปเดตระบบ</h4><div class="hint" style="margin-bottom:8px">ปกติระบบอัปเดตเองภายใน 5–10 นาทีหลังมีการแก้ไข กดปุ่มนี้ถ้าอยากได้เวอร์ชันล่าสุดทันที (หรือกด 🔄 มุมขวาบน)</div>
       <button class="btn line" onclick="POS.updateSystem(this)">🔄 อัปเดตระบบเป็นเวอร์ชันล่าสุด</button></div>
       ${versionHtml()}`;
     renderBugs();
-    bindImg($('qrSec'), () => s.promptpay_qr_image_url, (u, re) => { if (re === false) { s.promptpay_qr_image_url = u; return; } keep(); s.promptpay_qr_image_url = u; render(); }, 'qr');
-    $('s_receipt_logo').value = s.receipt_logo || 'on';
-    $('s_receipt_qr').value = s.receipt_qr || 'none';
+    el.querySelectorAll('#shSeg [data-sh]').forEach(b => b.onclick = () => { keepG(); shopEdit = b.dataset.sh; renderSettings(); });
+    bindImg($('qrSec'), () => sh.promptpay_qr_image_url, (u, re) => { if (re === false) { sh.promptpay_qr_image_url = u; return; } keepG(); keepS(); sh.promptpay_qr_image_url = u; render(); }, 'qr');
+    $('s_receipt_logo').value = sh.receipt_logo || 'on';
+    $('s_receipt_qr').value = sh.receipt_qr || 'none';
     $('s_receipt_qr').onchange = () => { const v = $('s_receipt_qr').value; $('rcQrBox').style.display = v === 'custom' ? '' : 'none'; $('rcLblBox').style.display = v !== 'none' ? '' : 'none'; };
-    bindImg($('rcQrBox'), () => s.receipt_qr_url, (u, re) => { if (re === false) { s.receipt_qr_url = u; return; } keep(); s.receipt_qr_url = u; render(); }, 'qr');
+    bindImg($('rcQrBox'), () => sh.receipt_qr_url, (u, re) => { if (re === false) { sh.receipt_qr_url = u; return; } keepG(); keepS(); sh.receipt_qr_url = u; render(); }, 'qr');
+    bindImg($('logoSec'), () => sh.logo_url, (u, re) => { if (re === false) { sh.logo_url = u; return; } keepG(); keepS(); sh.logo_url = u; render(); }, 'logo');
     $('rcPrev').onclick = async () => {
-      keep(); const b = $('rcPrev'); busy(b, true);
-      try { const c = await Receipt.render(Receipt.SAMPLE, s); c.style.cssText = 'width:100%;max-width:360px;display:block;margin:0 auto;box-shadow:0 2px 8px #0003;border-radius:4px'; $('rcPrevBox').innerHTML = ''; $('rcPrevBox').appendChild(c); }
+      keepS(); const b = $('rcPrev'); busy(b, true);
+      try { const c = await Receipt.render(Receipt.SAMPLE, Object.assign({}, s, sh)); c.style.cssText = 'width:100%;max-width:360px;display:block;margin:0 auto;box-shadow:0 2px 8px #0003;border-radius:4px'; $('rcPrevBox').innerHTML = ''; $('rcPrevBox').appendChild(c); }
       catch (e) { POS.toast(e.message, true); }
       busy(b, false, '👀 ดูตัวอย่างใบเสร็จ');
     };
-    bindImg($('logoSec'), () => s.logo_url, (u, re) => { if (re === false) { s.logo_url = u; return; } keep(); s.logo_url = u; render(); }, 'logo');
-    $('sSave').onclick = async () => {
-      keep(); const b = $('sSave'); busy(b, true);
+    $('shSave').onclick = async () => {
+      keepS(); const b = $('shSave');
+      if (!sh.label.trim()) return POS.toast('ใส่ชื่อเรียกร้าน', true);
+      busy(b, true);
       await waitUploads(b);
-      if (isTemp(s.promptpay_qr_image_url) || isTemp(s.logo_url) || isTemp(s.receipt_qr_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false, 'บันทึกการตั้งค่า'); return; }
-      try { const r = await POS.call('saveSettings', s); D.settings = r.settings; POS.showLogo && POS.showLogo(r.settings.logo_url || ''); POS.toast('บันทึกแล้ว'); busy(b, false); }
-      catch (e) { POS.toast(e.message, true); busy(b, false); }
+      if (isTemp(sh.promptpay_qr_image_url) || isTemp(sh.logo_url) || isTemp(sh.receipt_qr_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false); return; }
+      const data = {}; SHOP_KEYS.forEach(k => data[k] = sh[k] || '');
+      const whs = [...el.querySelectorAll('#shWh input:checked:not(:disabled)')].map(x => x.value);
+      try {
+        const r = await POS.call('saveShop', { shop_id: sh.shop_id, label: sh.label.trim(), active: sh.shop_id ? $('sh_active').checked : true, data, warehouses: whs });
+        D.shops = r.shops; D.warehouses = r.warehouses;
+        if (!sh.shop_id) shopEdit = r.shops[r.shops.length - 1].shop_id;
+        POS.toast('บันทึกร้านแล้ว'); POS.showLogo && POS.showLogo(headLogo());
+        renderSettings(); renderBoard && $('p-wh').classList.contains('on') && renderBoard();
+      } catch (e) { POS.toast(e.message, true); busy(b, false); }
+    };
+    $('sSave').onclick = async () => {
+      keepG(); const b = $('sSave'); busy(b, true);
+      try {
+        const g = {}; ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => g[k] = s[k]);
+        const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast('บันทึกแล้ว'); busy(b, false);
+      } catch (e) { POS.toast(e.message, true); busy(b, false); }
     };
   };
   render();
