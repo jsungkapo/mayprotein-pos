@@ -88,6 +88,25 @@
       diffs.map(l => ({ l, cells: [l.name, l.sku || '-', num(l.system), num(l.counted), signed(l.diff), l.cost ? signed(l.diff * l.cost) : '-'] }))
     );
 
+    // สินค้าแบบกล่อง: รวมเทียบเป็นหน่วยย่อย (กล่อง × จำนวนบรรจุ + ชิ้นที่แยกอยู่)
+    const packs = opt.packs || {};
+    const byId = {}; rec.items.forEach(l => { byId[l.id] = l; });
+    const groups = {};
+    rec.items.forEach(l => { const pk = packs[l.id]; if (pk) (groups[pk.of] = groups[pk.of] || []).push(l); });
+    const eqRows = Object.keys(groups).map(cid => {
+      const child = byId[cid], boxes = groups[cid];
+      const sys = (child ? child.system : 0) + boxes.reduce((t, b) => t + b.system * packs[b.id].qty, 0);
+      const cnt = (child ? child.counted : 0) + boxes.reduce((t, b) => t + b.counted * packs[b.id].qty, 0);
+      const unit = (child && child.unit) || packs[boxes[0].id].unit || 'ชิ้น';
+      const detail = boxes.map(b => `${num(b.counted)} กล่อง×${packs[b.id].qty}`).join(' + ') + ` + ${child ? num(child.counted) : '?'} ${unit}`;
+      return { l: { diff: cnt - sys }, cells: [(child ? child.name : packs[boxes[0].id].name) + (child ? '' : ' (ไม่ได้นับหน่วยย่อย)'), detail, num(sys), num(cnt), cnt - sys ? signed(cnt - sys) : '✓'] };
+    });
+    if (eqRows.length) {
+      heading('รวมเทียบเป็นหน่วยย่อย (กล่อง + ชิ้นที่แยก)');
+      table([{ label: 'สินค้า', w: 62 }, { label: 'นับได้ (กล่อง + ชิ้น)', w: 54 }, { label: 'ในระบบ', w: 20, align: 'right' }, { label: 'นับได้', w: 20, align: 'right' },
+        { label: 'ส่วนต่าง', w: 24, align: 'right', colorOf: r => dcol(r.l) }], eqRows);
+    }
+
     heading(`รายการที่นับทั้งหมด · ${rec.items.length} รายการ`);
     const all = rec.items.slice().sort((a, b) => (a.cat || '').localeCompare(b.cat || '', 'th') || a.name.localeCompare(b.name, 'th'));
     const rows = [];

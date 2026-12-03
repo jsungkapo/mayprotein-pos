@@ -14,7 +14,7 @@
       const day = days[d] || (days[d] = Object.assign(blank(), { date: d }));
       const m = normMethod(b.payment_method);
       [all, day].forEach(g => {
-        g.bills++; g.net += b.total; g.discount += b.discount_amount; g.subtotal += b.subtotal;
+        g.bills++; g.net += b.total; g.discount += b.discount_amount + (b.member_discount_amount || 0) + (b.points_discount || 0); g.subtotal += b.subtotal;
         if (m === 'cash') g.cash += b.total; else g.transfer += b.total;
         b.items.forEach(i => {
           if (i.package_id && !i.slot) { g.packages[i.item_name] = (g.packages[i.item_name] || 0) + i.qty; return; }
@@ -265,8 +265,9 @@
     pages.forEach((p, i) => {
       p.P.text(`พิมพ์โดย ${opt.by || ''} · ${opt.printedAt || ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' });
     });
-    return K.buildPdf(pages.map(p => p.canvas));
+    return opt.canvases ? pages.map(p => p.canvas) : K.buildPdf(pages.map(p => p.canvas));
   }
+  const pages = opt => pdf(Object.assign({}, opt, { canvases: true }));
 
-  window.SalesReport = { aggregate, pdf, money, normMethod, MLABEL, pieData, dayData, chartCanvas };
+  window.SalesReport = { aggregate, pdf, pages, money, normMethod, MLABEL, pieData, dayData, chartCanvas };
 })();
