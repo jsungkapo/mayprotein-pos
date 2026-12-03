@@ -111,10 +111,13 @@
     const pcs = heads.reduce((a, i) => a + Number(i.qty || 0), 0);
     pair(`รวม (${pcs} ชิ้น)`, money(b.subtotal), 14);
     if (Number(b.discount_amount)) pair('ส่วนลด' + (b.discount_type === 'percent' ? ' ' + b.discount_value + '%' : ''), '-' + money(b.discount_amount), 14);
+    if (Number(b.member_discount_amount)) pair('ส่วนลดสมาชิก ' + b.member_discount_pct + '%', '-' + money(b.member_discount_amount), 14);
+    if (Number(b.points_discount)) pair('แลก ' + b.points_redeemed + ' แต้ม', '-' + money(b.points_discount), 14);
     gap(2);
     pair('ยอดสุทธิ', money(b.total) + ' บาท', 20, { bold: true });
     pair('ชำระโดย', MLABEL[b.payment_method] || String(b.payment_method || ''), 14, { color: '#444' });
     if (b.note) text('หมายเหตุ: ' + b.note, 13, { color: '#444' });
+    if (b.member_id) text(`สมาชิก: ${b.member_name || b.member_id} · ได้ ${b.points_earned || 0} แต้ม` + (b.points_balance !== undefined && b.points_balance !== '' ? ` · คงเหลือ ${Number(b.points_balance).toLocaleString()} แต้ม` : ''), 13, { color: '#444' });
     if (b.status === 'cancelled') { gap(6); text('*** บิลนี้ถูกยกเลิกแล้ว ***', 16, { bold: true, align: 'center', color: '#d93636' }); if (b.cancel_reason) text('สาเหตุ: ' + b.cancel_reason, 12, { align: 'center', color: '#d93636' }); }
 
     // ท้ายใบเสร็จ
@@ -317,7 +320,8 @@
       if (no < heads.length) P.text(`… และอีก ${heads.length - no} รายการ`, cols[1] + 1.5, y, 7.5, { color: '#555' });
       P.text('ค่าส่งสินค้า (EMS)', cols[1] + 1.5, T2 - 7, 8);
       P.text('ส่วนลด (DISCOUNT)', cols[1] + 1.5, T2 - 2.2, 8);
-      if (b.discount_amount) P.text('-' + money(b.discount_amount), cols[5] - 1.5, T2 - 2.2, 8.5, { align: 'right' });
+      const allDisc = (+b.discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0);
+      if (allDisc) P.text('-' + money(allDisc), cols[5] - 1.5, T2 - 2.2, 8.5, { align: 'right' });
       // ---- การชำระเงิน + ยอดรวม
       P.text('รายการรับชำระเงิน', L, 156, 8);
       chk(L + 25, 156, b.payment_method === 'cash'); P.text('เงินสด', L + 29, 156, 8);

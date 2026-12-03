@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.32'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.35'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -31,7 +31,7 @@ const SCHEMA = {
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
   Settings: ['key', 'value'],
   Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at'],
@@ -86,7 +86,7 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, setBillCustomer: setBillCustomer_ };
 const ADMIN_ACTIONS = {
   getAdminData: getAdminData_, updateUser: updateUser_,
   saveProduct: saveProduct_, saveVariant: saveVariant_, savePackage: savePackage_,
@@ -164,7 +164,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n5')) return;
+  if (cache.get('setup_ok_n6')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -188,13 +188,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n5')) return;
+    if (cache.get('setup_ok_n6')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n5', '1', 21600);
+    cache.put('setup_ok_n6', '1', 21600);
   });
 }
 
@@ -852,7 +852,8 @@ function cleanSale_(r) {
     discount_type: str_(r.discount_type), discount_value: num_(r.discount_value), discount_amount: num_(r.discount_amount),
     total: num_(r.total), payment_method: str_(r.payment_method), note: str_(r.note), staff: str_(r.staff),
     slip_url: str_(r.slip_url), status: str_(r.status) || 'paid', cancelled_at: str_(r.cancelled_at),
-    cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), warehouse_id: str_(r.warehouse_id), shop_id: str_(r.shop_id)
+    cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), warehouse_id: str_(r.warehouse_id), shop_id: str_(r.shop_id),
+    customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: str_(r.customer_tax_id), customer_branch: str_(r.customer_branch)
   };
 }
 
@@ -877,6 +878,24 @@ function todaySales_(p, user) {
   readTable_('SaleItems').forEach(function (r) { if (ids[r.bill_id]) ids[r.bill_id].items.push(cleanItem_(r)); });
   bills.reverse();
   return { date: day, from: from, to: to, bills: bills };
+}
+
+/** ใส่ข้อมูลลูกค้าในบิล (ใช้กับใบเสร็จเต็มรูป A5): { bill_id, customer_name, customer_address, customer_tax_id, customer_branch } */
+function setBillCustomer_(p, user) {
+  const billId = str_(p.bill_id);
+  const taxId = str_(p.customer_tax_id).replace(/[\s-]/g, '');
+  if (taxId && !/^\d{13}$/.test(taxId)) throw new Error('เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก');
+  return withLock_(function () {
+    const r = readTable_('Sales').filter(function (x) { return str_(x.bill_id) === billId; })[0];
+    if (!r) throw new Error('ไม่พบบิล ' + billId);
+    const patch = { customer_name: str_(p.customer_name), customer_address: str_(p.customer_address), customer_tax_id: taxId, customer_branch: str_(p.customer_branch) };
+    const before = { customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: str_(r.customer_tax_id), customer_branch: str_(r.customer_branch) };
+    if (JSON.stringify(before) !== JSON.stringify(patch)) {
+      updateRow_('Sales', r._row, patch);
+      log_(user, 'แก้ไข', 'บิล', billId, patch.customer_name || '-', 'ข้อมูลลูกค้าในใบเสร็จเต็มรูป' + (patch.customer_tax_id ? ' · เลขภาษี ' + patch.customer_tax_id : ''));
+    }
+    return { bill: cleanSale_(Object.assign({}, r, patch)) };
+  });
 }
 
 /**
@@ -1765,7 +1784,7 @@ function saveLot_(p, user) {
  * แต่ละร้าน = ชุดค่าที่ใช้แทนค่าตั้งค่ากลาง: ชื่อร้าน โลโก้ QR รับเงิน และข้อมูลใบเสร็จ
  * แต่ละคลัง/จุดขายเลือกร้านของตัวเอง (Warehouses.shop_id) → หน้าขายใช้ร้านของคลังที่ขาย */
 const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id',
-  'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+  'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 let SHOP_MEMO = null;
 function loadShops_() {
   if (SHOP_MEMO) return SHOP_MEMO;
@@ -2042,7 +2061,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n5');
+  CacheService.getScriptCache().remove('setup_ok_n6');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);

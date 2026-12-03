@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.32">
+<link rel="stylesheet" href="styles.css?v=1.35">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -38,6 +38,15 @@ header.top a.back{color:#1f6fae}
 .imgEdit .bt{display:flex;flex-direction:column;gap:8px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
 .chk input{width:22px;height:22px}
+#mSub.card{align-items:center}
+#mSub.card .sheet{border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0;padding-bottom:0;box-shadow:0 10px 40px #0005}
+.fhead{position:sticky;top:0;background:#fff;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 0 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.fhead h3{margin:0;flex:1;font-size:17px}
+.fhead a{font-size:14px;white-space:nowrap}
+.fhead .fx{border:0;background:#f0f2f5;border-radius:50%;width:34px;height:34px;font-size:18px;color:#555;flex:none}
+.ffoot{position:sticky;bottom:0;background:#fff;z-index:3;display:flex;gap:8px;align-items:center;padding:10px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);margin-top:16px;box-shadow:0 -8px 12px -10px #0004}
+.ffoot .tot{flex:1;line-height:1.2}.ffoot .tot small{display:block;color:var(--muted);font-size:12px}.ffoot .tot b{font-size:18px}
+.ffoot .btn{width:auto;flex:none;padding:12px 18px}
 .sec{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
 .sec h4{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .vrow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f2f2f2;font-size:14px;cursor:pointer}
@@ -155,7 +164,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .trow .acts .btn{flex:1}
 .whsel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .whsel label{margin:0;white-space:nowrap}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.32 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.35 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
   <div class="who"><span id="whoName"></span><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
@@ -274,12 +283,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.32"></script>
-<script src="config.js?v=1.32"></script>
-<script src="api.js?v=1.32"></script>
-<script src="requisition.js?v=1.32"></script>
-<script src="stockcount.js?v=1.32"></script>
-<script src="receipt.js?v=1.32"></script>
+<script src="version.js?v=1.35"></script>
+<script src="config.js?v=1.35"></script>
+<script src="api.js?v=1.35"></script>
+<script src="requisition.js?v=1.35"></script>
+<script src="stockcount.js?v=1.35"></script>
+<script src="receipt.js?v=1.35"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -289,7 +298,7 @@ const V = id => D.variants.find(v => v.variant_id === id);
 const varsOf = pid => D.variants.filter(v => v.product_id === pid);
 const vLabel = v => [v.size, v.color].filter(Boolean).join(' / ');
 function itemName(id) { const p = P(id); if (p) return p.name; const v = V(id); return v ? ((P(v.product_id) || {}).name || '') + ' ' + vLabel(v) : id; }
-function closeM(m) { $(m).classList.remove('on'); }
+function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); }
 function busy(btn, on, txt) { btn.disabled = on; if (on) { btn._t = btn.textContent; btn.innerHTML = '<span class="spin"></span>'; } else btn.textContent = txt || btn._t; }
 function opts(arr, cur) { const a = arr.includes(cur) || !cur ? arr : [cur, ...arr]; return '<option value="">—</option>' + a.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 
@@ -1104,11 +1113,11 @@ function openIs() {
     keep();
     let t = 0;
     el.querySelectorAll('.isl').forEach((row, i) => { const l = is_.lines[i]; const v = (+l.qty || 0) * costOf(l.item_id); t += v; row.querySelector('.lt').textContent = l.item_id ? m2(v) : '-'; });
-    $('isTot').textContent = m2(t);
+    $('isTot').textContent = $('isTotF').textContent = m2(t);
   };
   const render = () => {
     const wh = is_.warehouse_id, items = countItems(wh);
-    el.innerHTML = `<h3>📤 ใบเบิกใช้ / ตัดจ่ายสินค้า</h3>
+    el.innerHTML = `<div class="fhead"><h3>📤 ใบเบิกใช้ / ตัดจ่าย</h3><a id="isClear">ล้างฟอร์ม</a><button class="fx" onclick="closeM('mSub')" title="ปิด (เก็บที่กรอกไว้)">✕</button></div>
       <div class="hint">ของที่เบิกออกไปใช้โดยไม่ได้ขาย สต็อกในคลังจะลดลง และระบบคิดมูลค่าตามต้นทุนให้</div>
       <label>เบิกจากคลัง</label><select id="is_warehouse_id">${whOptions(wh)}</select>
       <label>วัตถุประสงค์ *</label><div class="seg" id="isPur" style="flex-wrap:wrap;gap:4px">${IS_PURPOSES.map(x => `<button type="button" data-p="${esc(x)}" class="${x === is_.purpose ? 'on' : ''}" style="flex:1 1 30%;white-space:nowrap;padding:9px 6px">${esc(x)}</button>`).join('')}</div>
@@ -1122,8 +1131,7 @@ function openIs() {
       <button class="btn sm line" id="isAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
       <div class="box" style="background:#f7f9fb;margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:17px"><b>มูลค่ารวมตามต้นทุน</b><b id="isTot">0.00</b></div><div class="hint" style="margin:2px 0 0">ใช้ต้นทุนที่ตั้งไว้ในหน้าสินค้า</div></div>
       <label>หมายเหตุ</label><input id="is_note" value="${esc(is_.note)}" placeholder="(ถ้ามี)">
-      <br><br><button class="btn" id="isSave">บันทึกเบิกใช้ + สร้าง PDF</button><br><br>
-      <div class="row"><button class="btn g" onclick="closeM('mSub')">ปิด (เก็บที่กรอกไว้)</button><button class="btn g" id="isClear">ล้างฟอร์ม</button></div>`;
+      <div class="ffoot"><div class="tot"><small>มูลค่าทุนรวม</small><b id="isTotF">0.00</b></div><button class="btn" id="isSave">บันทึก + PDF</button></div>`;
     el.querySelectorAll('input').forEach(x => x.addEventListener('input', sums));
     $('is_warehouse_id').onchange = () => { keep(); whPref('issue', is_.warehouse_id); render(); };
     el.querySelectorAll('#isPur button').forEach(b => b.onclick = () => { keep(); is_.purpose = b.dataset.p; saveIs(); render(); });
@@ -1161,7 +1169,7 @@ function openIs() {
     } catch (e) { POS.toast(String(e.message).replace(/^SHORT:/, ''), true); busy(b, false); }
   };
   render();
-  $('mSub').classList.add('on');
+  $('mSub').classList.add('on', 'card');
   el.scrollTop = 0;
 }
 async function loadIss() {
@@ -1231,10 +1239,10 @@ function openGr() {
     keep();
     el.querySelectorAll('.grl').forEach((row, i) => { const l = gr.lines[i]; row.querySelector('.lt').textContent = m2((+l.qty || 0) * (+l.unit_cost || 0)); });
     const s = grSums();
-    $('grSub').textContent = m2(s.sub); $('grTot').textContent = m2(s.total);
+    $('grSub').textContent = m2(s.sub); $('grTot').textContent = $('grTotF').textContent = m2(s.total);
   };
   const render = () => {
-    el.innerHTML = `<h3>🧾 ใบรับสินค้าเข้าคลัง (ซื้อเข้า)</h3>
+    el.innerHTML = `<div class="fhead"><h3>🧾 ใบรับสินค้าเข้า (ซื้อ)</h3><a id="grClear">ล้างฟอร์ม</a><button class="fx" onclick="closeM('mSub')" title="ปิด (เก็บที่กรอกไว้)">✕</button></div>
       <label>รับเข้าคลัง</label><select id="gr_warehouse_id">${whOptions(gr.warehouse_id)}</select>
       <label>ผู้ขาย / ซัพพลายเออร์ *</label><input id="gr_supplier" list="grSupList" value="${esc(gr.supplier)}" placeholder="เช่น บริษัท ผลิตโปรตีน จำกัด"><datalist id="grSupList">${SUPS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <div class="row"><div><label>เลขที่บิล / ใบกำกับ</label><input id="gr_bill_no" value="${esc(gr.bill_no)}" placeholder="เช่น INV-2612-001"></div><div><label>วันที่บิล</label><input id="gr_bill_date" type="date" value="${esc(gr.bill_date)}"></div></div>
@@ -1249,8 +1257,7 @@ function openGr() {
       <label>รูปบิล / ใบกำกับ (ถ้ามี)</label><div style="display:flex;gap:10px;align-items:center">${gr.bill_image ? `<img src="data:image/jpeg;base64,${gr.bill_image}" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : ''}<button class="btn sm line" id="grPic" style="width:auto;padding:8px 14px">${gr.bill_image ? 'เปลี่ยนรูป' : '📷 ถ่าย / เลือกรูปบิล'}</button>${gr.bill_image ? '<a id="grPicX">ลบรูป</a>' : ''}<input type="file" id="grFile" accept="image/*" style="display:none"></div>
       <label>หมายเหตุ</label><input id="gr_note" value="${esc(gr.note)}" placeholder="(ถ้ามี)">
       <label class="chk"><input type="checkbox" id="gr_upd" ${gr.update_cost ? 'checked' : ''}> อัปเดตต้นทุนสินค้าเป็นราคาทุนในใบนี้</label>
-      <br><button class="btn" id="grSave">บันทึกรับเข้า + สร้าง PDF</button><br><br>
-      <div class="row"><button class="btn g" onclick="closeM('mSub')">ปิด (เก็บที่กรอกไว้)</button><button class="btn g" id="grClear">ล้างฟอร์ม</button></div>`;
+      <div class="ffoot"><div class="tot"><small>ยอดสุทธิ</small><b id="grTotF">0.00</b></div><button class="btn" id="grSave">บันทึก + PDF</button></div>`;
     el.querySelectorAll('input,select').forEach(x => x.addEventListener('input', sums));
     el.querySelectorAll('.grl [data-f=item_id]').forEach((sel, i) => sel.onchange = () => { keep(); const l = gr.lines[i]; if (l.item_id && !l.unit_cost) l.unit_cost = costOf(l.item_id) || ''; saveGr(); render(); });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); gr.lines.splice(+b.dataset.rm, 1); saveGr(); render(); });
@@ -1285,7 +1292,7 @@ function openGr() {
     } catch (e) { POS.toast(e.message, true); busy(b, false); }
   };
   render();
-  $('mSub').classList.add('on');
+  $('mSub').classList.add('on', 'card');
   el.scrollTop = 0;
 }
 async function loadGrs() {
@@ -1552,8 +1559,8 @@ async function loadBugImg(img) {
   catch (e) { img.alt = 'โหลดรูปไม่ได้'; }
 }
 function dataBlob(u) { const [h, b] = u.split(','); const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.slice(5).split(';')[0] }); }
-const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
-const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 const SHOPS = () => D.shops || [];
 const shopOf = id => SHOPS().find(x => x.shop_id === id);
 /** โลโก้หัวหลังบ้าน = ร้านของคลังเริ่มต้น */
@@ -1587,6 +1594,13 @@ function renderSettings() {
             <label>ที่อยู่</label><textarea id="s_receipt_address" rows="2">${esc(sh.receipt_address || '')}</textarea>
             <div class="row"><div><label>เบอร์โทร</label><input id="s_receipt_phone" inputmode="tel" value="${esc(sh.receipt_phone || '')}"></div>
             <div><label>เลขประจำตัวผู้เสียภาษี</label><input id="s_receipt_tax_id" inputmode="numeric" maxlength="20" value="${esc(sh.receipt_tax_id || '')}"></div></div>
+            <div class="box" style="background:#fff;margin-top:12px"><b>📄 ใบเสร็จเต็มรูป A5</b><div class="hint">ใบเสร็จแบบมีชื่อ-ที่อยู่ลูกค้า ออกเป็นชุด ต้นฉบับ + สำเนา (ใช้ชื่อ ที่อยู่ เบอร์ เลขภาษี และโลโก้ด้านบน)</div>
+              <div class="row"><div><label>สาขา</label><input id="s_receipt_branch" value="${esc(sh.receipt_branch || '')}" placeholder="เช่น สำนักงานใหญ่"></div>
+              <div><label>จดทะเบียน VAT</label><select id="s_receipt_vat"><option value="">ไม่จด (ใบเสร็จรับเงิน)</option><option value="on">จด VAT (ใบเสร็จรับเงิน / ใบกำกับภาษี)</option></select></div></div>
+              <div class="row"><div><label>ชื่อผู้รับเงิน</label><input id="s_receipt_cashier" value="${esc(sh.receipt_cashier || '')}" placeholder="ว่าง = ชื่อพนักงานที่ขาย"></div>
+              <div><label>ผู้มีอำนาจลงนาม</label><input id="s_receipt_signer" value="${esc(sh.receipt_signer || '')}" placeholder="ชื่อ-นามสกุล"></div></div>
+              <button class="btn sm line" id="a5Prev" style="margin-top:10px">👀 ดูตัวอย่างใบเสร็จ A5</button>
+            </div>
             <label>แสดงโลโก้บนใบเสร็จ</label><select id="s_receipt_logo"><option value="on">แสดง</option><option value="off">ไม่แสดง</option></select>
             <label>ข้อความท้ายใบเสร็จ</label><textarea id="s_receipt_footer" rows="2" placeholder="เช่น ขอบคุณที่อุดหนุนค่ะ">${esc(sh.receipt_footer || '')}</textarea>
             <label>QR ท้ายใบเสร็จ</label><select id="s_receipt_qr"><option value="none">ไม่ใส่</option><option value="payment">QR รับเงินของร้านนี้</option><option value="custom">อัปโหลด QR เอง (เช่น LINE / IG / Facebook)</option></select>
@@ -1614,6 +1628,7 @@ function renderSettings() {
     el.querySelectorAll('#shSeg [data-sh]').forEach(b => b.onclick = () => { keepG(); shopEdit = b.dataset.sh; renderSettings(); });
     bindImg($('qrSec'), () => sh.promptpay_qr_image_url, (u, re) => { if (re === false) { sh.promptpay_qr_image_url = u; return; } keepG(); keepS(); sh.promptpay_qr_image_url = u; render(); }, 'qr');
     $('s_receipt_logo').value = sh.receipt_logo || 'on';
+    $('s_receipt_vat').value = sh.receipt_vat === 'on' ? 'on' : '';
     $('s_receipt_qr').value = sh.receipt_qr || 'none';
     $('s_receipt_qr').onchange = () => { const v = $('s_receipt_qr').value; $('rcQrBox').style.display = v === 'custom' ? '' : 'none'; $('rcLblBox').style.display = v !== 'none' ? '' : 'none'; };
     bindImg($('rcQrBox'), () => sh.receipt_qr_url, (u, re) => { if (re === false) { sh.receipt_qr_url = u; return; } keepG(); keepS(); sh.receipt_qr_url = u; render(); }, 'qr');
@@ -1623,6 +1638,16 @@ function renderSettings() {
       try { const c = await Receipt.render(Receipt.SAMPLE, Object.assign({}, s, sh)); c.style.cssText = 'width:100%;max-width:360px;display:block;margin:0 auto;box-shadow:0 2px 8px #0003;border-radius:4px'; $('rcPrevBox').innerHTML = ''; $('rcPrevBox').appendChild(c); }
       catch (e) { POS.toast(e.message, true); }
       busy(b, false, '👀 ดูตัวอย่างใบเสร็จ');
+    };
+    $('a5Prev').onclick = async () => {
+      keepS(); const b = $('a5Prev'); busy(b, true);
+      try {
+        const smp = Object.assign({}, Receipt.SAMPLE, { datetime: new Date().toISOString().slice(0, 10) + ' 14:30' });
+        const st = Object.assign({}, s, sh);
+        const cu = { name: 'คุณตัวอย่าง ลูกค้า', address: '99/1 ถนนตัวอย่าง แขวงตัวอย่าง เขตตัวอย่าง กรุงเทพมหานคร 10330', tax_id: '' };
+        showDoc({ title: 'ตัวอย่างใบเสร็จ A5', what: 'ใบเสร็จ', name: 'ตัวอย่างใบเสร็จ-A5.pdf', pages: () => Receipt.renderA5(smp, st, cu) });
+      } catch (e) { POS.toast(e.message, true); }
+      busy(b, false, '👀 ดูตัวอย่างใบเสร็จ A5');
     };
     $('shSave').onclick = async () => {
       keepS(); const b = $('shSave');
