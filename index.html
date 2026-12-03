@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.39">
+<link rel="stylesheet" href="styles.css?v=1.40">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -130,7 +130,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 tr.low td{color:var(--bad)}
 </style></head><body>
 <header class="top">
-  <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="pickWh()"></div></div></div>
+  <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><button id="menuBtn">☰</button></div>
 </header>
 <div class="netbar" id="netBar" onclick="openPending()"></div>
@@ -248,13 +248,13 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.39"></script>
-<script src="config.js?v=1.39"></script>
-<script src="api.js?v=1.39"></script>
-<script src="requisition.js?v=1.39"></script>
-<script src="report.js?v=1.39"></script>
-<script src="receipt.js?v=1.39"></script>
-<script src="offline.js?v=1.39"></script>
+<script src="version.js?v=1.40"></script>
+<script src="config.js?v=1.40"></script>
+<script src="api.js?v=1.40"></script>
+<script src="requisition.js?v=1.40"></script>
+<script src="report.js?v=1.40"></script>
+<script src="receipt.js?v=1.40"></script>
+<script src="offline.js?v=1.40"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -284,7 +284,7 @@ function boot() {
   $('tabs').innerHTML = tabs.map(([k, l], i) => `<button data-t="${k}" class="${i ? '' : 'on'}">${l}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => tab(b.dataset.t, b));
   if (tabs.length === 1) $('tabs').style.display = 'none';
-  $('menu').innerHTML = `<div>${esc(me.display_name)} · ${POS.roleLabel(me.role)}</div><a onclick="pickWh()">🏬 เปลี่ยนคลังที่ขาย</a>` +
+  $('menu').innerHTML = `<div>${esc(me.display_name)} · ${POS.roleLabel(me.role)}</div><a onclick="requestWh()">🏬 เปลี่ยนคลังที่ขาย 🔒</a>` +
     (POS.isAdmin() ? '<a href="admin.html">⚙️ หลังบ้าน</a><a onclick="POS.updateSystem()">🔄 อัปเดตระบบเป็นเวอร์ชันล่าสุด</a>' : '') + '<a onclick="safeLogout()">ออกจากระบบ</a>' +
     `<div style="font-size:12px;color:#999">เวอร์ชัน v${esc((window.APP_VERSION || {}).version || '?')}</div>` +
     '<a onclick="POS.bugReport()">🐞 แจ้งปัญหา</a>';
@@ -314,6 +314,27 @@ function applyWh() {
   const w = whRec(sellWh());
   $('whName').textContent = w ? `${WH_ICON[w.type] || '🏬'} ขายจาก: ${w.name} ▾` : '';
 }
+/** เปลี่ยนคลังที่ขาย: master เข้าได้เลย · คนอื่นต้องใส่รหัสอนุญาตจาก master (ใช้ครั้งเดียว หมดอายุ 5 นาที) */
+let whGrant = '';
+function requestWh() {
+  if (POS.isMaster()) return pickWh();
+  $('whSheet').innerHTML = `<h3>🔒 เปลี่ยนคลังที่ขาย</h3>
+    <div class="hint" style="font-size:13px;color:#666;margin-bottom:10px">ต้องใช้รหัสอนุญาต 6 หลักจาก master (ดูได้ที่หลังบ้าน → ตั้งค่า → รหัสอนุญาตเปลี่ยนคลัง) · รหัสใช้ได้ครั้งเดียว</div>
+    <input id="whCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="font-size:30px;letter-spacing:10px;text-align:center">
+    <br><br><button class="btn" id="whCodeOk">ยืนยันรหัส</button><br><br><button class="btn g" onclick="closeM('mWh')">ยกเลิก</button>`;
+  $('mWh').classList.add('on');
+  setTimeout(() => $('whCode').focus(), 50);
+  const go = async () => {
+    const code = $('whCode').value.replace(/\D/g, '');
+    if (code.length !== 6) return POS.toast('ใส่รหัส 6 หลัก', true);
+    const b = $('whCodeOk'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังตรวจ';
+    try { const r = await POS.call('verifyWhCode', { code }); whGrant = r.grant; pickWh(); }
+    catch (e) { POS.toast(e.network ? 'เปลี่ยนคลังต้องมีอินเทอร์เน็ต' : e.message, true); b.disabled = false; b.textContent = 'ยืนยันรหัส'; $('whCode').select(); }
+  };
+  $('whCodeOk').onclick = go;
+  $('whCode').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('whCode').oninput = () => { if ($('whCode').value.replace(/\D/g, '').length === 6) go(); };
+}
 function pickWh(first) {
   const ws = cat.warehouses || [];
   if (!ws.length) return POS.toast('ยังไม่มีคลัง — รอโหลดข้อมูลสักครู่', true);
@@ -321,10 +342,12 @@ function pickWh(first) {
   $('whSheet').innerHTML = `<h3>เครื่องนี้ขายจากคลังไหน?</h3><div class="hint" style="margin-bottom:10px">สต็อกที่เห็นและที่ตัดตอนขาย จะเป็นของคลังที่เลือก${first ? ' (เปลี่ยนได้ภายหลังที่เมนู ☰)' : ''}</div>` +
     ws.map(w => { const n = Object.values((cat.stock || {})[w.warehouse_id] || {}).reduce((a, b) => a + b, 0);
       return `<button class="btn ${w.warehouse_id === cur ? '' : 'line'}" style="margin-bottom:8px;text-align:left;display:flex;justify-content:space-between;align-items:center" data-wh="${esc(w.warehouse_id)}"><span>${WH_ICON[w.type] || '🏬'} ${esc(w.name)}</span><small style="font-weight:400;opacity:.85">${n} ชิ้น${w.warehouse_id === cur ? ' · ✓ ใช้อยู่' : ''}</small></button>`; }).join('') +
-    `<button class="btn g" onclick="closeM('mWh')">ปิด</button>`;
+    `<button class="btn g" onclick="whGrant='';closeM('mWh')">ปิด</button>`;
   $('whSheet').querySelectorAll('[data-wh]').forEach(b => b.onclick = () => {
     if (cart.length && b.dataset.wh !== cur && !confirm('เปลี่ยนคลังแล้วสินค้าในตะกร้าจะถูกล้าง ตกลงไหม?')) return;
     if (b.dataset.wh !== cur) { cart = []; renderCart(); }
+    if (b.dataset.wh !== cur) POS.call('logWhChange', { from: cur, to: b.dataset.wh, grant: whGrant }).catch(() => {});
+    whGrant = '';
     POS.pref('sell_wh', b.dataset.wh); POS.pref('sell_wh_set', '1');
     applyWh(); applyShop();
     renderChips(); renderGrid(); closeM('mWh');
@@ -381,7 +404,11 @@ async function loadCatalog() {
     saveCatalogCache();
     applyCatalog();
     // มีหลายคลังแต่เครื่องนี้ยังไม่เคยเลือก → ถามก่อนเริ่มขาย
-    if ((cat.warehouses || []).length > 1 && !POS.pref('sell_wh_set')) pickWh(true);
+    if ((cat.warehouses || []).length > 1 && !POS.pref('sell_wh_set')) {
+      // เครื่องใหม่: master เลือกเองได้ · คนอื่นเริ่มที่คลังหลัก เปลี่ยนต้องขอรหัส
+      if (POS.isMaster()) pickWh(true);
+      else { POS.pref('sell_wh_set', '1'); POS.toast('เครื่องนี้ขายจาก ' + ((whRec(sellWh()) || {}).name || '') + ' · เปลี่ยนคลังต้องขอรหัสจาก master'); }
+    }
     loadMembers();
     return;
   } catch (e) { if (!(e.network && cat.products.length)) POS.toast(e.message, true); if (!cat.products.length) $('grid').innerHTML = `<div class="empty">${esc(e.message)}<br><br><a onclick="loadCatalog()">ลองใหม่</a></div>`; }

@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.36">
+<link rel="stylesheet" href="styles.css?v=1.39">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -128,7 +128,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.36 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.39 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="pickWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><button id="menuBtn">☰</button></div>
@@ -215,7 +215,7 @@ tr.low td{color:var(--bad)}
   <h3>ออกรายงานสรุปยอดขาย</h3>
   <label>เป็นงานขายอะไร (จะแสดงเป็นหัวรายงาน)</label><input id="askTitle" placeholder="เช่น ATM">
   <div class="hint" id="askHint" style="font-size:12px;color:#888;margin-top:6px"></div>
-  <br><button class="btn" id="askOk">สร้าง PDF</button><br><br><button class="btn g" onclick="closeM('mAsk')">ยกเลิก</button>
+  <br><div class="row"><button class="btn" id="askOk">สร้าง PDF</button><button class="btn line" id="askPrint">🖨️ พิมพ์</button></div><br><button class="btn g" onclick="closeM('mAsk')">ยกเลิก</button>
 </div></div>
 <div class="modal" id="mPend"><div class="sheet">
   <h3>บิลที่รอส่งขึ้นระบบ</h3>
@@ -243,17 +243,18 @@ tr.low td{color:var(--bad)}
   <div class="row" style="margin-top:12px"><button class="btn" id="rcShare">📤 แชร์ / บันทึกรูป</button><button class="btn line" id="rcPrint">🖨️ พิมพ์</button></div>
   <br><button class="btn g" onclick="closeM('mRcpt')">ปิด</button>
 </div></div>
+<div class="modal" id="mUp"><div class="sheet" id="upSheet"></div></div>
 <div class="modal" id="mMem"><div class="sheet" id="memSheet"></div></div>
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.36"></script>
-<script src="config.js?v=1.36"></script>
-<script src="api.js?v=1.36"></script>
-<script src="requisition.js?v=1.36"></script>
-<script src="report.js?v=1.36"></script>
-<script src="receipt.js?v=1.36"></script>
-<script src="offline.js?v=1.36"></script>
+<script src="version.js?v=1.39"></script>
+<script src="config.js?v=1.39"></script>
+<script src="api.js?v=1.39"></script>
+<script src="requisition.js?v=1.39"></script>
+<script src="report.js?v=1.39"></script>
+<script src="receipt.js?v=1.39"></script>
+<script src="offline.js?v=1.39"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -333,7 +334,7 @@ function pickWh(first) {
 }
 
 /* ---------- ร้านค้า / บริษัท ของจุดขาย: ชื่อ โลโก้ QR รับเงิน ใบเสร็จ ---------- */
-const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_a5_logo_url', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 function shopById(id) { const l = cat.shops || []; return l.find(x => x.shop_id === id) || l[0] || null; }
 /** ค่าตั้งค่าที่ใช้จริง = ค่ากลาง ทับด้วยข้อมูลร้านของคลัง (หรือร้านที่ระบุ เช่น ร้านของบิลเก่า) */
 function shopSettings(shopId) {
@@ -434,7 +435,33 @@ function addLine(line) { const ex = cart.find(c => c.key === line.key); if (ex) 
 function tapP(id) {
   const p = P(id);
   if (p.has_variants) return openVar(p);
+  // ของหมดแต่ยังมีกล่อง → ถามแกะกล่อง
+  const bx = boxesFor(id).filter(b => b.stock > 0);
+  if (bx.length && p.stock_qty - inCart(id) <= 0) return askUnpack(p, bx[0]);
   addLine({ key: id, type: 'product', id, name: p.name, price: p.price });
+}
+function askUnpack(p, bx) {
+  $('upSheet').innerHTML = `<h3>📦 ${esc(p.name)} หมดแล้ว</h3>
+    <div style="margin:8px 0 14px;color:#555">ยังมี <b>${esc(bx.name)}</b> อยู่ ${bx.stock} กล่อง<br>แกะ 1 กล่อง จะได้ ${esc(p.name)} +${bx.qty}</div>
+    <button class="btn" id="upYes">แกะ 1 กล่อง แล้วขาย</button><br><br>
+    <button class="btn g" id="upNo">ขายต่อโดยไม่แกะ</button><br><br><button class="btn g" onclick="closeM('mUp')">ยกเลิก</button>`;
+  $('mUp').classList.add('on');
+  const add = () => { closeM('mUp'); addLine({ key: p.product_id, type: 'product', id: p.product_id, name: p.name, price: p.price }); };
+  $('upNo').onclick = add;
+  $('upYes').onclick = async () => {
+    const b = $('upYes'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังแกะกล่อง';
+    try {
+      const r = await POS.call('unpackBox', { warehouse_id: sellWh(), box_id: bx.id, boxes: 1, event_name: POS.pref('event') || '' });
+      const st = ((cat.stock = cat.stock || {})[sellWh()] = cat.stock[sellWh()] || {});
+      st[r.box_id] = r.box_qty; st[r.child_id] = r.child_qty;
+      applyWh(); saveCatalogCache(); renderGrid();
+      POS.toast(`แกะ ${bx.name} แล้ว +${r.added}`);
+      add();
+    } catch (e) {
+      POS.toast(e.network ? 'ไม่มีอินเทอร์เน็ต แกะกล่องไม่ได้ — ขายต่อได้ แล้วค่อยแกะกล่องที่หลังบ้านทีหลัง' : e.message, true);
+      b.disabled = false; b.textContent = 'แกะ 1 กล่อง แล้วขาย';
+    }
+  };
 }
 function openVar(p) {
   const vs = varsOf(p.product_id);
@@ -792,6 +819,11 @@ async function doCancel(billId) {
   b.disabled = false; b.textContent = 'ยืนยันยกเลิกบิล';
 }
 
+/* ---------- สินค้าแบบกล่อง ---------- */
+function packMap() { return cat.packs || {}; }
+/** กล่องที่บรรจุสินค้านี้ และมีของในคลังที่ขายอยู่ */
+function boxesFor(id) { return Object.keys(packMap()).filter(b => packMap()[b].of === id).map(b => ({ id: b, qty: packMap()[b].qty, name: packMap()[b].box_name, stock: ((cat.stock || {})[sellWh()] || {})[b] || 0 })); }
+
 /* ---------- สมาชิก (CRM) ---------- */
 const MEM_CACHE = 'pos_members';
 let MEM = (() => { try { return JSON.parse(localStorage.getItem(MEM_CACHE) || 'null') || { cfg: null, members: [] }; } catch (e) { return { cfg: null, members: [] }; } })();
@@ -907,10 +939,11 @@ async function openA5(id) {
       const name = 'ใบเสร็จ-' + String(b.bill_id).replace(/[^\w\u0E00-\u0E7F-]+/g, '') + (cu.name ? '-' + cu.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 30) : '') + '.pdf';
       let pdf = null;
       const getPdf = () => pdf || (pdf = PdfKit.buildPdf(pages));
-      $('a5Out').innerHTML = `<div class="row"><button class="btn" id="a5Dl">⬇️ ดาวน์โหลด PDF</button><button class="btn line" id="a5Sh">📤 แชร์</button></div>
+      $('a5Out').innerHTML = `<div class="row"><button class="btn" id="a5Pr">🖨️ พิมพ์</button><button class="btn line" id="a5Dl">⬇️ PDF</button><button class="btn line" id="a5Sh">📤 แชร์</button></div>
         <div style="background:#eee;border-radius:10px;padding:8px;margin-top:10px">${pages.map(c => `<img src="${c.toDataURL('image/jpeg', 0.85)}" style="width:100%;display:block;margin-bottom:8px;box-shadow:0 1px 4px #0003">`).join('')}</div>`;
       const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(getPdf()); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
       $('a5Dl').onclick = dl;
+      $('a5Pr').onclick = () => POS.printPages(pages);
       $('a5Sh').onclick = async () => {
         const file = new File([getPdf()], name, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) {} } else dl();
@@ -992,6 +1025,7 @@ async function loadSum() {
   b.disabled = false; b.textContent = 'ดูสรุปยอดขาย';
 }
 function renderSum() {
+  SalesReport.packs = packMap();
   const g = SalesReport.aggregate(sum.bills);
   $('sumBody').style.display = 'block';
   $('kTotal').textContent = money(g.net) + ' ฿';
@@ -1002,7 +1036,8 @@ function renderSum() {
     (g.days.length > 1 ? `<tr><td><b>รวม</b></td><td class="n"><b>${g.bills}</b></td><td class="n"><b>${money(g.cash)}</b></td><td class="n"><b>${money(g.transfer)}</b></td><td class="n"><b>${money(g.net)}</b></td></tr>` : '');
   const rows = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
   $('pkTable').innerHTML = rows(g.packages).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v} เซต</td></tr>`).join('') || '<tr><td>-</td></tr>';
-  $('itTable').innerHTML = rows(g.items).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('') || '<tr><td>-</td></tr>';
+  $('itTable').innerHTML = (rows(g.items).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('') || '<tr><td>-</td></tr>') +
+    (g.eq.length ? `<tr><td colspan="2" style="padding-top:12px"><b>เทียบเป็นหน่วยย่อย (กล่อง + ชิ้น)</b></td></tr>` + g.eq.map(o => `<tr><td>${esc(o.name)}<br><small style="color:#888">${o.boxes.map(b => `${b[1]} กล่อง×${b[2]}`).join(' + ')} + ${o.loose}</small></td><td class="n"><b>${o.total}</b></td></tr>`).join('') : '');
   drawSumCharts(g);
   loadStock().then(() => renderStock(g));
 }
@@ -1064,6 +1099,14 @@ function askReport() {
       }
     } catch (e) { POS.toast(e.message, true); }
     b.disabled = false; b.textContent = 'สร้าง PDF';
+  };
+  $('askPrint').onclick = async () => {
+    const title = $('askTitle').value.trim();
+    if (!title) return POS.toast('ใส่ชื่องานขายก่อน เช่น ATM', true);
+    const b = $('askPrint'); b.disabled = true; b.innerHTML = '<span class="spin dark"></span>';
+    try { POS.printPages(await SalesReport.pages({ title, from: sum.from, to: sum.to, bills: sum.bills, stock: stockRows(SalesReport.aggregate(sum.bills)), shop: shopSettings().shop_name, by: me.display_name, printedAt: new Date().toLocaleString('th-TH') })); }
+    catch (e) { POS.toast(e.message, true); }
+    b.disabled = false; b.textContent = '🖨️ พิมพ์';
   };
 }
 function downloadCsv() {

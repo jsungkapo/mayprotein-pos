@@ -229,7 +229,7 @@
     if (!cu.address) cu.address = A5_DEFAULT_ADDR(st);
     const K = window.PdfKit;
     await K.fonts();
-    const logo = st.receipt_logo === 'off' ? null : await imgData(st.logo_url).then(loadImg);
+    const logo = await imgData(st.receipt_a5_logo_url || (st.receipt_logo === 'off' ? '' : st.logo_url)).then(loadImg);
     const vat = st.receipt_vat === 'on';
     const company = st.receipt_name || st.shop_name || '';
     const title = vat ? 'ใบเสร็จรับเงิน / ใบกำกับภาษี' : 'ใบเสร็จรับเงิน';
@@ -263,7 +263,6 @@
       const chk = (x, y, on) => { box(x, y - 2.6, x + 2.8, y + 0.2, '#333', 0.2); if (on) { c.strokeStyle = '#111'; c.lineWidth = 0.35 * MM; c.beginPath(); c.moveTo((x + 0.5) * MM, (y - 1.2) * MM); c.lineTo((x + 1.2) * MM, (y - 0.4) * MM); c.lineTo((x + 2.4) * MM, (y - 2.3) * MM); c.stroke(); } };
       const L = 8, R = 140;
       // ---- หัว: โลโก้ + ชื่อบริษัท + กล่องชื่อเอกสาร
-      box(L, 8, L + 30, 26, RED, 0.5);
       if (logo) { const r = Math.min(27 / logo.width, 15 / logo.height); const w = logo.width * r, h = logo.height * r; c.drawImage(logo, (L + 15 - w / 2) * MM, (17 - h / 2) * MM, w * MM, h * MM); }
       else { const f = fitLines(P, company, 27, 9, 2, 6.5); f.lines.forEach((t, i) => P.text(t, L + 15, 17.5 - (f.lines.length - 1) * 2 + i * 4.2, f.size, { align: 'center', bold: true })); }
       { const f = fitLines(P, company, 52, 11, 2, 8); const n = f.lines.length + (st.receipt_branch ? 1 : 0); let yy = 17.5 - (n - 1) * 2.3;
@@ -283,7 +282,6 @@
       if (tp) P.text(P.fit(tp, 105, 8.5), L + 1, ay, 8.5);
       P.text('(เอกสารออกเป็นชุด)', R, 43, 7, { align: 'right', color: '#444' });
       // ---- กล่องลูกค้า + เลขที่/วันที่
-      box(L, 46, 99, 70, GREEN, 0.5);
       P.text('ชื่อลูกค้า / Customers:', L + 1.5, 51, 7.5); dots(L + 27, 97.5, 51.6);
       if (cu.name) P.text(P.fit(cu.name + (cu.branch ? ` (${cu.branch})` : ''), 62, 9.5), L + 28, 51, 9.5, { color: '#0b2a6b' });
       P.text('ที่อยู่ / Address:', L + 1.5, 57.5, 7.5); dots(L + 27, 97.5, 58.1); dots(L + 27, 97.5, 63.1);
@@ -341,7 +339,6 @@
       // ---- ตัวอักษร
       const wy = Math.max(ty + 3, 176);
       P.text('ตัวอักษร', L + 2, wy + 4.6, 8.5, { color: BLUE });
-      box(L + 18, wy, 112, wy + 7, ORANGE, 0.4);
       P.text(`( ${bahtText(total)} )`, (L + 18 + 112) / 2, wy + 4.7, 8.5, { align: 'center', bold: true });
       // ---- ลงชื่อ
       const sy = wy + 10, sh = 205 - sy;

@@ -24,10 +24,24 @@
       });
     });
     all.days = Object.keys(days).sort().map(k => days[k]);
+    all.eq = packEq(all.itemIds);
     return all;
   }
 
   const sorted = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+
+  /** สินค้าแบบกล่อง: { กล่อง_id: { of, qty, name, unit } } ตั้งจากหน้าจอ (SalesReport.packs = ...) */
+  let PACKS = {};
+  /** ยอดขายเทียบหน่วยย่อย: [{ name, unit, boxes: [[ชื่อกล่อง, จำนวน, ×]], loose, total }] เฉพาะหน่วยย่อยที่มีกล่อง */
+  function packEq(itemIds) {
+    const out = {};
+    Object.keys(PACKS).forEach(bid => {
+      const pk = PACKS[bid], o = out[pk.of] || (out[pk.of] = { name: pk.name, unit: pk.unit, boxes: [], loose: itemIds[pk.of] || 0, total: itemIds[pk.of] || 0 });
+      const n = itemIds[bid] || 0;
+      if (n) { o.boxes.push([pk.box_name, n, pk.qty]); o.total += n * pk.qty; }
+    });
+    return Object.values(out).filter(o => o.boxes.length).sort((a, b) => b.total - a.total);
+  }
 
   /* ---------- กราฟ (วาดบน canvas ใช้ทั้งหน้าจอและ PDF) ---------- */
   // ชุดสีแยกประเภท (ผ่านการตรวจตาบอดสีแล้ว) ใช้ตามลำดับเสมอ ไม่วนสี — เกิน 7 รายการรวมเป็น "อื่นๆ"
@@ -248,6 +262,12 @@
     heading('สินค้าที่ขายได้ รวมที่อยู่ในแพ็กเกจ (ทั้งช่วง)');
     table([{ label: 'สินค้า', w: 140 }, { label: 'จำนวน', w: 40, align: 'right' }], sorted(g.items).map(([k, v]) => [k, v]));
 
+    if (g.eq.length) {
+      heading('ยอดขายเทียบเป็นหน่วยย่อย (กล่อง + ชิ้น)');
+      table([{ label: 'สินค้า', w: 70 }, { label: 'ขายเป็นกล่อง + แยกชิ้น', w: 80 }, { label: 'รวม', w: 30, align: 'right' }],
+        g.eq.map(o => [o.name, o.boxes.map(b => `${b[1]} กล่อง×${b[2]}`).join(' + ') + ` + ${o.loose} ${o.unit || ''}`, `${o.total} ${o.unit || ''}`]));
+    }
+
     if (opt.stock && opt.stock.length) {
       heading('สินค้าคงเหลือ (ณ เวลาที่พิมพ์)');
       table([{ label: 'สินค้า', w: 100 }, { label: 'ขายในช่วงนี้', w: 30, align: 'right' }, { label: 'คงเหลือ', w: 25, align: 'right' }, { label: 'สถานะ', w: 25 }],
@@ -265,8 +285,9 @@
     pages.forEach((p, i) => {
       p.P.text(`พิมพ์โดย ${opt.by || ''} · ${opt.printedAt || ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' });
     });
-    return K.buildPdf(pages.map(p => p.canvas));
+    return opt.canvases ? pages.map(p => p.canvas) : K.buildPdf(pages.map(p => p.canvas));
   }
+  const pages = opt => pdf(Object.assign({}, opt, { canvases: true }));
 
-  window.SalesReport = { aggregate, pdf, money, normMethod, MLABEL, pieData, dayData, chartCanvas };
+  window.SalesReport = { set packs(v) { PACKS = v || {}; }, aggregate, pdf, pages, money, normMethod, MLABEL, pieData, dayData, chartCanvas };
 })();

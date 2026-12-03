@@ -241,6 +241,29 @@
       img.style.visibility = 'hidden';
     },
 
+    /** พิมพ์เอกสาร (canvas ทีละหน้า ขนาด A4/A5 ตามรูป) ผ่านหน้าต่างพิมพ์ของเครื่อง */
+    printPages(canvases) {
+      const MM = (window.PdfKit && window.PdfKit.MM) || (200 / 25.4);
+      const c0 = canvases[0];
+      if (!c0) return;
+      const w = Math.round(c0.width / MM), h = Math.round(c0.height / MM);
+      const old = document.getElementById('posPrintFrame');
+      if (old) old.remove();
+      const f = document.createElement('iframe');
+      f.id = 'posPrintFrame';
+      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(f);
+      const d = f.contentWindow.document;
+      d.open();
+      d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>พิมพ์</title><style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:${w}mm;height:${h}mm;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>` +
+        canvases.map(c => `<img src="${c.toDataURL('image/jpeg', 0.92)}">`).join('') + '</body></html>');
+      d.close();
+      const imgs = [...d.images];
+      Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))).then(() => {
+        setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { POS.toast('พิมพ์ไม่ได้ — ดาวน์โหลด PDF แล้วพิมพ์แทน', true); } }, 150);
+      });
+    },
+
     /** โหลดรูปผ่านเซิร์ฟเวอร์ (ไม่พึ่งลิงก์สาธารณะของ Drive) แล้วจำไว้ในเครื่อง คืน data URI */
     async imageData(url) {
       if (!url) return '';
