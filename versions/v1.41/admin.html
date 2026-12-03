@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.38">
+<link rel="stylesheet" href="styles.css?v=1.41">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -24,6 +24,9 @@ header.top a.back{color:#1f6fae}
 .toolbar input{flex:1}
 .list .it{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
 .list .it .t{flex:1;min-width:0}
+.list .it .hd{flex:none;width:34px;height:44px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#9aa3ad;border-radius:8px;background:#f3f5f8;user-select:none;-webkit-user-select:none}
+.list .it.sorting{opacity:.25}
+.sortbar{background:#fff7d6;border:1px solid #f1d98a;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .list .it .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list .it .t small{color:var(--muted);font-size:12px}
 .list .it .r{text-align:right;font-size:13px}
@@ -171,7 +174,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .trow .acts .btn{flex:1}
 .whsel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .whsel label{margin:0;white-space:nowrap}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.38 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.41 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
   <div class="who"><span id="whoName"></span><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
@@ -183,13 +186,13 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
   <div class="page on" id="p-prod">
     <div class="seg" id="prodSeg" style="margin-bottom:10px"><button type="button" data-v="prod" class="on">📦 สินค้า</button><button type="button" data-v="pkg">🎁 แพ็กเกจ / เซต <span id="pkgCnt"></span></button></div>
     <div id="prodView">
-    <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
+    <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="sortToggle" onclick="sortMode('prod')">↕ ลำดับ</button><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
     <div class="list" id="prodList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
     <div id="bulkBar"><div class="row1"><b id="bulkCnt">เลือก 0 รายการ</b><span><a onclick="bulkAll()" id="bulkAllBtn">เลือกทั้งหมด</a> · <a onclick="bulkMode(false)">ยกเลิก</a></span></div>
       <div class="row2"><button class="btn" id="bulkOn" onclick="bulkSet(true)">✅ เปิดขาย</button><button class="btn danger" id="bulkOff" onclick="bulkSet(false)">⛔ ปิดขาย</button></div></div>
     </div>
     <div id="pkgView" style="display:none">
-    <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
+    <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm line" onclick="sortMode('pkg')">↕ จัดลำดับ</button><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
         <div class="list" id="pkgList"></div>
     </div>
   </div>
@@ -282,7 +285,13 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
     <div class="row" style="gap:6px;margin-bottom:10px"><input id="lQ" placeholder="🔍 ค้นหา ชื่อสินค้า / คน / บิล"><select id="lF" style="flex:none;width:130px"><option value="">ทั้งหมด</option><option>บิล</option><option value="@สลิป">บิลที่มีสลิป</option><option value="สต็อก">สต็อก</option><option>สินค้า</option><option>ไซซ์/สี</option><option>แพ็กเกจ</option><option>พนักงาน</option><option>ตั้งค่า</option><option value="@ลบ">เฉพาะที่ลบ</option></select></div>
     <div id="logList"></div>
   </div>
-  <div class="page" id="p-set"><div class="box" id="setBox"></div></div>
+  <div class="page" id="p-set">
+    <div class="box" id="whCodeBox"><div style="display:flex;justify-content:space-between;align-items:center"><b>🔑 รหัสอนุญาตเปลี่ยนคลัง (หน้าขาย)</b></div>
+      <div class="hint" style="margin:4px 0 8px">พนักงานที่จะเปลี่ยนคลังที่ขายต้องใส่รหัสนี้ · ใช้ได้ครั้งเดียว หมดอายุใน 5 นาที แล้วเปลี่ยนใหม่เอง</div>
+      <div id="whCodeShow"><div class="loading"><span class="spin dark"></span></div></div>
+    </div>
+    <div class="box" id="setBox"></div>
+  </div>
 </div>
 
 <div class="modal" id="mEdit"><div class="sheet" id="editSheet"></div></div>
@@ -302,12 +311,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.38"></script>
-<script src="config.js?v=1.38"></script>
-<script src="api.js?v=1.38"></script>
-<script src="requisition.js?v=1.38"></script>
-<script src="stockcount.js?v=1.38"></script>
-<script src="receipt.js?v=1.38"></script>
+<script src="version.js?v=1.41"></script>
+<script src="config.js?v=1.41"></script>
+<script src="api.js?v=1.41"></script>
+<script src="requisition.js?v=1.41"></script>
+<script src="stockcount.js?v=1.41"></script>
+<script src="receipt.js?v=1.41"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -342,7 +351,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
   if (b.dataset.t === 'mem') loadMems();
-  if (b.dataset.t === 'set') loadBugs();
+  if (b.dataset.t === 'set') { loadBugs(); loadWhCode(); } else clearInterval(whCodeTimer);
 });
 $('qProd').oninput = renderProducts;
 
@@ -434,7 +443,34 @@ function confirmBox(title, msg, yesText, danger) {
 function pkgsUsing(ids) { return D.packages.filter(k => k.slots.some(s => s.items.some(i => ids.includes(i)))).map(k => k.name); }
 
 /* ---------- products ---------- */
+/* ---------- จัดลำดับการแสดง (ลากวาง) ---------- */
+let sorting = '';   // '' | 'prod' | 'pkg'
+function sortMode(k) {
+  sorting = sorting === k ? '' : k;
+  if (sorting && bulk.on) bulkMode(false);
+  renderProducts(); renderPackages();
+}
+async function saveOrderList(kind, ids) {
+  const list = kind === 'package' ? D.packages : D.products, key = kind === 'package' ? 'package_id' : 'product_id';
+  const before = list.map(x => x[key]).join();
+  const map = {}; list.forEach(x => map[x[key]] = x);
+  const next = ids.map(id => map[id]).filter(Boolean);
+  if (next.map(x => x[key]).join() === before) return;
+  if (kind === 'package') D.packages = next; else D.products = next;
+  try { await POS.call('saveOrder', { kind, ids }); POS.toast('บันทึกลำดับแล้ว'); }
+  catch (e) { POS.toast(e.message, true); load(); }
+}
+const sortBar = k => `<div class="sortbar"><span>↕ ลากที่ <b>⠿</b> เพื่อเรียงลำดับ · หน้าร้านจะแสดงตามนี้ (บันทึกทันที)</span><a onclick="sortMode('${k}')"><b>เสร็จ</b></a></div>`;
 function renderProducts() {
+  if (sorting === 'prod') {
+    $('qProd').disabled = true; $('sortToggle').textContent = '✓ เสร็จ';
+    $('prodList').innerHTML = sortBar('prod') + D.products.map(p => `<div class="it ${p.active ? '' : 'off'}" data-id="${esc(p.product_id)}"><div class="hd">⠿</div><div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" onerror="POS.imgFix(this)">` : '📦'}</div>
+      <div class="t"><b>${esc(p.name)}</b><small>${esc([p.category, p.subcategory].filter(Boolean).join(' › ') || '-')}</small></div><div class="r"><b>${money(p.price)}฿</b></div></div>`).join('');
+    POS.sortable($('prodList'), { item: '.it', handle: '.hd', onEnd: ids => saveOrderList('product', ids) });
+    bulkBar();
+    return;
+  }
+  $('qProd').disabled = false; $('sortToggle').textContent = '↕ ลำดับ';
   const q = $('qProd').value.trim().toLowerCase();
   const rows = D.products.filter(p => !q || [p.name, p.sku, p.category, p.subcategory, ...varsOf(p.product_id).map(v => v.sku)].some(x => String(x || '').toLowerCase().includes(q)));
   $('prodList').innerHTML = rows.map(p => {
@@ -506,7 +542,11 @@ function editProduct(id, copy) {
       <label>ชื่อสินค้า *</label><input id="fName" value="${esc(p.name)}">
       <div class="row"><div><label>SKU</label><input id="fSku" value="${esc(p.sku)}" autocapitalize="characters"></div><div><label>หน่วย</label><select id="fUnit">${opts(list(s.units), p.unit)}</select></div></div>
       <div class="row"><div><label>หมวดหมู่</label><select id="fCat">${opts(list(s.categories), p.category)}</select></div><div><label>หมวดย่อย</label><select id="fSub">${opts(list(s.subcategories), p.subcategory)}</select></div></div>
-      <div class="row"><div><label>ราคาขาย (บาท)</label><input id="fPrice" type="number" inputmode="decimal" value="${p.price}"></div><div><label>ต้นทุน (บาท)</label><input id="fCost" type="number" inputmode="decimal" value="${p.cost}"></div></div>
+      ${p.has_variants || D.products.some(x => x.pack_of && x.pack_of === id) ? '' : `<div class="sec" style="margin-top:12px"><h4>📦 สินค้าแบบกล่อง / แพ็ก</h4>
+        <div class="row"><div><label>บรรจุสินค้า (หน่วยย่อย)</label><select id="fPackOf"><option value="">— ไม่ใช่ (สินค้าชิ้นเดียว) —</option>${D.products.filter(x => x.product_id !== id && !x.has_variants && !x.pack_of).map(x => `<option value="${esc(x.product_id)}" ${x.product_id === p.pack_of ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+        <div style="flex:.45"><label>จำนวน</label><input id="fPackQty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(p.pack_qty || '')}" placeholder="7"></div></div>
+        <div class="hint">เช่น กล่องรสกล้วย บรรจุ "รสกล้วย 40g (ซอง)" × 7 · สต็อกกล่องกับซองแยกกัน แต่รายงานจะรวมเป็นจำนวนซองให้ และแกะกล่องเป็นซองได้</div></div>`}
+      <div class="row"><div><label>ราคาขาย (บาท)</label><input id="fPrice" type="number" inputmode="decimal" value="${p.price}"><div class="hint" id="fPriceRef"></div></div><div><label>ต้นทุน (บาท)</label><input id="fCost" type="number" inputmode="decimal" value="${p.cost}"><div class="hint" id="fCostRef"></div></div></div>
       <label>คำอธิบาย</label><textarea id="fDesc" rows="2">${esc(p.description)}</textarea>
       <label class="chk"><input type="checkbox" id="fAct" ${p.active ? 'checked' : ''}> เปิดขาย (แสดงในหน้าขาย)</label>
       ${id && !p.has_variants ? `<div class="hint">สต็อกปัจจุบัน ${p.stock_qty} — เพิ่ม/ลดสต็อกได้ที่แท็บ "สต็อก" (ใบเบิก) หรือ "นับสต็อก"</div>` : ''}
@@ -519,6 +559,16 @@ function editProduct(id, copy) {
       <br><br><button class="btn g" onclick="closeM('mEdit')">ปิด</button>`;
     bindImg(el, () => p.image_url, (u, re) => { if (re === false) { p.image_url = u; return; } keep(); p.image_url = u; render(); }, 'sq');
     $('fSave').onclick = save;
+    // ราคา/ต้นทุนเทียบ: หน่วยย่อย × จำนวน (โชว์ข้างช่องราคาจริง)
+    const packRef = () => {
+      const c = $('fPackOf') && $('fPackOf').value ? P($('fPackOf').value) : null, q = +($('fPackQty') || {}).value || 0;
+      if (!c || !q) { $('fPriceRef').textContent = ''; $('fCostRef').textContent = ''; return; }
+      const pr = +$('fPrice').value || 0, ref = c.price * q, cref = (c.cost || 0) * q;
+      $('fPriceRef').innerHTML = `เทียบ ${q} × ${money(c.price)} = <b>${money(ref)}฿</b>${pr && ref ? ` · ${pr < ref ? 'ถูกกว่า ' + money(ref - pr) + '฿' : pr > ref ? 'แพงกว่า ' + money(pr - ref) + '฿' : 'เท่ากัน'}` : ''}`;
+      $('fCostRef').innerHTML = `เทียบ ${q} × ${money(c.cost || 0)} = <b>${money(cref)}฿</b>`;
+    };
+    ['fPackOf', 'fPackQty', 'fPrice', 'fCost'].forEach(k => { if ($(k)) $(k).addEventListener('input', packRef); });
+    packRef();
     if (id) $('fDel').onclick = async () => {
       const vs = varsOf(id), used = pkgsUsing([id, ...vs.map(v => v.variant_id)]);
       const ok = await confirmBox('ลบ "' + P(id).name + '"?', [
@@ -540,6 +590,7 @@ function editProduct(id, copy) {
   const keep = () => {
     p.name = $('fName').value; p.sku = $('fSku').value; p.unit = $('fUnit').value; p.category = $('fCat').value; p.subcategory = $('fSub').value;
     p.price = $('fPrice').value; p.cost = $('fCost').value; p.description = $('fDesc').value; p.active = $('fAct').checked;
+    if ($('fPackOf')) { p.pack_of = $('fPackOf').value; p.pack_qty = p.pack_of ? +$('fPackQty').value || 0 : 0; }
   };
   const save = async () => {
     keep();
@@ -548,7 +599,7 @@ function editProduct(id, copy) {
     await waitUploads(b);
     if (isTemp(p.image_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false, 'บันทึก'); return; }
     try {
-      const r = await POS.call('saveProduct', { product_id: id || '', name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active });
+      const r = await POS.call('saveProduct', { product_id: id || '', name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || '' });
       POS.toast('บันทึกแล้ว');
       if (!id) {
         for (const v of copyVars) {
@@ -557,7 +608,7 @@ function editProduct(id, copy) {
         }
         await load(); editProduct(r.product_id); return;
       }
-      Object.assign(P(id), { name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active });
+      Object.assign(P(id), { name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || 0 });
       renderProducts(); closeM('mEdit'); load();
     } catch (e) { POS.toast(e.message, true); busy(b, false); }
   };
@@ -606,8 +657,10 @@ function sellables() {
 }
 function renderPackages() {
   $('pkgCnt').textContent = D.packages.length ? `(${D.packages.length})` : '';
-  $('pkgList').innerHTML = D.packages.map(k => `<div class="it ${k.active ? '' : 'off'}" onclick="editPackage('${k.package_id}')"><div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
+  const so = sorting === 'pkg';
+  $('pkgList').innerHTML = (so ? sortBar('pkg') : '') + D.packages.map(k => `<div class="it ${k.active ? '' : 'off'}" data-id="${esc(k.package_id)}" ${so ? '' : `onclick="editPackage('${k.package_id}')"`}>${so ? '<div class="hd">⠿</div>' : ''}<div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
     <div class="t"><b>${esc(k.name)}${k.active ? '' : '<span class="tag">ปิดขาย</span>'}</b><small>${(d => `รวม ${d.total} ชิ้น · ติดแพ็กเกจ ${d.fixed.reduce((a, f) => a + f.qty, 0)} · ให้เลือก ${d.pool.length} รายการ`)(pkgDef(k))}</small></div><div class="r"><b>${money(k.price)}฿</b></div></div>`).join('') || '<div class="empty">ยังไม่มีแพ็กเกจ</div>';
+  if (so) POS.sortable($('pkgList'), { item: '.it', handle: '.hd', onEnd: ids => saveOrderList('package', ids) });
 }
 /** แปลงแพ็กเกจเป็นรูปแบบใหม่: fixed = ติดแพ็กเกจ, pool = ให้ลูกค้าเลือกเอง, total = จำนวนชิ้นทั้งหมด */
 function pkgDef(k) {
@@ -1105,6 +1158,34 @@ function editWh(id) {
   setTimeout(() => $('whN').focus(), 50);
 }
 
+/* ---------- รหัสอนุญาตเปลี่ยนคลัง (master) ---------- */
+let whCodeTimer = null, whCodeData = null, whCodeSkew = 0;
+async function loadWhCode(fresh) {
+  clearInterval(whCodeTimer);
+  try {
+    whCodeData = await POS.call(fresh ? 'newWhCode' : 'currentWhCode');
+    whCodeSkew = whCodeData.server_ms - Date.now();
+    drawWhCode();
+    whCodeTimer = setInterval(drawWhCode, 1000);
+  } catch (e) { $('whCodeShow').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function drawWhCode() {
+  const d = whCodeData; if (!d) return;
+  const left = Math.max(0, Math.round((d.expires_ms - Date.now() - whCodeSkew) / 1000));
+  if (!$('p-set').classList.contains('on')) return clearInterval(whCodeTimer);
+  if (left <= 0) { clearInterval(whCodeTimer); return loadWhCode(); }
+  // เช็กทุก 10 วิ ว่ารหัสถูกใช้ไปแล้วหรือยัง (ถูกใช้ → ออกรหัสใหม่ให้เอง)
+  d.tick = (d.tick || 0) + 1;
+  if (d.tick % 10 === 0) POS.call('currentWhCode').then(r => { if (r.code_id !== d.code_id || JSON.stringify(r.history) !== JSON.stringify(d.history)) { whCodeData = r; whCodeSkew = r.server_ms - Date.now(); drawWhCode(); } }).catch(() => {});
+  const used = d.history[0] && d.history[0].code_id === d.code_id;
+  $('whCodeShow').innerHTML = `<div style="text-align:center;background:#f4f8ff;border-radius:14px;padding:14px 8px">
+      <div style="font-size:42px;font-weight:800;letter-spacing:10px;font-variant-numeric:tabular-nums">${esc(d.code.replace(/(\d{3})(\d{3})/, '$1 $2'))}</div>
+      <div style="color:var(--muted);font-size:14px">หมดอายุใน ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} นาที</div>
+      <div class="bar" style="margin:8px 20px 0;background:#dfe7f3"><i style="width:${left / 3}%;background:#2b7de9"></i></div></div>
+    <button class="btn sm line" style="margin-top:10px" onclick="loadWhCode(true)">🔄 ออกรหัสใหม่ (รหัสเดิมใช้ไม่ได้ทันที)</button>
+    ${d.history.length ? `<div class="sec"><h4>ใช้ล่าสุด</h4>${d.history.map(h => `<div class="lrow"><span>${esc(h.used_by)} <small>${esc(h.from ? h.from + ' → ' + h.to : 'ใส่รหัสแล้ว (ยังไม่ได้เลือกคลัง)')}</small></span><small>${esc(String(h.used_at).slice(5, 16).replace(' ', ' · '))}</small></div>`).join('')}</div>` : ''}`;
+}
+
 /* ---------- สมาชิก (CRM) ---------- */
 let MEMS = null, MCFG = null, mFilter = 'all', mSort = 'last';
 const mDigits = v => String(v || '').replace(/\D/g, '');
@@ -1494,7 +1575,7 @@ function openCountDoc(c) {
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="tag">นับ ${c.checked} รายการ</span><span class="tag ok">ตรง ${c.matched}</span>${c.short_items ? `<span class="tag bad">ขาด ${c.short_items} รายการ (${c.short_qty})</span>` : ''}${c.over_items ? `<span class="tag warn">เกิน ${c.over_items} รายการ (+${c.over_qty})</span>` : ''}${c.not_counted ? `<span class="tag">ยังไม่นับ ${c.not_counted}</span>` : ''}</div>
     ${diffs.length ? diffs.slice(0, 8).map(l => `<div style="font-size:14px">• ${esc(l.name)}: ${l.system} → ${l.counted} <b style="color:${l.diff < 0 ? 'var(--bad)' : 'var(--warn)'}">(${l.diff > 0 ? '+' : ''}${l.diff})</b></div>`).join('') + (diffs.length > 8 ? `<div class="hint">… และอีก ${diffs.length - 8} รายการ (ดูในเอกสาร)</div>` : '') : '<div style="font-size:14px;color:var(--ok)">✓ ทุกรายการตรงกับระบบ</div>'}</div>`;
   showDoc({ title: `สรุปการนับสต็อก ${c.count_id}`, what: 'ใบสรุปการนับ', sumHtml, name: StockCountDoc.fileName(c),
-    pages: () => StockCountDoc.renderPages(c, { shop: D.settings.shop_name, printedAt: new Date().toLocaleString('th-TH') }) });
+    pages: () => StockCountDoc.renderPages(c, { shop: D.settings.shop_name, printedAt: new Date().toLocaleString('th-TH'), packs: packMap() }) });
 }
 
 /* ---------- stock in ---------- */
@@ -1516,10 +1597,46 @@ function renderStockTab() {
     if (x.cat !== last) { html += `<tr><td colspan="2" class="grp" style="padding-top:10px">${esc(x.cat)}</td></tr>`; last = x.cat; }
     const parts = vw ? '' : whAct().filter(w => whQty(w.warehouse_id, x.id)).map(w => `${esc(w.name)} ${whQty(w.warehouse_id, x.id)}`).join(' · ');
     const nl = nearestLot(x.id);
-    html += `<tr data-id="${esc(x.id)}" style="cursor:pointer${x.stock <= 0 ? ';color:var(--bad)' : ''}"><td>${esc(x.name)}${x.off ? ' <span class="tag">ปิดขาย</span>' : ''}${parts ? `<br><small style="color:var(--muted)">${parts}</small>` : ''}${nl ? `<br>${expBadge(nl)}` : ''}</td><td class="n"><b>${x.stock}</b></td></tr>`;
+    const px = P(x.id) || {};
+    // กล่อง: เทียบเป็นหน่วยย่อย + ปุ่มแกะ · หน่วยย่อย: รวมที่อยู่ในกล่องด้วย
+    const boxInfo = px.pack_of ? `<br><small style="color:var(--muted)">📦 1 กล่อง = ${px.pack_qty} ${esc((P(px.pack_of) || {}).unit || 'ชิ้น')} · เทียบ ${x.stock * px.pack_qty}</small>${x.stock > 0 ? ` <a class="unpk" data-box="${esc(x.id)}">แกะกล่อง</a>` : ''}` : '';
+    const boxes = D.products.filter(b => b.pack_of === x.id);
+    const inBox = boxes.reduce((t, b) => { const r = a.find(y => y.id === b.product_id); return t + (r ? r.stock : 0) * b.pack_qty; }, 0);
+    const eqInfo = boxes.length && inBox ? `<br><small style="color:#0b3d91">รวมในกล่อง = ${x.stock + inBox} ${esc(px.unit || '')}</small>` : '';
+    html += `<tr data-id="${esc(x.id)}" style="cursor:pointer${x.stock <= 0 ? ';color:var(--bad)' : ''}"><td>${esc(x.name)}${x.off ? ' <span class="tag">ปิดขาย</span>' : ''}${parts ? `<br><small style="color:var(--muted)">${parts}</small>` : ''}${boxInfo}${eqInfo}${nl ? `<br>${expBadge(nl)}` : ''}</td><td class="n"><b>${x.stock}</b></td></tr>`;
   });
   $('stTable').innerHTML = html || '<tr><td class="empty">ยังไม่มีสินค้า</td></tr>';
   $('stTable').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => addToIssue(tr.dataset.id));
+  $('stTable').querySelectorAll('.unpk').forEach(b => b.onclick = e => { e.stopPropagation(); openUnpack(b.dataset.box, vw); });
+}
+/** { กล่อง_id: { of: หน่วยย่อย_id, qty, name, unit } } */
+function packMap() { const o = {}; D.products.filter(p => p.pack_of).forEach(p => { const c = P(p.pack_of) || {}; o[p.product_id] = { of: p.pack_of, qty: p.pack_qty, name: c.name || '', unit: c.unit || '' }; }); return o; }
+/** แกะกล่อง → หน่วยย่อย (เลือกคลัง + จำนวนกล่อง) */
+function openUnpack(boxId, wh) {
+  const bx = P(boxId), ch = P(bx.pack_of) || {};
+  const whs = whAct().filter(w => whQty(w.warehouse_id, boxId) > 0);
+  if (!whs.length) return POS.toast('ไม่มีกล่องในคลังไหนเลย', true);
+  let w = whs.some(x => x.warehouse_id === wh) ? wh : whs[0].warehouse_id;
+  const el = $('subSheet');
+  const draw = () => {
+    const have = whQty(w, boxId);
+    el.innerHTML = `<div class="fhead"><h3>📦 แกะกล่อง</h3><button class="fx" onclick="closeM('mSub')">✕</button></div>
+      <div style="margin:10px 0"><b>${esc(bx.name)}</b><br><small style="color:var(--muted)">1 กล่อง = ${esc(ch.name || '')} × ${bx.pack_qty}</small></div>
+      <label>คลัง</label><select id="upWh">${whs.map(x => `<option value="${esc(x.warehouse_id)}" ${x.warehouse_id === w ? 'selected' : ''}>${esc(x.name)} (มี ${whQty(x.warehouse_id, boxId)} กล่อง)</option>`).join('')}</select>
+      <label>แกะกี่กล่อง</label><input id="upN" type="number" inputmode="numeric" pattern="[0-9]*" value="1" min="1" max="${have}">
+      <div class="box" style="background:#f7f9fb;margin-top:10px" id="upRes"></div>
+      <br><button class="btn" id="upGo">แกะกล่อง</button><br><br>`;
+    const res = () => { const n = Math.max(1, Math.min(have, Math.round(+$('upN').value || 1))); $('upRes').innerHTML = `${esc(bx.name)} <b>−${n}</b> กล่อง → ${esc(ch.name || '')} <b>+${n * bx.pack_qty}</b><br><small style="color:var(--muted)">คงเหลือหลังแกะ: กล่อง ${have - n} · ${esc(ch.unit || 'ชิ้น')} ${whQty(w, bx.pack_of) + n * bx.pack_qty}</small>`; return n; };
+    $('upN').oninput = res; res();
+    $('upWh').onchange = () => { w = $('upWh').value; draw(); };
+    $('upGo').onclick = async () => {
+      const n = res(), b = $('upGo'); busy(b, true);
+      try { const r = await POS.call('unpackBox', { warehouse_id: w, box_id: boxId, boxes: n }); POS.toast(`แกะแล้ว +${r.added} ${ch.unit || ''}${r.activated ? ' · เปิดขาย ' + ch.name + ' แล้ว' : ''}`); closeM('mSub'); await load(); renderStockTab(); }
+      catch (e) { POS.toast(e.message, true); busy(b, false, 'แกะกล่อง'); }
+    };
+  };
+  draw();
+  $('mSub').classList.add('on', 'card');
 }
 $('stQ').oninput = renderStockTab;
 $('stWh').onchange = () => { whPref('stock', $('stWh').value); renderStockTab(); };
@@ -1603,7 +1720,7 @@ async function viewSlip(billId) {
 
 /* ---------- activity log ---------- */
 let LOGS = [];
-const ACT_CLASS = { 'ยกเลิกบิล': 'del', 'ปิดขายอัตโนมัติ': 'del', 'เบิกสินค้า': 'stock', 'เพิ่ม': 'add', 'สมัคร': 'add', 'ลบ': 'del', 'แก้ไข': 'edit', 'ขาย': 'sale', 'เพิ่มสต็อก': 'stock', 'ลดสต็อก': 'stock', 'นับสต็อก': 'stock' };
+const ACT_CLASS = { 'แกะกล่อง': 'stock', 'ยกเลิกบิล': 'del', 'ปิดขายอัตโนมัติ': 'del', 'เบิกสินค้า': 'stock', 'เพิ่ม': 'add', 'สมัคร': 'add', 'ลบ': 'del', 'แก้ไข': 'edit', 'ขาย': 'sale', 'เพิ่มสต็อก': 'stock', 'ลดสต็อก': 'stock', 'นับสต็อก': 'stock' };
 async function loadLogs() {
   if (!LOGS.length) $('logList').innerHTML = '<div class="loading"><span class="spin dark"></span>กำลังโหลด</div>';
   try { const r = await POS.call('getLogs', { limit: 500 }); LOGS = r.logs; renderLogs(); }

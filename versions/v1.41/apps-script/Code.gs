@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.38'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.41'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -17,7 +17,7 @@ const BUG_FOLDER = 'MayProtein POS Bug Reports'; // รูปแนบราย�
 const BUG_STATUS = ['ใหม่', 'กำลังแก้', 'แก้แล้ว', 'ไม่แก้'];
 
 const SCHEMA = {
-  Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active'],
+  Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active', 'pack_of', 'pack_qty', 'sort_order'],
   Variants: ['variant_id', 'product_id', 'sku', 'size', 'color', 'price', 'cost', 'stock_qty', 'image_url', 'active'],
   Issues: ['issue_id', 'created_at', 'doc_date', 'warehouse_id', 'purpose', 'campaign', 'requester', 'approver', 'total_cost', 'note', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   Purchases: ['gr_id', 'created_at', 'doc_date', 'warehouse_id', 'supplier', 'bill_no', 'bill_date', 'subtotal', 'discount', 'vat', 'total', 'note', 'bill_file', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
@@ -28,11 +28,12 @@ const SCHEMA = {
   Transfers: ['transfer_id', 'created_at', 'doc_date', 'from_wh', 'to_wh', 'status', 'note', 'created_by', 'received_at', 'received_by', 'receive_note', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   StockCounts: ['count_id', 'datetime', 'note', 'staff', 'checked', 'matched', 'short_items', 'short_qty', 'over_items', 'over_qty', 'not_counted', 'items_json', 'warehouse_id'],
   BugReports: ['report_id', 'created_at', 'user_id', 'username', 'display_name', 'title', 'detail', 'images', 'app_version', 'device', 'status', 'resolution', 'updated_at', 'updated_by'],
-  Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed'],
+  Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
   Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned'],
   Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at'],
+  WhCodes: ['code_id', 'code', 'created_at', 'expires_ms', 'issued_by', 'status', 'used_at', 'used_by', 'from_wh', 'to_wh'],
   PointsLog: ['pt_id', 'datetime', 'member_id', 'bill_id', 'type', 'points', 'balance', 'note', 'staff'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
   Settings: ['key', 'value'],
@@ -93,8 +94,9 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_ };
 const ADMIN_ACTIONS = {
+  saveOrder: saveOrder_,
   getAdminData: getAdminData_, updateUser: updateUser_,
   saveProduct: saveProduct_, saveVariant: saveVariant_, savePackage: savePackage_,
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
@@ -104,7 +106,7 @@ const ADMIN_ACTIONS = {
   saveLot: saveLot_, listMembers: listMembers_, getMember: getMember_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
-const MASTER_ACTIONS = { saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
+const MASTER_ACTIONS = { currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
 
 /** สิทธิ์: master > admin > seller */
 function isAdmin_(u) { return !!u && (u.role === 'admin' || u.role === 'master'); }
@@ -171,7 +173,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n7')) return;
+  if (cache.get('setup_ok_n10')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -195,13 +197,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n7')) return;
+    if (cache.get('setup_ok_n10')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n7', '1', 21600);
+    cache.put('setup_ok_n10', '1', 21600);
   });
 }
 
@@ -418,7 +420,7 @@ function cleanProduct_(r, admin) {
     product_id: str_(r.product_id), sku: str_(r.sku), name: str_(r.name), category: str_(r.category),
     subcategory: str_(r.subcategory), unit: str_(r.unit), price: num_(r.price),
     has_variants: bool_(r.has_variants), stock_qty: num_(r.stock_qty), description: str_(r.description),
-    image_url: str_(r.image_url), active: bool_(r.active)
+    image_url: str_(r.image_url), active: bool_(r.active), pack_of: str_(r.pack_of), pack_qty: str_(r.pack_of) ? num_(r.pack_qty) : 0
   };
   if (admin) o.cost = num_(r.cost);
   return o;
@@ -436,7 +438,7 @@ function cleanVariant_(r, admin) {
 
 function loadPackagesRaw_() {
   const slots = readTable_('PackageSlots');
-  return readTable_('Packages').map(function (r) {
+  return bySortOrder_(readTable_('Packages')).map(function (r) {
     return {
       package_id: str_(r.package_id), name: str_(r.name), price: num_(r.price), description: str_(r.description),
       image_url: str_(r.image_url), active: bool_(r.active), total_qty: Math.max(0, num_(r.total_qty)), lock_fixed: bool_(r.lock_fixed),
@@ -480,14 +482,46 @@ function loadPackages_() {
   });
 }
 
+/** เรียงตาม sort_order ที่จัดไว้ (ยังไม่เคยจัด = ต่อท้าย ตามลำดับในชีต) */
+function bySortOrder_(rows) {
+  return rows.map(function (r, i) { return { r: r, k: str_(r.sort_order) === '' ? 1e9 + i : num_(r.sort_order) * 1e4 + i }; })
+    .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.r; });
+}
+/** บันทึกลำดับการแสดง: { kind: 'product' | 'package', ids: [...] } */
+function saveOrder_(p, user) {
+  const sheet = p.kind === 'package' ? 'Packages' : 'Products', idCol = p.kind === 'package' ? 'package_id' : 'product_id';
+  const ids = (p.ids || []).map(str_);
+  return withLock_(function () {
+    const rows = readTable_(sheet);
+    const ordered = bySortOrder_(rows).map(function (r) { return str_(r[idCol]); });
+    // ids ที่ส่งมา (อาจเป็นแค่บางส่วน เช่น หมวดเดียว) แทนที่ตำแหน่งเดิมของกลุ่มนั้น
+    const set = {}; ids.forEach(function (id) { set[id] = true; });
+    let k = 0;
+    const final = ordered.map(function (id) { return set[id] ? ids[k++] : id; });
+    const pos = {}; final.forEach(function (id, i) { pos[id] = i + 1; });
+    const s = sh_(sheet), col = headers_(sheet).indexOf('sort_order') + 1, n = s.getLastRow() - 1;
+    if (col < 1 || n < 1) return { ok: true };
+    const vals = s.getRange(2, col, n, 1).getValues();
+    rows.forEach(function (r) { vals[r._row - 2][0] = pos[str_(r[idCol])] || ''; });
+    s.getRange(2, col, n, 1).setValues(vals);
+    catalogChanged_();
+    log_(user, 'จัดลำดับ', p.kind === 'package' ? 'แพ็กเกจ' : 'สินค้า', '', '', 'จัดลำดับการแสดง ' + ids.length + ' รายการ');
+    return { ok: true, order: final };
+  });
+}
+
 function catalog_(admin) {
-  const products = readTable_('Products').map(function (r) { return cleanProduct_(r, admin); });
+  const products = bySortOrder_(readTable_('Products')).map(function (r) { return cleanProduct_(r, admin); });
   const variants = readTable_('Variants').map(function (r) { return cleanVariant_(r, admin); });
   const packages = loadPackages_();
   const warehouses = loadWarehouses_();
   const stock = stockMap_(); // { W01: { P001: 53, ... }, ... }
+  // สินค้าแบบกล่อง (รวมที่ปิดขาย) ใช้เทียบหน่วยย่อยในรายงาน + แกะกล่องที่หน้าขาย
+  const byId = {}; products.forEach(function (p) { byId[p.product_id] = p; });
+  const packs = {};
+  products.forEach(function (p) { if (p.pack_of && byId[p.pack_of]) packs[p.product_id] = { of: p.pack_of, qty: p.pack_qty, name: byId[p.pack_of].name, unit: byId[p.pack_of].unit, box_name: p.name }; });
   if (!admin) {
-    return {
+    return { packs: packs,
       products: products.filter(function (p) { return p.active; }),
       variants: variants.filter(function (v) { return v.active; }),
       packages: packages.filter(function (k) { return k.active; }),
@@ -496,7 +530,7 @@ function catalog_(admin) {
       settings: settingsMap_()
     };
   }
-  return { products: products, variants: variants, packages: packages, warehouses: warehouses, stock: stock, default_warehouse: defaultWarehouse_(warehouses), shops: loadShops_(), lots: loadLots_(false), settings: settingsMap_() };
+  return { packs: packs, products: products, variants: variants, packages: packages, warehouses: warehouses, stock: stock, default_warehouse: defaultWarehouse_(warehouses), shops: loadShops_(), lots: loadLots_(false), settings: settingsMap_() };
 }
 
 function cachedCatalog_(admin) {
@@ -570,6 +604,8 @@ function changeStock_(idx, itemId, delta, wh) {
  */
 function flushStock_(idx, user) {
   const hidden = [];
+  const hasBox = {};   // สินค้าหน่วยย่อยที่ยังมีกล่องเหลือ → ไม่ปิดขายอัตโนมัติ (แกะกล่องขายต่อได้)
+  Object.keys(idx).forEach(function (k) { const it = idx[k]; if (it.sheet === 'Products' && str_(it.product.pack_of) && it.stock > 0) hasBox[str_(it.product.pack_of)] = true; });
   ['Products', 'Variants'].forEach(function (name) {
     const dirty = Object.keys(idx).map(function (k) { return idx[k]; }).filter(function (it) { return it.dirty && it.sheet === name; });
     if (!dirty.length) return;
@@ -584,7 +620,7 @@ function flushStock_(idx, user) {
     const soldOut = [];
     dirty.forEach(function (it) {
       vals[it.row - 2][0] = it.stock; it.dirty = false;
-      if (it.before > 0 && it.stock <= 0) soldOut.push(it);
+      if (it.before > 0 && it.stock <= 0 && !(it.sheet === 'Products' && hasBox[str_(it.product.product_id)])) soldOut.push(it);
       it.before = undefined;
     });
     range.setValues(vals);
@@ -1072,8 +1108,18 @@ function saveProduct_(p, user) {
     const obj = {
       sku: sku, name: name, category: str_(p.category), subcategory: str_(p.subcategory), unit: str_(p.unit),
       price: num_(p.price), cost: num_(p.cost), description: str_(p.description), image_url: str_(p.image_url),
-      active: p.active !== false
+      active: p.active !== false, pack_of: str_(p.pack_of), pack_qty: str_(p.pack_of) ? Math.round(num_(p.pack_qty)) : ''
     };
+    // สินค้าแบบกล่อง/แพ็ก: บรรจุสินค้าหน่วยย่อย (สินค้าธรรมดาที่ไม่มีไซซ์/สี และไม่ใช่กล่องเอง) กี่ชิ้น
+    if (obj.pack_of) {
+      const child = rows.filter(function (x) { return str_(x.product_id) === obj.pack_of; })[0];
+      if (!child) throw new Error('ไม่พบสินค้าหน่วยย่อยที่บรรจุ');
+      if (obj.pack_of === id) throw new Error('สินค้าบรรจุตัวเองไม่ได้');
+      if (bool_(child.has_variants)) throw new Error('สินค้าหน่วยย่อยต้องไม่มีไซซ์/สี');
+      if (str_(child.pack_of)) throw new Error(str_(child.name) + ' เป็นสินค้าแบบกล่องอยู่แล้ว เลือกสินค้าหน่วยย่อยแทน');
+      if (id && rows.some(function (x) { return str_(x.pack_of) === id; })) throw new Error('สินค้านี้ถูกใช้เป็นหน่วยย่อยของกล่องอื่นอยู่ จึงเป็นกล่องไม่ได้');
+      if (!(obj.pack_qty >= 2)) throw new Error('จำนวนที่บรรจุต้องตั้งแต่ 2 ขึ้นไป');
+    }
     if (id) {
       const r = rows.filter(function (x) { return str_(x.product_id) === id; })[0];
       if (!r) throw new Error('ไม่พบสินค้า');
@@ -1531,6 +1577,104 @@ function reorderWarehouses_(p, user) {
     WH_MEMO = null;
     catalogChanged_();
     return { warehouses: loadWarehouses_() };
+  });
+}
+
+/* ---------------- รหัสอนุญาตเปลี่ยนคลังที่ขาย (master ออกให้ · ใช้ครั้งเดียว · หมดอายุ 5 นาที) ---------------- */
+const WH_CODE_MIN = 5;
+function whCodeOut_(rows) {
+  const now = Date.now();
+  const act = rows.filter(function (r) { return str_(r.status) === 'active' && num_(r.expires_ms) > now; }).pop();
+  const hist = rows.filter(function (r) { return str_(r.status) === 'used'; }).slice(-15).reverse().map(function (r) {
+    return { code_id: str_(r.code_id), used_at: str_(r.used_at), used_by: str_(r.used_by), issued_by: str_(r.issued_by), from: whName_(str_(r.from_wh)), to: whName_(str_(r.to_wh)) };
+  });
+  return { code: act ? str_(act.code) : '', code_id: act ? str_(act.code_id) : '', expires_ms: act ? num_(act.expires_ms) : 0, server_ms: now, history: hist };
+}
+function issueWhCode_(rows, user) {
+  rows.filter(function (r) { return str_(r.status) === 'active'; }).forEach(function (r) { updateRow_('WhCodes', r._row, { status: 'replaced' }); r.status = 'replaced'; });
+  const code = String(100000 + Math.floor(Math.random() * 900000));
+  const rec = { code_id: nextId_(rows, 'code_id', 'WC', 5), code: code, created_at: now_(), expires_ms: Date.now() + WH_CODE_MIN * 60000, issued_by: user.display_name, status: 'active' };
+  appendRow_('WhCodes', rec);
+  rows.push(rec);
+}
+/** master เปิดดูรหัส: ใช้รหัสที่ยังไม่หมดอายุ ถ้าไม่มี ออกใหม่ */
+function currentWhCode_(p, user) {
+  return withLock_(function () {
+    const rows = readTable_('WhCodes');
+    const now = Date.now();
+    if (!rows.some(function (r) { return str_(r.status) === 'active' && num_(r.expires_ms) > now; })) issueWhCode_(rows, user);
+    return whCodeOut_(rows);
+  });
+}
+function newWhCode_(p, user) {
+  return withLock_(function () { const rows = readTable_('WhCodes'); issueWhCode_(rows, user); return whCodeOut_(rows); });
+}
+/** หน้าขายใส่รหัส → ใช้แล้วทิ้ง · ผิดเกิน 5 ครั้ง ล็อก 15 นาที */
+function verifyWhCode_(p, user) {
+  const cache = CacheService.getScriptCache();
+  const fk = 'whfail_' + str_(user.username).toLowerCase();
+  const fails = num_(cache.get(fk));
+  if (fails >= 5) throw new Error('ใส่รหัสผิดหลายครั้ง ล็อกไว้ 15 นาที');
+  const code = str_(p.code).replace(/\D/g, '');
+  return withLock_(function () {
+    const now = Date.now();
+    const r = readTable_('WhCodes').filter(function (x) { return str_(x.status) === 'active' && str_(x.code) === code && num_(x.expires_ms) > now; })[0];
+    if (!r) {
+      cache.put(fk, String(fails + 1), 900);
+      log_(user, 'รหัสผิด', 'เปลี่ยนคลัง', '', '', 'ใส่รหัสอนุญาตผิด (ครั้งที่ ' + (fails + 1) + ')');
+      throw new Error('รหัสไม่ถูกต้องหรือหมดอายุแล้ว' + (fails + 1 >= 5 ? ' — ล็อกไว้ 15 นาที' : ' (ลองได้อีก ' + (4 - fails) + ' ครั้ง)'));
+    }
+    updateRow_('WhCodes', r._row, { status: 'used', used_at: now_(), used_by: user.display_name });
+    cache.remove(fk);
+    cache.put('whgrant_' + str_(r.code_id), str_(user.username).toLowerCase(), 900);
+    return { grant: str_(r.code_id) };
+  });
+}
+/** บันทึกว่าเปลี่ยนคลังจากไหนไปไหน (master ไม่ต้องมีรหัส) */
+function logWhChange_(p, user) {
+  const from = str_(p.from), to = str_(p.to), grant = str_(p.grant);
+  if (!isMaster_(user)) {
+    const cache = CacheService.getScriptCache();
+    if (!grant || cache.get('whgrant_' + grant) !== str_(user.username).toLowerCase()) throw new Error('ไม่มีสิทธิ์เปลี่ยนคลัง — ขอรหัสอนุญาตใหม่');
+    withLock_(function () {
+      const r = readTable_('WhCodes').filter(function (x) { return str_(x.code_id) === grant; })[0];
+      if (r) updateRow_('WhCodes', r._row, { from_wh: from, to_wh: to });
+    });
+  }
+  log_(user, 'เปลี่ยนคลัง', 'จุดขาย', to, whName_(to), 'จาก ' + (whName_(from) || '-') + ' → ' + whName_(to) + (grant ? ' · รหัส ' + grant : ' · master'));
+  return { ok: true };
+}
+
+/* ---------------- แกะกล่อง (สินค้าแบบกล่อง → หน่วยย่อย) ----------------
+ * { warehouse_id, box_id, boxes } → กล่อง −boxes, หน่วยย่อย +boxes×pack_qty ในคลังเดียวกัน (พนักงานขายทำได้) */
+function unpackBox_(p, user) {
+  const n = Math.max(1, Math.round(num_(p.boxes) || 1));
+  const wh = validWh_(p.warehouse_id);
+  return withLock_(function () {
+    const idx = stockIndex_(wh);
+    const box = idx[str_(p.box_id)];
+    if (!box || box.sheet !== 'Products' || !str_(box.product.pack_of)) throw new Error('สินค้านี้ไม่ใช่สินค้าแบบกล่อง');
+    const childId = str_(box.product.pack_of), per = num_(box.product.pack_qty);
+    const child = idx[childId];
+    if (!child || per < 1) throw new Error('ตั้งค่าสินค้าหน่วยย่อยของกล่องไม่ถูกต้อง');
+    const have = whQty_(idx, wh, box.product.product_id);
+    if (have < n) throw new Error(box.name + ' ใน' + whName_(wh) + 'มี ' + have + ' กล่อง ไม่พอแกะ ' + n + ' กล่อง');
+    const boxLeft = changeStock_(idx, str_(box.product.product_id), -n, wh);
+    const childNow = changeStock_(idx, childId, n * per, wh);
+    flushStock_(idx, user);
+    const when = now_();
+    const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+    const note = 'แกะกล่อง ' + box.name + ' ' + n + ' กล่อง → ' + child.name + ' ' + (n * per);
+    appendRows_('StockIn', [
+      { stockin_id: 'S' + pad_(base, 4), datetime: when, event_name: str_(p.event_name), item_id: str_(box.product.product_id), qty: -n, note: note, staff: user.display_name, warehouse_id: wh, ref: 'แกะกล่อง' },
+      { stockin_id: 'S' + pad_(base + 1, 4), datetime: when, event_name: str_(p.event_name), item_id: childId, qty: n * per, note: note, staff: user.display_name, warehouse_id: wh, ref: 'แกะกล่อง' }
+    ]);
+    // หน่วยย่อยที่เคยถูกปิดขาย (ของหมด) → เปิดขายอีกครั้ง
+    let activated = false;
+    if (!bool_(child.product.active)) { updateRow_('Products', child.row, { active: true }); activated = true; }
+    catalogChanged_();
+    log_(user, 'แกะกล่อง', 'สต็อก', str_(box.product.product_id), box.name, note + ' · ' + whName_(wh) + (activated ? ' · เปิดขาย ' + child.name : ''));
+    return { box_id: str_(box.product.product_id), box_qty: boxLeft, child_id: childId, child_qty: childNow, added: n * per, activated: activated };
   });
 }
 
@@ -2226,7 +2370,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n7');
+  CacheService.getScriptCache().remove('setup_ok_n10');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);

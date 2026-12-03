@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.41'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.42'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -490,9 +490,12 @@ function bySortOrder_(rows) {
 /** บันทึกลำดับการแสดง: { kind: 'product' | 'package', ids: [...] } */
 function saveOrder_(p, user) {
   const sheet = p.kind === 'package' ? 'Packages' : 'Products', idCol = p.kind === 'package' ? 'package_id' : 'product_id';
-  const ids = (p.ids || []).map(str_);
+  const seen = {};
+  let ids = (p.ids || []).map(str_).filter(function (id) { if (!id || seen[id]) return false; seen[id] = true; return true; });
   return withLock_(function () {
     const rows = readTable_(sheet);
+    const known = {}; rows.forEach(function (r) { known[str_(r[idCol])] = true; });
+    ids = ids.filter(function (id) { return known[id]; });
     const ordered = bySortOrder_(rows).map(function (r) { return str_(r[idCol]); });
     // ids ที่ส่งมา (อาจเป็นแค่บางส่วน เช่น หมวดเดียว) แทนที่ตำแหน่งเดิมของกลุ่มนั้น
     const set = {}; ids.forEach(function (id) { set[id] = true; });
