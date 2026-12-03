@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.45'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.46'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -785,6 +785,14 @@ function createSale_(p, user) {
     // เลขบิล EX + ปีเดือนวันที่ขาย + ลำดับ 4 หลัก (เริ่ม 0001 ใหม่ทุกวัน)
     const soldAt = saleTime_(p);
     const billId = newBillId_(sales, soldAt);
+
+    // สต็อกในคลังที่ขายต้องพอ (บิลออฟไลน์ที่ขายไปแล้วจริง ส่งขึ้นทีหลัง → รับไว้แม้ติดลบ)
+    if (!p.offline) {
+      const need = {};
+      deductions.forEach(function (d) { need[d[0]] = (need[d[0]] || 0) + d[1]; });
+      const short = Object.keys(need).filter(function (id) { return whQty_(idx, wh, id) < need[id]; });
+      if (short.length) throw new Error('สต็อกใน' + whName_(wh) + 'ไม่พอ: ' + short.map(function (id) { return (idx[id] ? idx[id].name : id) + ' (เหลือ ' + Math.max(0, whQty_(idx, wh, id)) + ' ต้องการ ' + need[id] + ')'; }).join(', '));
+    }
 
     // รูปสลิป (ถ้ามี) — บันทึกก่อนตัดสต็อก ถ้าบันทึกรูปไม่ได้จะไม่ขาย
     let slipUrl = '';
