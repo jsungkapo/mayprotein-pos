@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.41">
+<link rel="stylesheet" href="styles.css?v=1.44">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -133,7 +133,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.41 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.44 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><button id="menuBtn">☰</button></div>
@@ -253,13 +253,13 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.41"></script>
-<script src="config.js?v=1.41"></script>
-<script src="api.js?v=1.41"></script>
-<script src="requisition.js?v=1.41"></script>
-<script src="report.js?v=1.41"></script>
-<script src="receipt.js?v=1.41"></script>
-<script src="offline.js?v=1.41"></script>
+<script src="version.js?v=1.44"></script>
+<script src="config.js?v=1.44"></script>
+<script src="api.js?v=1.44"></script>
+<script src="requisition.js?v=1.44"></script>
+<script src="report.js?v=1.44"></script>
+<script src="receipt.js?v=1.44"></script>
+<script src="offline.js?v=1.44"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -453,22 +453,29 @@ function stockTxt(n) { return `<div class="s ${n <= 0 ? 'low' : ''}">คงเ�
 /* ---------- จัดเรียงหน้าร้าน (แอดมิน/master · ลำดับเดียวกับหลังบ้าน ทุกเครื่องเห็นเหมือนกัน) ---------- */
 let layout = false;
 function layoutMode(on) { layout = on; $('grid').classList.toggle('layout', on); renderGrid(); if (on) POS.toast('ลากที่ ⠿ เพื่อย้ายตำแหน่ง'); }
-async function saveLayout(ids) {
-  const save = async (kind, list, key, sub) => {
-    if (!sub.length) return list;
-    const set = new Set(sub); let k = 0;
-    const map = {}; list.forEach(x => map[x[key]] = x);
-    const next = list.map(x => set.has(x[key]) ? map[sub[k++]] : x);
-    if (next.map(x => x[key]).join() === list.map(x => x[key]).join()) return list;
-    await POS.call('saveOrder', { kind, ids: sub });
-    return next;
-  };
-  try {
-    cat.packages = await save('package', cat.packages, 'package_id', ids.filter(id => cat.packages.some(k => k.package_id === id)));
-    cat.products = await save('product', cat.products, 'product_id', ids.filter(id => cat.products.some(p => p.product_id === id)));
-    saveCatalogCache();
-  } catch (e) { POS.toast(e.message, true); }
-  renderGrid();
+/** จัดลำดับในเครื่องทันที แล้วค่อยส่งขึ้นเซิร์ฟเวอร์ตามคิว (ไม่วาดหน้าจอใหม่ระหว่างที่ยังลากอยู่) */
+let layoutQ = Promise.resolve();
+function reorderList(list, key, sub) {
+  sub = [...new Set(sub)].filter(id => list.some(x => x[key] === id));
+  if (!sub.length) return { next: list, sub };
+  const set = new Set(sub); let k = 0;
+  const map = {}; list.forEach(x => map[x[key]] = x);
+  return { next: list.map(x => set.has(x[key]) ? map[sub[k++]] : x), sub };
+}
+function saveLayout(ids) {
+  const jobs = [];
+  [['package', 'packages', 'package_id'], ['product', 'products', 'product_id']].forEach(([kind, prop, key]) => {
+    const { next, sub } = reorderList(cat[prop], key, ids);
+    if (next.map(x => x[key]).join() === cat[prop].map(x => x[key]).join()) return;
+    cat[prop] = next;
+    jobs.push({ kind, ids: sub });
+  });
+  if (!jobs.length) return;
+  saveCatalogCache();
+  layoutQ = layoutQ.then(async () => {
+    try { for (const j of jobs) await POS.call('saveOrder', j); }
+    catch (e) { POS.toast('บันทึกลำดับไม่สำเร็จ: ' + e.message, true); }
+  });
 }
 function renderGrid() {
   const q = $('q').value.trim().toLowerCase();

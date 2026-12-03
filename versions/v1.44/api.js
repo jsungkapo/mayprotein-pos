@@ -249,11 +249,13 @@
       const sel = opt.item, handle = opt.handle;
       box.querySelectorAll(handle).forEach(h => { h.style.touchAction = 'none'; h.style.cursor = 'grab'; });
       box.onpointerdown = e => {
+        if (POS._sorting) return;   // ลากได้ทีละอัน
         const h = e.target.closest(handle);
         if (!h || !box.contains(h)) return;
         const el = h.closest(sel);
         if (!el) return;
         e.preventDefault(); e.stopPropagation();
+        POS._sorting = true;
         const r = el.getBoundingClientRect();
         const ghost = el.cloneNode(true);
         ghost.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:9999;pointer-events:none;opacity:.92;box-shadow:0 10px 28px #0004;transform:scale(1.03);transition:none`;
@@ -276,6 +278,7 @@
           ghost.style.left = (ev.clientX - dx) + 'px'; ghost.style.top = (ev.clientY - dy) + 'px';
           const under = document.elementFromPoint(ev.clientX, ev.clientY);
           const t = under && under.closest(sel);
+          if (!box.contains(el)) return up();   // หน้าจอถูกวาดใหม่ระหว่างลาก → เลิกลาก
           if (!t || t === el || !box.contains(t)) return;
           if (opt.same && !opt.same(el, t)) return;
           const items = [...box.querySelectorAll(sel)];
@@ -286,7 +289,9 @@
           cancelAnimationFrame(raf);
           document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
           ghost.remove(); el.classList.remove('sorting');
-          const ids = [...box.querySelectorAll(sel)].map(x => x.dataset.id);
+          POS._sorting = false;
+          if (!box.contains(el)) return;
+          const ids = [...new Set([...box.querySelectorAll(sel)].map(x => x.dataset.id).filter(Boolean))];
           if (opt.onEnd) opt.onEnd(ids);
         };
         document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
