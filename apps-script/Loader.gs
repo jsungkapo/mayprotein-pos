@@ -24,6 +24,9 @@ function doGet(e) {
 
 function doPost(e) { return backend_().doPost(e); }
 
+/** ทำงานตามเวลา (ทุก 10 นาที) เช่น ดึงออเดอร์ LINE Shopping — ตั้งเวลาให้เองตอนกด Run setup */
+function cron() { const b = backend_(); if (b.cron) b.cron(); }
+
 /** รันครั้งแรกจาก editor เพื่อขอสิทธิ์ และสร้างแท็บ/โฟลเดอร์ที่ต้องใช้ */
 function setup() { backend_(true).setup(); }
 
@@ -36,7 +39,7 @@ function backend_(fresh) {
   if (BACKEND_ && !fresh) return BACKEND_;
   const src = source_(fresh);
   // รันโค้ดเซิร์ฟเวอร์ในขอบเขตของตัวเอง แล้วเอาเฉพาะฟังก์ชันที่ต้องใช้ออกมา
-  BACKEND_ = new Function(src + '\n;return { doGet: doGet, doPost: doPost, setup: setup };')();
+  BACKEND_ = new Function(src + '\n;return { doGet: doGet, doPost: doPost, setup: setup, cron: typeof cron === \'function\' ? cron : null };')();
   return BACKEND_;
 }
 
@@ -102,4 +105,5 @@ function permissions_() {
   DriveApp.createFolder('x');
   LockService.getScriptLock();
   UrlFetchApp.fetch('https://example.com');
+  ScriptApp.getProjectTriggers();
 }

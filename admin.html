@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.42">
+<link rel="stylesheet" href="styles.css?v=1.43">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -290,6 +290,10 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
       <div class="hint" style="margin:4px 0 8px">พนักงานที่จะเปลี่ยนคลังที่ขายต้องใส่รหัสนี้ · ใช้ได้ครั้งเดียว หมดอายุใน 5 นาที แล้วเปลี่ยนใหม่เอง</div>
       <div id="whCodeShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
+    <div class="box" id="lineBox"><b>🟢 เชื่อมต่อ LINE Shopping</b>
+      <div class="hint" style="margin:4px 0 8px">ดึงออเดอร์ที่ชำระเงินแล้วจาก LINE MyShop มาเป็นบิล (เลขบิล LN…) และตัดสต็อกให้อัตโนมัติทุก 10 นาที</div>
+      <div id="lineShow"><div class="loading"><span class="spin dark"></span></div></div>
+    </div>
     <div class="box" id="setBox"></div>
   </div>
 </div>
@@ -311,12 +315,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.42"></script>
-<script src="config.js?v=1.42"></script>
-<script src="api.js?v=1.42"></script>
-<script src="requisition.js?v=1.42"></script>
-<script src="stockcount.js?v=1.42"></script>
-<script src="receipt.js?v=1.42"></script>
+<script src="version.js?v=1.43"></script>
+<script src="config.js?v=1.43"></script>
+<script src="api.js?v=1.43"></script>
+<script src="requisition.js?v=1.43"></script>
+<script src="stockcount.js?v=1.43"></script>
+<script src="receipt.js?v=1.43"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -351,7 +355,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
   if (b.dataset.t === 'mem') loadMems();
-  if (b.dataset.t === 'set') { loadBugs(); loadWhCode(); } else clearInterval(whCodeTimer);
+  if (b.dataset.t === 'set') { loadBugs(); loadWhCode(); loadLine(); } else clearInterval(whCodeTimer);
 });
 $('qProd').oninput = renderProducts;
 
@@ -1158,6 +1162,73 @@ function editWh(id) {
   };
   $('mSub').classList.add('on');
   setTimeout(() => $('whN').focus(), 50);
+}
+
+/* ---------- LINE Shopping (master) ---------- */
+let LINE = null;
+const LINE_ST = { created: ['✅', 'สร้างบิลแล้ว'], wait_map: ['🔗', 'รอจับคู่สินค้า'], cancelled: ['✖', 'ยกเลิก'], ignored: ['—', 'ไม่นับ'] };
+async function loadLine() {
+  try { LINE = await POS.call('lineConfig'); renderLine(); }
+  catch (e) { $('lineShow').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderLine(extra) {
+  const L = LINE;
+  $('lineShow').innerHTML = `
+    <div class="lrow"><span>สถานะ</span><b style="color:${L.has_key && L.enabled ? '#137333' : '#b06000'}">${!L.has_key ? 'ยังไม่ได้ใส่ API Key' : L.enabled ? '● ดึงอัตโนมัติอยู่' : '⏸ ปิดดึงอัตโนมัติ'}</b></div>
+    ${L.last_sync ? `<div class="lrow"><span>ดึงล่าสุด</span><small>${esc(L.last_sync.slice(5, 16))} · ${esc(L.last_result)}</small></div>` : ''}
+    <label>API Key ${L.has_key ? `<small style="color:var(--muted)">(ใส่ไว้แล้ว ${esc(L.key_hint)})</small>` : ''}</label>
+    <div class="row"><input id="lnKey" type="password" autocomplete="off" placeholder="${L.has_key ? 'วางกุญแจใหม่เพื่อเปลี่ยน' : 'วาง API Key จาก LINE OA Manager'}"><button class="btn sm" id="lnKeySave" style="flex:none;width:auto;padding:10px 14px">บันทึก</button></div>
+    <div class="hint">สร้างกุญแจที่ oaplus.line.biz → เลือก Channel → Settings → API keys → Generate · กุญแจเก็บในเซิร์ฟเวอร์ ไม่อยู่ในชีต</div>
+    <div class="row"><div><label>ตัดสต็อกจากคลัง</label><select id="lnWh">${whOptions(L.wh || (whAct().find(w => w.type === 'main') || {}).warehouse_id)}</select></div><div><label>นับออเดอร์ตั้งแต่</label><input id="lnSince" type="date" value="${esc(L.since)}"></div></div>
+    <label class="chk"><input type="checkbox" id="lnOn" ${L.enabled ? 'checked' : ''}> ดึงออเดอร์อัตโนมัติทุก 10 นาที</label>
+    <button class="btn sm line" id="lnSaveCfg" style="margin-top:4px">บันทึกการตั้งค่า</button>
+    <div class="row" style="margin-top:10px"><button class="btn sm line" id="lnTest">🔌 ทดสอบ</button><button class="btn sm line" id="lnMap">🔗 จับคู่สินค้า${L.waiting ? ` <span class="tag bad">${L.waiting}</span>` : ''}</button><button class="btn sm" id="lnSync">⬇️ ดึงตอนนี้</button></div>
+    <div id="lnOut">${extra || ''}</div>
+    ${L.orders.length ? `<div class="sec"><h4>ออเดอร์ล่าสุด</h4>${L.orders.map(o => { const st = LINE_ST[o.status] || ['', o.status]; return `<div class="lrow"><span>${st[0]} #${esc(o.order_no)} <small>${esc(o.order_date.slice(5, 16))}${o.bill_id ? ' · ' + esc(o.bill_id) : ''}${o.note ? ' · ' + esc(o.note) : ''}</small></span><small>${money(o.total)}฿<br>${esc(st[1])}</small></div>`; }).join('')}</div>` : ''}`;
+  const act = async (id, fn) => { const b = $(id), t = b.innerHTML; busy(b, true); try { await fn(); } catch (e) { POS.toast(e.message, true); } busy(b, false, t); };
+  $('lnKeySave').onclick = () => act('lnKeySave', async () => { const k = $('lnKey').value.trim(); if (!k) return POS.toast('วาง API Key ก่อน', true); LINE = await POS.call('lineSaveConfig', { api_key: k }); POS.toast('บันทึกกุญแจแล้ว'); renderLine(); });
+  $('lnSaveCfg').onclick = () => act('lnSaveCfg', async () => { LINE = await POS.call('lineSaveConfig', { wh: $('lnWh').value, since: $('lnSince').value, enabled: $('lnOn').checked }); POS.toast('บันทึกแล้ว'); renderLine(); });
+  $('lnTest').onclick = () => act('lnTest', async () => {
+    const r = await POS.call('lineTest', {}, { timeout: 60000 });
+    $('lnOut').innerHTML = `<div class="box" style="background:#f4fbf6;margin-top:10px"><b>✅ เชื่อมต่อได้</b> · ได้ออเดอร์ ${r.count} รายการ (ดึงมาดู 3 รายการล่าสุด)
+      ${r.parsed.map(o => `<div class="lrow"><span>#${esc(o.no)} <small>${esc(o.status || '-')} / ${esc(o.pay || '-')} · ${o.items.map(i => esc((i.name || i.sku) + ' ×' + i.qty)).join(', ') || 'ไม่พบรายการสินค้า'}</small></span><small>${money(o.total)}฿<br>${o.cancelled ? 'ยกเลิก' : o.paid ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</small></div>`).join('')}
+      <details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">โครงสร้างข้อมูลจาก LINE (ซ่อนข้อมูลลูกค้าแล้ว)</summary><pre style="white-space:pre-wrap;font-size:11px;max-height:300px;overflow:auto;background:#fff;padding:8px;border-radius:8px">${esc(JSON.stringify({ top_keys: r.top_keys, sample: r.sample }, null, 1))}</pre></details></div>`;
+  });
+  $('lnSync').onclick = () => act('lnSync', async () => {
+    const r = await POS.call('lineSync', {}, { timeout: 120000 });
+    LINE = await POS.call('lineConfig');
+    renderLine(`<div class="hint" style="margin-top:8px">ดึง ${r.fetched} ออเดอร์ · สร้างบิล ${r.created} · ยกเลิก ${r.cancelled} · รอจับคู่สินค้า ${r.waiting}${r.errors.length ? `<br><span style="color:var(--bad)">${r.errors.map(esc).join('<br>')}</span>` : ''}</div>`);
+  });
+  $('lnMap').onclick = () => act('lnMap', openLineMap);
+}
+async function openLineMap() {
+  const r = await POS.call('lineProducts', {}, { timeout: 60000 });
+  const items = countItems();
+  const mapOf = {}; r.map.forEach(m => mapOf[m.ext_key] = m);
+  const skuIdx = {}; items.forEach(x => { if (x.sku) skuIdx[x.sku.toLowerCase()] = x.id; });
+  const rows = r.products.map(p => {
+    const m = mapOf[p.ext_id] || (p.sku && mapOf['sku:' + p.sku]);
+    return Object.assign({}, p, { item_id: m ? m.item_id : (p.sku && skuIdx[p.sku.toLowerCase()]) || '', qty_mult: m ? m.qty_mult : 1, auto: !m && p.sku && skuIdx[p.sku.toLowerCase()] });
+  });
+  const el = $('subSheet');
+  el.innerHTML = `<div class="fhead"><h3>🔗 จับคู่สินค้า LINE ↔ ระบบ</h3><button class="fx" onclick="closeM('mSub')">✕</button></div>
+    <div class="hint" style="margin:8px 0">เลือกว่าสินค้าแต่ละตัวใน LINE คือสินค้าอะไรในระบบ · SKU ที่ตรงกันจับคู่ให้เอง · "× จำนวน" ใช้กับสินค้าใน LINE ที่ขายเป็นแพ็ก เช่น 1 ชุด = 7 ซอง</div>
+    ${rows.map((p, i) => `<div class="rqline lnm" data-i="${i}"><div style="font-weight:700">${esc(p.name)} <small style="color:var(--muted)">${esc(p.sku || p.ext_id)}</small>${p.auto ? ' <span class="tag">SKU ตรง</span>' : ''}</div>
+      <div style="display:flex;gap:6px;margin-top:6px"><select data-f="item_id" style="flex:1"><option value="">— ไม่ตัดสต็อก / ยังไม่จับคู่ —</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === p.item_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <input data-f="qty_mult" type="number" inputmode="numeric" value="${p.qty_mult}" style="width:64px;flex:none" title="× จำนวน"></div></div>`).join('') || '<div class="empty">ไม่พบสินค้าใน LINE</div>'}
+    <div class="ffoot"><div class="tot"><small>สินค้าใน LINE</small><b>${rows.length} รายการ</b></div><button class="btn" id="lnmSave">บันทึกการจับคู่</button></div>`;
+  $('mSub').classList.add('on', 'card'); el.scrollTop = 0;
+  $('lnmSave').onclick = async () => {
+    const maps = [];
+    el.querySelectorAll('.lnm').forEach(row => {
+      const p = rows[+row.dataset.i], item_id = row.querySelector('[data-f=item_id]').value, qty_mult = +row.querySelector('[data-f=qty_mult]').value || 1;
+      if (p.ext_id) maps.push({ ext_key: p.ext_id, ext_name: p.name, item_id, qty_mult });
+      if (p.sku) maps.push({ ext_key: 'sku:' + p.sku, ext_name: p.name, item_id, qty_mult });
+    });
+    const b = $('lnmSave'); busy(b, true);
+    try { await POS.call('saveChannelMap', { maps }); POS.toast('บันทึกการจับคู่แล้ว · กด "ดึงตอนนี้" เพื่อสร้างบิลออเดอร์ที่รอจับคู่'); closeM('mSub'); }
+    catch (e) { POS.toast(e.message, true); busy(b, false, 'บันทึกการจับคู่'); }
+  };
 }
 
 /* ---------- รหัสอนุญาตเปลี่ยนคลัง (master) ---------- */

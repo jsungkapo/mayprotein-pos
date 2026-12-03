@@ -47,6 +47,17 @@
 - หลังบ้าน: แพ็กเกจย้ายเข้าแท็บสินค้า (ปุ่มสลับ 📦 สินค้า / 🎁 แพ็กเกจ) · แท็บ: สินค้า, พนักงาน, คลัง, สต็อก, นับสต็อก, ประวัติ, ตั้งค่า
 - /next ยังอยู่ไว้เป็นที่ทดสอบงานใหญ่ครั้งต่อไป (ต้องใช้สำเนาชีต + เซิร์ฟเวอร์ทดสอบ ตาม next/SETUP-NEXT.md) — ถ้าจะใช้ให้ copy ไฟล์จาก root ไปทับก่อน แล้วเปลี่ยน key เป็น posnext_
 
+## LINE Shopping (MyShop) ดึงออเดอร์อัตโนมัติ — v1.43 (2026-12-03)
+- API: https://developers-oaplus.line.biz/myshop/v1 (header X-API-KEY, User-Agent) — /orders (page, perPage), /products · กุญแจสร้างที่ oaplus.line.biz → Channel → Settings → API keys · เก็บใน Script Properties `LINE_SHOP_KEY` (ไม่อยู่ในชีต)
+- ชื่อฟิลด์ของ LINE ยังไม่ได้ยืนยันกับของจริง → lineList_ / lineOrder_ อ่านหลายชื่อ (orderNumber|orderNo…, orderStatus, paymentStatus, orderItems[{variantId, sku, name, quantity, pricePerUnit, totalPrice}]) · ปุ่ม "🔌 ทดสอบ" แสดงโครงสร้างจริง (ซ่อนข้อมูลลูกค้า) ไว้ปรับ parser
+- จ่ายแล้ว = ไม่ยกเลิก + ไม่ใช่ UNPAID/PENDING/WAIT (ระวัง "UNPAID" มี PAID) + (PAID/SUCCESS/COMPLETE หรือ READY/SHIP/DELIVER/COMPLETE)
+- ออเดอร์จ่ายแล้ว → createExternalSale_: บิล LN<วันที่><ลำดับ> (newBillId_ prefix) ราคาตามออเดอร์ LINE, ส่วนลดตามออเดอร์, ค่าส่งใส่หมายเหตุ (ไม่รวมยอด), payment transfer, channel=LINE, ext_order_no, client_id LINE:<no> · ตัดสต็อกคลัง line_wh
+- ChannelOrders (สถานะ created / wait_map / cancelled / ignored) กันตัดซ้ำ · ออเดอร์ที่เคยสร้างบิลแล้วถูกยกเลิก → cancelBillCore_(system) คืนสต็อก · line_since (ตั้งอัตโนมัติ = วันที่ใส่กุญแจครั้งแรก) ไม่ย้อนตัดออเดอร์เก่า
+- จับคู่สินค้า ChannelMap (ext_key = variant/product id และ "sku:<sku>", item_id, qty_mult เช่น ชุด 7 ซอง ×7) · SKU ใน LINE ตรงกับ SKU ในระบบ = จับคู่เอง
+- cancelBill_ แยกเป็น cancelBillCore_(billId, reason, user, system) (ไม่ lock เอง)
+- ตั้งค่า (master): แท็บตั้งค่า → "🟢 เชื่อมต่อ LINE Shopping" (กุญแจ, คลัง, เริ่มนับตั้งแต่, ติ๊กดึงอัตโนมัติ, ทดสอบ, จับคู่สินค้า, ดึงตอนนี้, ออเดอร์ล่าสุด)
+- อัตโนมัติ: Loader.gs มี `function cron()` + export cron + ScriptApp ใน permissions_ → ผู้ใช้ต้องวาง Loader.gs ใหม่ + Run setup (ขอสิทธิ์ + installCron_ สร้าง trigger ทุก 10 นาที) + Deploy เวอร์ชันใหม่ ครั้งเดียว · cron() ทำงานเมื่อ line_enabled = on และมีกุญแจ
+
 ## จัดลำดับสินค้า (ลากวาง) — v1.41 (2026-12-03)
 - Products.sort_order / Packages.sort_order · bySortOrder_ (ยังไม่จัด = ต่อท้ายตามลำดับในชีต) ใช้ใน catalog_ และ loadPackagesRaw_ → หลังบ้าน+หน้าร้านเรียงตามนี้
 - saveOrder_ (ADMIN): { kind: product|package, ids } · ids เป็นบางส่วนได้ (เช่น เฉพาะหมวดที่กรองอยู่) จะแทนที่ตำแหน่งเดิมของกลุ่มนั้น
