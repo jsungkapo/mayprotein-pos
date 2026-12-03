@@ -265,8 +265,9 @@
     pages.forEach((p, i) => {
       p.P.text(`พิมพ์โดย ${opt.by || ''} · ${opt.printedAt || ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' });
     });
-    return K.buildPdf(pages.map(p => p.canvas));
+    return opt.canvases ? pages.map(p => p.canvas) : K.buildPdf(pages.map(p => p.canvas));
   }
+  const pages = opt => pdf(Object.assign({}, opt, { canvases: true }));
 
-  window.SalesReport = { aggregate, pdf, money, normMethod, MLABEL, pieData, dayData, chartCanvas };
+  window.SalesReport = { aggregate, pdf, pages, money, normMethod, MLABEL, pieData, dayData, chartCanvas };
 })();

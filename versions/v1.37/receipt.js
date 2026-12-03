@@ -111,10 +111,13 @@
     const pcs = heads.reduce((a, i) => a + Number(i.qty || 0), 0);
     pair(`รวม (${pcs} ชิ้น)`, money(b.subtotal), 14);
     if (Number(b.discount_amount)) pair('ส่วนลด' + (b.discount_type === 'percent' ? ' ' + b.discount_value + '%' : ''), '-' + money(b.discount_amount), 14);
+    if (Number(b.member_discount_amount)) pair('ส่วนลดสมาชิก ' + b.member_discount_pct + '%', '-' + money(b.member_discount_amount), 14);
+    if (Number(b.points_discount)) pair('แลก ' + b.points_redeemed + ' แต้ม', '-' + money(b.points_discount), 14);
     gap(2);
     pair('ยอดสุทธิ', money(b.total) + ' บาท', 20, { bold: true });
     pair('ชำระโดย', MLABEL[b.payment_method] || String(b.payment_method || ''), 14, { color: '#444' });
     if (b.note) text('หมายเหตุ: ' + b.note, 13, { color: '#444' });
+    if (b.member_id) text(`สมาชิก: ${b.member_name || b.member_id} · ได้ ${b.points_earned || 0} แต้ม` + (b.points_balance !== undefined && b.points_balance !== '' ? ` · คงเหลือ ${Number(b.points_balance).toLocaleString()} แต้ม` : ''), 13, { color: '#444' });
     if (b.status === 'cancelled') { gap(6); text('*** บิลนี้ถูกยกเลิกแล้ว ***', 16, { bold: true, align: 'center', color: '#d93636' }); if (b.cancel_reason) text('สาเหตุ: ' + b.cancel_reason, 12, { align: 'center', color: '#d93636' }); }
 
     // ท้ายใบเสร็จ
@@ -210,6 +213,8 @@
     s += sat ? readInt(sat) + 'สตางค์' : 'ถ้วน';
     return s;
   }
+  const A5_ADDR = '2/3 อาคารเดอะแกรนด์ ชั้น จี ซอย มหาดเล็กหลวง 2 แขวงลุมพินี เขตปทุมวัน จังหวัด กรุงเทพมหานคร';
+  const A5_DEFAULT_ADDR = st => String((st && st.receipt_address) || A5_ADDR).replace(/^ที่อยู่\s*/, '').replace(/\s*\n\s*/g, ' ').trim();
   const isPaidTransfer = m => m === 'transfer' || m === 'promptpay';
 
   /**
@@ -218,10 +223,13 @@
    * customer: { name, address, tax_id, branch }
    */
   async function renderA5(b, st, cu) {
-    st = st || {}; cu = cu || {};
+    st = st || {}; cu = Object.assign({}, cu || {});
+    // ไม่ได้กรอก → ชื่อ "ลูกค้า" + ที่อยู่ของร้าน (ถ้าร้านไม่ได้ตั้ง ใช้ที่อยู่ 2/3 อาคารเดอะแกรนด์)
+    if (!cu.name) cu.name = 'ลูกค้า';
+    if (!cu.address) cu.address = A5_DEFAULT_ADDR(st);
     const K = window.PdfKit;
     await K.fonts();
-    const logo = st.receipt_logo === 'off' ? null : await imgData(st.logo_url).then(loadImg);
+    const logo = await imgData(st.receipt_a5_logo_url || (st.receipt_logo === 'off' ? '' : st.logo_url)).then(loadImg);
     const vat = st.receipt_vat === 'on';
     const company = st.receipt_name || st.shop_name || '';
     const title = vat ? 'ใบเสร็จรับเงิน / ใบกำกับภาษี' : 'ใบเสร็จรับเงิน';
@@ -255,7 +263,6 @@
       const chk = (x, y, on) => { box(x, y - 2.6, x + 2.8, y + 0.2, '#333', 0.2); if (on) { c.strokeStyle = '#111'; c.lineWidth = 0.35 * MM; c.beginPath(); c.moveTo((x + 0.5) * MM, (y - 1.2) * MM); c.lineTo((x + 1.2) * MM, (y - 0.4) * MM); c.lineTo((x + 2.4) * MM, (y - 2.3) * MM); c.stroke(); } };
       const L = 8, R = 140;
       // ---- หัว: โลโก้ + ชื่อบริษัท + กล่องชื่อเอกสาร
-      box(L, 8, L + 30, 26, RED, 0.5);
       if (logo) { const r = Math.min(27 / logo.width, 15 / logo.height); const w = logo.width * r, h = logo.height * r; c.drawImage(logo, (L + 15 - w / 2) * MM, (17 - h / 2) * MM, w * MM, h * MM); }
       else { const f = fitLines(P, company, 27, 9, 2, 6.5); f.lines.forEach((t, i) => P.text(t, L + 15, 17.5 - (f.lines.length - 1) * 2 + i * 4.2, f.size, { align: 'center', bold: true })); }
       { const f = fitLines(P, company, 52, 11, 2, 8); const n = f.lines.length + (st.receipt_branch ? 1 : 0); let yy = 17.5 - (n - 1) * 2.3;
@@ -275,7 +282,6 @@
       if (tp) P.text(P.fit(tp, 105, 8.5), L + 1, ay, 8.5);
       P.text('(เอกสารออกเป็นชุด)', R, 43, 7, { align: 'right', color: '#444' });
       // ---- กล่องลูกค้า + เลขที่/วันที่
-      box(L, 46, 99, 70, GREEN, 0.5);
       P.text('ชื่อลูกค้า / Customers:', L + 1.5, 51, 7.5); dots(L + 27, 97.5, 51.6);
       if (cu.name) P.text(P.fit(cu.name + (cu.branch ? ` (${cu.branch})` : ''), 62, 9.5), L + 28, 51, 9.5, { color: '#0b2a6b' });
       P.text('ที่อยู่ / Address:', L + 1.5, 57.5, 7.5); dots(L + 27, 97.5, 58.1); dots(L + 27, 97.5, 63.1);
@@ -312,7 +318,8 @@
       if (no < heads.length) P.text(`… และอีก ${heads.length - no} รายการ`, cols[1] + 1.5, y, 7.5, { color: '#555' });
       P.text('ค่าส่งสินค้า (EMS)', cols[1] + 1.5, T2 - 7, 8);
       P.text('ส่วนลด (DISCOUNT)', cols[1] + 1.5, T2 - 2.2, 8);
-      if (b.discount_amount) P.text('-' + money(b.discount_amount), cols[5] - 1.5, T2 - 2.2, 8.5, { align: 'right' });
+      const allDisc = (+b.discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0);
+      if (allDisc) P.text('-' + money(allDisc), cols[5] - 1.5, T2 - 2.2, 8.5, { align: 'right' });
       // ---- การชำระเงิน + ยอดรวม
       P.text('รายการรับชำระเงิน', L, 156, 8);
       chk(L + 25, 156, b.payment_method === 'cash'); P.text('เงินสด', L + 29, 156, 8);
@@ -332,7 +339,6 @@
       // ---- ตัวอักษร
       const wy = Math.max(ty + 3, 176);
       P.text('ตัวอักษร', L + 2, wy + 4.6, 8.5, { color: BLUE });
-      box(L + 18, wy, 112, wy + 7, ORANGE, 0.4);
       P.text(`( ${bahtText(total)} )`, (L + 18 + 112) / 2, wy + 4.7, 8.5, { align: 'center', bold: true });
       // ---- ลงชื่อ
       const sy = wy + 10, sh = 205 - sy;
@@ -352,5 +358,5 @@
     return [draw('ต้นฉบับ'), draw('สำเนา')];
   }
 
-  window.Receipt = { render, blob, SAMPLE, money, renderA5, bahtText };
+  window.Receipt = { render, blob, SAMPLE, money, renderA5, bahtText, a5DefaultAddress: A5_DEFAULT_ADDR };
 })();

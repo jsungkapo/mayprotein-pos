@@ -47,6 +47,10 @@
 - หลังบ้าน: แพ็กเกจย้ายเข้าแท็บสินค้า (ปุ่มสลับ 📦 สินค้า / 🎁 แพ็กเกจ) · แท็บ: สินค้า, พนักงาน, คลัง, สต็อก, นับสต็อก, ประวัติ, ตั้งค่า
 - /next ยังอยู่ไว้เป็นที่ทดสอบงานใหญ่ครั้งต่อไป (ต้องใช้สำเนาชีต + เซิร์ฟเวอร์ทดสอบ ตาม next/SETUP-NEXT.md) — ถ้าจะใช้ให้ copy ไฟล์จาก root ไปทับก่อน แล้วเปลี่ยน key เป็น posnext_
 
+## ปุ่มพิมพ์ทุกเอกสาร — v1.38 (2026-12-03)
+- POS.printPages(canvases) ใน api.js: สร้าง iframe ซ่อน ใส่รูปทีละหน้า + @page size ตามขนาด canvas (A4 210×297 / A5 148×210, margin 0) แล้วเรียก print()
+- ใช้ที่: showDoc หลังบ้าน (ใบนับสต็อก/ใบสต็อกก่อนนับ/ใบย้าย/ใบเบิกใช้/ใบรับสินค้า/ใบเบิกเดิม/ตัวอย่าง A5) ปุ่ม #docPrint · หน้าขาย ใบเสร็จ A5 (#a5Pr) · รายงานสรุปยอดขาย (#askPrint, SalesReport.pages) · ใบเสร็จแบบสั้นมีปุ่มพิมพ์อยู่แล้ว (#rcPrint, 80mm)
+
 ## ระบบสมาชิก (CRM) — v1.36 (2026-12-03)
 - ฐานสมาชิกเดียวใช้ทุกร้าน · ชีต Members (M#####: name, phone (ตัวเลขล้วน ห้ามซ้ำ), birthday, line_id, address, tax_id, branch, tags, note, points, total_spent, visits, last_visit, active) + PointsLog (PT######: earn/redeem/adjust/cancel, balance)
 - ตั้งค่า (Settings, master — แท็บสมาชิก → ⚙️): crm_point_baht (กี่บาท = 1 แต้ม, คิดจากยอดสุทธิหลังส่วนลดทั้งหมด, ปัดลง), crm_redeem_points / crm_redeem_baht (แลกทีละกี่แต้ม = กี่บาท), crm_tiers JSON [{name,min,discount%}] ระดับคิดจาก total_spent ตลอดชีพ (ไม่มีหมดอายุ)

@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.37">
+<link rel="stylesheet" href="styles.css?v=1.38">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -215,7 +215,7 @@ tr.low td{color:var(--bad)}
   <h3>ออกรายงานสรุปยอดขาย</h3>
   <label>เป็นงานขายอะไร (จะแสดงเป็นหัวรายงาน)</label><input id="askTitle" placeholder="เช่น ATM">
   <div class="hint" id="askHint" style="font-size:12px;color:#888;margin-top:6px"></div>
-  <br><button class="btn" id="askOk">สร้าง PDF</button><br><br><button class="btn g" onclick="closeM('mAsk')">ยกเลิก</button>
+  <br><div class="row"><button class="btn" id="askOk">สร้าง PDF</button><button class="btn line" id="askPrint">🖨️ พิมพ์</button></div><br><button class="btn g" onclick="closeM('mAsk')">ยกเลิก</button>
 </div></div>
 <div class="modal" id="mPend"><div class="sheet">
   <h3>บิลที่รอส่งขึ้นระบบ</h3>
@@ -247,13 +247,13 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.37"></script>
-<script src="config.js?v=1.37"></script>
-<script src="api.js?v=1.37"></script>
-<script src="requisition.js?v=1.37"></script>
-<script src="report.js?v=1.37"></script>
-<script src="receipt.js?v=1.37"></script>
-<script src="offline.js?v=1.37"></script>
+<script src="version.js?v=1.38"></script>
+<script src="config.js?v=1.38"></script>
+<script src="api.js?v=1.38"></script>
+<script src="requisition.js?v=1.38"></script>
+<script src="report.js?v=1.38"></script>
+<script src="receipt.js?v=1.38"></script>
+<script src="offline.js?v=1.38"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -907,10 +907,11 @@ async function openA5(id) {
       const name = 'ใบเสร็จ-' + String(b.bill_id).replace(/[^\w\u0E00-\u0E7F-]+/g, '') + (cu.name ? '-' + cu.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 30) : '') + '.pdf';
       let pdf = null;
       const getPdf = () => pdf || (pdf = PdfKit.buildPdf(pages));
-      $('a5Out').innerHTML = `<div class="row"><button class="btn" id="a5Dl">⬇️ ดาวน์โหลด PDF</button><button class="btn line" id="a5Sh">📤 แชร์</button></div>
+      $('a5Out').innerHTML = `<div class="row"><button class="btn" id="a5Pr">🖨️ พิมพ์</button><button class="btn line" id="a5Dl">⬇️ PDF</button><button class="btn line" id="a5Sh">📤 แชร์</button></div>
         <div style="background:#eee;border-radius:10px;padding:8px;margin-top:10px">${pages.map(c => `<img src="${c.toDataURL('image/jpeg', 0.85)}" style="width:100%;display:block;margin-bottom:8px;box-shadow:0 1px 4px #0003">`).join('')}</div>`;
       const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(getPdf()); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
       $('a5Dl').onclick = dl;
+      $('a5Pr').onclick = () => POS.printPages(pages);
       $('a5Sh').onclick = async () => {
         const file = new File([getPdf()], name, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) {} } else dl();
@@ -1064,6 +1065,14 @@ function askReport() {
       }
     } catch (e) { POS.toast(e.message, true); }
     b.disabled = false; b.textContent = 'สร้าง PDF';
+  };
+  $('askPrint').onclick = async () => {
+    const title = $('askTitle').value.trim();
+    if (!title) return POS.toast('ใส่ชื่องานขายก่อน เช่น ATM', true);
+    const b = $('askPrint'); b.disabled = true; b.innerHTML = '<span class="spin dark"></span>';
+    try { POS.printPages(await SalesReport.pages({ title, from: sum.from, to: sum.to, bills: sum.bills, stock: stockRows(SalesReport.aggregate(sum.bills)), shop: shopSettings().shop_name, by: me.display_name, printedAt: new Date().toLocaleString('th-TH') })); }
+    catch (e) { POS.toast(e.message, true); }
+    b.disabled = false; b.textContent = '🖨️ พิมพ์';
   };
 }
 function downloadCsv() {

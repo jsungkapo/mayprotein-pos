@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.37">
+<link rel="stylesheet" href="styles.css?v=1.38">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -288,7 +288,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mEdit"><div class="sheet" id="editSheet"></div></div>
 <div class="modal" id="mDoc"><div class="sheet" style="max-width:820px">
   <h3 id="docTitle">ใบเบิก</h3>
-  <div class="row" style="margin-bottom:10px"><button class="btn sm" id="docDl">⬇️ ดาวน์โหลด PDF</button><button class="btn sm line" id="docShare">📤 แชร์</button></div>
+  <div class="row" style="margin-bottom:10px"><button class="btn sm" id="docDl">⬇️ ดาวน์โหลด PDF</button><button class="btn sm line" id="docPrint">🖨️ พิมพ์</button><button class="btn sm line" id="docShare">📤 แชร์</button></div>
   <div id="docSum"></div>
   <div id="docPages"><div class="loading"><span class="spin dark"></span>กำลังสร้างใบเบิก</div></div>
   <br><button class="btn g" onclick="closeM('mDoc')">ปิด</button>
@@ -302,12 +302,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.37"></script>
-<script src="config.js?v=1.37"></script>
-<script src="api.js?v=1.37"></script>
-<script src="requisition.js?v=1.37"></script>
-<script src="stockcount.js?v=1.37"></script>
-<script src="receipt.js?v=1.37"></script>
+<script src="version.js?v=1.38"></script>
+<script src="config.js?v=1.38"></script>
+<script src="api.js?v=1.38"></script>
+<script src="requisition.js?v=1.38"></script>
+<script src="stockcount.js?v=1.38"></script>
+<script src="receipt.js?v=1.38"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1567,6 +1567,7 @@ async function showDoc(d) {
   $('docTitle').textContent = d.title;
   $('docSum').innerHTML = d.sumHtml || '';
   $('docPages').innerHTML = `<div class="loading"><span class="spin dark"></span>กำลังสร้าง${esc(d.what)}</div>`;
+  $('docPrint').onclick = null;
   $('mDoc').classList.add('on');
   $('mDoc').querySelector('.sheet').scrollTop = 0;
   let pdf = null;
@@ -1574,6 +1575,7 @@ async function showDoc(d) {
   $('docPages').innerHTML = pages.map(c => `<img src="${c.toDataURL('image/jpeg', 0.8)}" alt="หน้า${esc(d.what)}">`).join('');
   const getPdf = async () => pdf || (pdf = PdfKit.buildPdf(pages));
   const name = d.name;
+  $('docPrint').onclick = () => POS.printPages(pages);
   $('docDl').onclick = async () => {
     const blob = await getPdf();
     const a = document.createElement('a');
