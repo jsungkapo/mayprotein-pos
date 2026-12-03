@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.36">
+<link rel="stylesheet" href="styles.css?v=1.37">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -247,13 +247,13 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.36"></script>
-<script src="config.js?v=1.36"></script>
-<script src="api.js?v=1.36"></script>
-<script src="requisition.js?v=1.36"></script>
-<script src="report.js?v=1.36"></script>
-<script src="receipt.js?v=1.36"></script>
-<script src="offline.js?v=1.36"></script>
+<script src="version.js?v=1.37"></script>
+<script src="config.js?v=1.37"></script>
+<script src="api.js?v=1.37"></script>
+<script src="requisition.js?v=1.37"></script>
+<script src="report.js?v=1.37"></script>
+<script src="receipt.js?v=1.37"></script>
+<script src="offline.js?v=1.37"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -333,7 +333,7 @@ function pickWh(first) {
 }
 
 /* ---------- ร้านค้า / บริษัท ของจุดขาย: ชื่อ โลโก้ QR รับเงิน ใบเสร็จ ---------- */
-const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_a5_logo_url', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 function shopById(id) { const l = cat.shops || []; return l.find(x => x.shop_id === id) || l[0] || null; }
 /** ค่าตั้งค่าที่ใช้จริง = ค่ากลาง ทับด้วยข้อมูลร้านของคลัง (หรือร้านที่ระบุ เช่น ร้านของบิลเก่า) */
 function shopSettings(shopId) {

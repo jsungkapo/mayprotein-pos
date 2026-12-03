@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.33'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.36'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -31,7 +31,9 @@ const SCHEMA = {
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned'],
+  Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at'],
+  PointsLog: ['pt_id', 'datetime', 'member_id', 'bill_id', 'type', 'points', 'balance', 'note', 'staff'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
   Settings: ['key', 'value'],
   Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at'],
@@ -57,7 +59,12 @@ const DEFAULT_SETTINGS = {
   receipt_logo: 'on',
   receipt_qr: 'none',
   receipt_qr_url: '',
-  receipt_qr_label: ''
+  receipt_qr_label: '',
+  // ระบบสมาชิก: ทุก crm_point_baht บาท (ยอดสุทธิ) = 1 แต้ม · crm_redeem_points แต้ม แลกส่วนลด crm_redeem_baht บาท · ระดับตามยอดซื้อสะสม
+  crm_point_baht: '100',
+  crm_redeem_points: '10',
+  crm_redeem_baht: '50',
+  crm_tiers: '[{"name":"Member","min":0,"discount":0},{"name":"Silver","min":5000,"discount":5},{"name":"Gold","min":15000,"discount":10}]'
 };
 
 /* ---------------- HTTP ---------------- */
@@ -86,7 +93,7 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_ };
 const ADMIN_ACTIONS = {
   getAdminData: getAdminData_, updateUser: updateUser_,
   saveProduct: saveProduct_, saveVariant: saveVariant_, savePackage: savePackage_,
@@ -94,7 +101,7 @@ const ADMIN_ACTIONS = {
   uploadImage: uploadImage_, stockCount: stockCount_, getLogs: getLogs_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
   setProductsActive: setProductsActive_, listStockCounts: listStockCounts_,
-  saveLot: saveLot_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
+  saveLot: saveLot_, listMembers: listMembers_, getMember: getMember_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
 const MASTER_ACTIONS = { saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
@@ -164,7 +171,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n5')) return;
+  if (cache.get('setup_ok_n7')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -188,13 +195,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n5')) return;
+    if (cache.get('setup_ok_n7')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n5', '1', 21600);
+    cache.put('setup_ok_n7', '1', 21600);
   });
 }
 
@@ -729,8 +736,10 @@ function createSale_(p, user) {
     const dValue = Math.max(0, num_(p.discount_value));
     let dAmount = dType === 'percent' ? subtotal * Math.min(dValue, 100) / 100 : dValue;
     dAmount = Math.min(subtotal, Math.round(dAmount * 100) / 100);
-    const total = Math.round((subtotal - dAmount) * 100) / 100;
-
+    // สมาชิก: ส่วนลดตามระดับ + แลกแต้ม + แต้มที่ได้
+    const mem = memberForSale_(p, subtotal, dAmount, user);
+    const total = Math.round((subtotal - dAmount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
+    mem.points_earned = mem.member ? Math.floor(total / mem.cfg.point_baht) : 0;
 
     // เลขบิล EX + ปีเดือนวันที่ขาย + ลำดับ 4 หลัก (เริ่ม 0001 ใหม่ทุกวัน)
     const soldAt = saleTime_(p);
@@ -754,12 +763,19 @@ function createSale_(p, user) {
       payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh,
       shop_id: (loadWarehouses_().filter(function (w) { return w.warehouse_id === wh; })[0] || {}).shop_id || ''
     };
+    if (mem.member) {
+      Object.assign(bill, { member_id: mem.member.member_id, member_name: mem.member.name, member_discount_pct: mem.member_discount_pct, member_discount_amount: mem.member_discount_amount,
+        points_redeemed: mem.points_redeemed, points_discount: mem.points_discount, points_earned: mem.points_earned });
+      bill.points_balance = applyMemberSale_(mem.member, bill, user, 1);
+    }
     appendRow_('Sales', bill);
     appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
     log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)' })[method] +
-      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
+      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
+      (mem.member ? ' · สมาชิก ' + mem.member.name + (mem.member_discount_amount ? ' ลด ' + mem.member_discount_pct + '%' : '') + (mem.points_redeemed ? ' แลก ' + mem.points_redeemed + ' แต้ม' : '') + ' +' + mem.points_earned + ' แต้ม' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
     delete bill.client_id;
     bill.items = items;
+    if (mem.member) bill.member_tier = mem.member.tier;
     return { bill: bill, auto_hidden: autoHidden };
   });
 }
@@ -852,7 +868,10 @@ function cleanSale_(r) {
     discount_type: str_(r.discount_type), discount_value: num_(r.discount_value), discount_amount: num_(r.discount_amount),
     total: num_(r.total), payment_method: str_(r.payment_method), note: str_(r.note), staff: str_(r.staff),
     slip_url: str_(r.slip_url), status: str_(r.status) || 'paid', cancelled_at: str_(r.cancelled_at),
-    cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), warehouse_id: str_(r.warehouse_id), shop_id: str_(r.shop_id)
+    cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), warehouse_id: str_(r.warehouse_id), shop_id: str_(r.shop_id),
+    customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: str_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
+    member_id: str_(r.member_id), member_name: str_(r.member_name), member_discount_pct: num_(r.member_discount_pct), member_discount_amount: num_(r.member_discount_amount),
+    points_redeemed: num_(r.points_redeemed), points_discount: num_(r.points_discount), points_earned: num_(r.points_earned)
   };
 }
 
@@ -877,6 +896,24 @@ function todaySales_(p, user) {
   readTable_('SaleItems').forEach(function (r) { if (ids[r.bill_id]) ids[r.bill_id].items.push(cleanItem_(r)); });
   bills.reverse();
   return { date: day, from: from, to: to, bills: bills };
+}
+
+/** ใส่ข้อมูลลูกค้าในบิล (ใช้กับใบเสร็จเต็มรูป A5): { bill_id, customer_name, customer_address, customer_tax_id, customer_branch } */
+function setBillCustomer_(p, user) {
+  const billId = str_(p.bill_id);
+  const taxId = str_(p.customer_tax_id).replace(/[\s-]/g, '');
+  if (taxId && !/^\d{13}$/.test(taxId)) throw new Error('เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก');
+  return withLock_(function () {
+    const r = readTable_('Sales').filter(function (x) { return str_(x.bill_id) === billId; })[0];
+    if (!r) throw new Error('ไม่พบบิล ' + billId);
+    const patch = { customer_name: str_(p.customer_name), customer_address: str_(p.customer_address), customer_tax_id: taxId, customer_branch: str_(p.customer_branch) };
+    const before = { customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: str_(r.customer_tax_id), customer_branch: str_(r.customer_branch) };
+    if (JSON.stringify(before) !== JSON.stringify(patch)) {
+      updateRow_('Sales', r._row, patch);
+      log_(user, 'แก้ไข', 'บิล', billId, patch.customer_name || '-', 'ข้อมูลลูกค้าในใบเสร็จเต็มรูป' + (patch.customer_tax_id ? ' · เลขภาษี ' + patch.customer_tax_id : ''));
+    }
+    return { bill: cleanSale_(Object.assign({}, r, patch)) };
+  });
 }
 
 /**
@@ -914,6 +951,10 @@ function cancelBill_(p, user) {
       }));
     }
     const patch = { status: 'cancelled', cancelled_at: now_(), cancelled_by: user.display_name, cancel_reason: reason };
+    if (str_(bill.member_id)) {
+      const m = readTable_('Members').filter(function (x) { return str_(x.member_id) === str_(bill.member_id); })[0];
+      if (m) applyMemberSale_(m, cleanSale_(bill), user, -1, reason);
+    }
     updateRow_('Sales', bill._row, patch);
     log_(user, 'ยกเลิกบิล', 'บิล', billId, '', 'สาเหตุ: ' + reason + ' · ยอด ' + num_(bill.total) + ' ฿ · คืนสต็อก ' +
       (ids.map(function (id) { return idx[id].name + ' +' + back[id]; }).join(', ') || '-'));
@@ -1493,6 +1534,149 @@ function reorderWarehouses_(p, user) {
   });
 }
 
+/* ---------------- Members (ระบบสมาชิก CRM) ----------------
+ * ฐานสมาชิกใช้ร่วมทุกร้าน · หาได้จากชื่อหรือเบอร์ · แต้มจากยอดสุทธิ · ระดับตามยอดซื้อสะสม (ส่วนลด % ต่อบิล) */
+function crmCfg_() {
+  const st = settingsMap_();
+  const g = function (k) { return str_(st[k]) !== '' ? st[k] : DEFAULT_SETTINGS[k]; };
+  let tiers = [];
+  try { tiers = JSON.parse(g('crm_tiers')); } catch (e) {}
+  if (!Array.isArray(tiers) || !tiers.length) tiers = JSON.parse(DEFAULT_SETTINGS.crm_tiers);
+  tiers = tiers.map(function (t) { return { name: str_(t.name) || 'Member', min: Math.max(0, num_(t.min)), discount: Math.min(100, Math.max(0, num_(t.discount))) }; })
+    .sort(function (a, b) { return a.min - b.min; });
+  return { point_baht: Math.max(1, num_(g('crm_point_baht'))), redeem_points: Math.max(1, Math.round(num_(g('crm_redeem_points')))), redeem_baht: Math.max(0, num_(g('crm_redeem_baht'))), tiers: tiers };
+}
+function tierOf_(spent, cfg) {
+  let t = cfg.tiers[0];
+  cfg.tiers.forEach(function (x) { if (spent >= x.min) t = x; });
+  return t;
+}
+const normPhone_ = function (v) { return str_(v).replace(/\D/g, ''); };
+function cleanMember_(r, cfg) {
+  const spent = num_(r.total_spent);
+  const t = tierOf_(spent, cfg || crmCfg_());
+  return {
+    member_id: str_(r.member_id), created_at: str_(r.created_at), name: str_(r.name), phone: str_(r.phone), birthday: dateStr_(r.birthday) || str_(r.birthday),
+    line_id: str_(r.line_id), address: str_(r.address), tax_id: str_(r.tax_id), branch: str_(r.branch), tags: str_(r.tags), note: str_(r.note),
+    points: num_(r.points), total_spent: spent, visits: num_(r.visits), last_visit: str_(r.last_visit), tier: t.name, discount: t.discount,
+    active: r.active === '' || r.active === undefined ? true : bool_(r.active), created_by: str_(r.created_by), updated_at: str_(r.updated_at)
+  };
+}
+/** รายชื่อแบบย่อสำหรับหน้าขาย (เก็บในเครื่อง ค้นได้ตอนออฟไลน์) */
+function membersLite_() {
+  const cfg = crmCfg_();
+  return { cfg: cfg, members: readTable_('Members').map(function (r) { return cleanMember_(r, cfg); }).filter(function (m) { return m.active; }).map(function (m) {
+    return { member_id: m.member_id, name: m.name, phone: m.phone, birthday: m.birthday, tier: m.tier, discount: m.discount, points: m.points, address: m.address, tax_id: m.tax_id, branch: m.branch };
+  }) };
+}
+function listMembers_() {
+  const cfg = crmCfg_();
+  return { cfg: cfg, members: readTable_('Members').map(function (r) { return cleanMember_(r, cfg); }) };
+}
+/** สมัคร / แก้ไขสมาชิก (พนักงานขายสมัครและแก้ข้อมูลได้ · แต้มแก้ผ่าน adjustPoints เท่านั้น) */
+function saveMember_(p, user) {
+  const name = str_(p.name), phone = normPhone_(p.phone);
+  if (!name) throw new Error('กรุณาใส่ชื่อสมาชิก');
+  if (phone.length < 9 || phone.length > 10) throw new Error('เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก');
+  const taxId = str_(p.tax_id).replace(/[\s-]/g, '');
+  if (taxId && !/^\d{13}$/.test(taxId)) throw new Error('เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก');
+  const bday = str_(p.birthday);
+  if (bday && !/^\d{4}-\d{2}-\d{2}$/.test(bday)) throw new Error('วันเกิดไม่ถูกต้อง');
+  return withLock_(function () {
+    const rows = readTable_('Members');
+    const id = str_(p.member_id);
+    const dup = rows.filter(function (r) { return normPhone_(r.phone) === phone && str_(r.member_id) !== id; })[0];
+    if (dup) throw new Error('เบอร์ ' + phone + ' เป็นสมาชิกอยู่แล้ว (' + str_(dup.name) + ')');
+    const data = { name: name, phone: phone, birthday: bday, line_id: str_(p.line_id), address: str_(p.address), tax_id: taxId, branch: str_(p.branch),
+      tags: str_(p.tags).split(',').map(function (x) { return x.trim(); }).filter(Boolean).join(', '), note: str_(p.note), updated_at: now_() };
+    if (p.active !== undefined && isAdmin_(user)) data.active = !!p.active;
+    if (id) {
+      const r = rows.filter(function (x) { return str_(x.member_id) === id; })[0];
+      if (!r) throw new Error('ไม่พบสมาชิก');
+      const before = cleanMember_(r);
+      updateRow_('Members', r._row, data);
+      const d = diff_({ name: before.name, phone: before.phone, birthday: before.birthday, line_id: before.line_id, address: before.address, tax_id: before.tax_id, branch: before.branch, tags: before.tags, note: before.note },
+        { name: data.name, phone: data.phone, birthday: data.birthday, line_id: data.line_id, address: data.address, tax_id: data.tax_id, branch: data.branch, tags: data.tags, note: data.note });
+      if (d || data.active !== undefined && data.active !== before.active) log_(user, 'แก้ไข', 'สมาชิก', id, name, (d || '') + (data.active !== undefined && data.active !== before.active ? ' · ' + (data.active ? 'เปิดใช้' : 'ปิดใช้') : ''));
+      return { member: cleanMember_(Object.assign({}, r, data)) };
+    }
+    const rec = Object.assign({ member_id: nextId_(rows, 'member_id', 'M', 5), created_at: now_(), points: 0, total_spent: 0, visits: 0, last_visit: '', active: true, created_by: user.display_name }, data);
+    appendRow_('Members', rec);
+    log_(user, 'สมัคร', 'สมาชิก', rec.member_id, name, 'เบอร์ ' + phone);
+    return { member: cleanMember_(rec) };
+  });
+}
+function getMember_(p) {
+  const cfg = crmCfg_();
+  const r = readTable_('Members').filter(function (x) { return str_(x.member_id) === str_(p.member_id); })[0];
+  if (!r) throw new Error('ไม่พบสมาชิก');
+  const bills = readTable_('Sales').filter(function (x) { return str_(x.member_id) === str_(p.member_id); }).map(cleanSale_).reverse().slice(0, 100);
+  const log = readTable_('PointsLog').filter(function (x) { return str_(x.member_id) === str_(p.member_id); }).reverse().slice(0, 100)
+    .map(function (x) { return { datetime: str_(x.datetime), bill_id: str_(x.bill_id), type: str_(x.type), points: num_(x.points), balance: num_(x.balance), note: str_(x.note), staff: str_(x.staff) }; });
+  return { member: cleanMember_(r, cfg), bills: bills, log: log, cfg: cfg };
+}
+function pointsLog_(memberId, billId, type, pts, balance, note, user) {
+  const rows = readTable_('PointsLog');
+  appendRow_('PointsLog', { pt_id: nextId_(rows, 'pt_id', 'PT', 6), datetime: now_(), member_id: memberId, bill_id: billId, type: type, points: pts, balance: balance, note: note, staff: user.display_name });
+}
+/** ปรับแต้มเอง (แอดมิน): { member_id, points (+/-), reason } */
+function adjustPoints_(p, user) {
+  const pts = Math.round(num_(p.points)), reason = str_(p.reason);
+  if (!pts) throw new Error('ใส่จำนวนแต้ม (+ เพิ่ม / - ลด)');
+  if (!reason) throw new Error('กรุณาใส่เหตุผล');
+  return withLock_(function () {
+    const r = readTable_('Members').filter(function (x) { return str_(x.member_id) === str_(p.member_id); })[0];
+    if (!r) throw new Error('ไม่พบสมาชิก');
+    const bal = num_(r.points) + pts;
+    updateRow_('Members', r._row, { points: bal, updated_at: now_() });
+    pointsLog_(str_(r.member_id), '', 'adjust', pts, bal, reason, user);
+    log_(user, 'ปรับแต้ม', 'สมาชิก', str_(r.member_id), str_(r.name), (pts > 0 ? '+' : '') + pts + ' แต้ม → คงเหลือ ' + bal + ' · ' + reason);
+    return { member: cleanMember_(Object.assign({}, r, { points: bal })) };
+  });
+}
+/** ตรวจสมาชิกในบิล + คิดส่วนลดระดับ + แลกแต้ม (เรียกใน lock ของ createSale) */
+function memberForSale_(p, subtotal, dAmount, user) {
+  const out = { member: null, member_discount_pct: 0, member_discount_amount: 0, points_redeemed: 0, points_discount: 0, cfg: null };
+  const id = str_(p.member_id);
+  if (!id) return out;
+  const r = readTable_('Members').filter(function (x) { return str_(x.member_id) === id; })[0];
+  if (!r) { if (p.offline) return out; throw new Error('ไม่พบสมาชิก ' + id); }
+  const cfg = crmCfg_();
+  out.cfg = cfg; out.member = r;
+  r.tier = tierOf_(num_(r.total_spent), cfg).name;
+  let left = Math.max(0, subtotal - dAmount);
+  if (p.member_discount) {
+    const pct = tierOf_(num_(r.total_spent), cfg).discount;
+    if (pct > 0) { out.member_discount_pct = pct; out.member_discount_amount = Math.min(left, Math.round(left * pct) / 100); left -= out.member_discount_amount; }
+  }
+  const want = Math.max(0, Math.round(num_(p.redeem_points)));
+  if (want) {
+    if (want % cfg.redeem_points) throw new Error('แลกแต้มได้ทีละ ' + cfg.redeem_points + ' แต้ม');
+    if (want > num_(r.points)) throw new Error('แต้มไม่พอ (มี ' + num_(r.points) + ' แต้ม)');
+    const baht = want / cfg.redeem_points * cfg.redeem_baht;
+    if (baht > left + 0.001) throw new Error('ส่วนลดจากแต้มเกินยอดที่ต้องจ่าย');
+    out.points_redeemed = want; out.points_discount = Math.round(baht * 100) / 100;
+  }
+  return out;
+}
+/** บันทึกผลของบิลต่อสมาชิก: sign 1 = ขาย, -1 = ยกเลิกบิล (คืนแต้มที่แลก/หักแต้มที่ได้) → คืนแต้มคงเหลือ */
+function applyMemberSale_(r, bill, user, sign, reason) {
+  const earned = num_(bill.points_earned), used = num_(bill.points_redeemed);
+  let bal = num_(r.points);
+  const patch = { total_spent: Math.max(0, Math.round((num_(r.total_spent) + sign * num_(bill.total)) * 100) / 100), visits: Math.max(0, num_(r.visits) + sign), updated_at: now_() };
+  if (sign > 0) {
+    patch.last_visit = str_(bill.datetime);
+    if (used) { bal -= used; pointsLog_(str_(r.member_id), bill.bill_id, 'redeem', -used, bal, 'แลกส่วนลด ' + num_(bill.points_discount) + ' บาท', user); }
+    if (earned) { bal += earned; pointsLog_(str_(r.member_id), bill.bill_id, 'earn', earned, bal, 'ยอด ' + num_(bill.total) + ' บาท', user); }
+  } else {
+    if (earned) { bal -= earned; pointsLog_(str_(r.member_id), bill.bill_id, 'cancel', -earned, bal, 'ยกเลิกบิล · ' + (reason || ''), user); }
+    if (used) { bal += used; pointsLog_(str_(r.member_id), bill.bill_id, 'cancel', used, bal, 'คืนแต้มที่แลก (ยกเลิกบิล)', user); }
+  }
+  patch.points = bal;
+  updateRow_('Members', r._row, patch);
+  return bal;
+}
+
 /* ---------------- Issues (ใบเบิกใช้ / ตัดจ่ายสินค้า) ----------------
  * เบิกของออกจากคลังไปใช้โดยไม่ได้ขาย: การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + มูลค่าตามต้นทุน */
 const ISSUE_PURPOSES = ['การตลาด', 'ของแถม / ของรางวัล', 'ใช้ภายใน', 'ชำรุด / หมดอายุ', 'อื่นๆ'];
@@ -1765,7 +1949,7 @@ function saveLot_(p, user) {
  * แต่ละร้าน = ชุดค่าที่ใช้แทนค่าตั้งค่ากลาง: ชื่อร้าน โลโก้ QR รับเงิน และข้อมูลใบเสร็จ
  * แต่ละคลัง/จุดขายเลือกร้านของตัวเอง (Warehouses.shop_id) → หน้าขายใช้ร้านของคลังที่ขาย */
 const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id',
-  'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+  'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 let SHOP_MEMO = null;
 function loadShops_() {
   if (SHOP_MEMO) return SHOP_MEMO;
@@ -2042,7 +2226,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n5');
+  CacheService.getScriptCache().remove('setup_ok_n7');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);

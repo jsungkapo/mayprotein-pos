@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.33">
+<link rel="stylesheet" href="styles.css?v=1.36">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -45,6 +45,14 @@ main{flex:1;overflow-y:auto;min-height:0}
 .pay{display:flex;gap:8px;margin-top:4px}
 .pay button{flex:1;padding:12px 4px;border:1px solid #ccc;border-radius:8px;background:#fff;font-size:14px}
 .pay button.on{border-color:var(--pink);background:var(--pink-soft);font-weight:700}
+.memcard{background:#fff6fa;border:1px solid #f6c6d8;border-radius:12px;padding:10px 12px;margin:6px 0}
+.memcard .x{border:0;background:none;font-size:18px;color:#999}
+.memcard .mchk{display:flex;align-items:center;gap:8px;font-size:14px;color:#333;margin:8px 0 2px;font-weight:400}.memcard .mchk input{width:20px;height:20px;flex:none;margin:0}.memcard .mchk span{flex:1}
+.rdm{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}.rdm span{flex:1}
+.rdm button{width:32px;height:32px;border-radius:50%;border:1px solid #ddd;background:#fff;font-size:18px}.rdm button:disabled{opacity:.35}
+.tier{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px;background:#eef1f5;color:#555;vertical-align:middle}
+.tier.t-silver{background:#e9edf2;color:#4d5b6a}.tier.t-gold{background:#fff1c9;color:#8a6100}.tier.t-platinum{background:#e6e0ff;color:#4b3aa8}
+.memrow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f0f0f0;cursor:pointer}
 .tot{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin:14px 0}
 .tot.net{align-items:center;font-size:30px;line-height:1.1;flex-wrap:wrap;column-gap:10px}
 .tot.net #net{margin-left:auto}
@@ -120,7 +128,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.33 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.36 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="pickWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><button id="menuBtn">☰</button></div>
@@ -189,6 +197,7 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mPay"><div class="sheet">
   <h3>ชำระเงิน</h3>
   <div class="tot"><span>รวม</span><span id="sub">0</span></div>
+  <div id="memBox"></div>
   <label>ส่วนลดท้ายบิล</label>
   <div class="row"><input type="number" inputmode="decimal" id="disc" value="0" oninput="calc()"><select id="dtype" onchange="calc()" style="flex:none;width:90px"><option value="baht">บาท</option><option value="percent">%</option></select></div>
   <label>หมายเหตุ</label><textarea id="note" rows="2" placeholder="พิมพ์เพิ่มเติม..."></textarea>
@@ -234,15 +243,17 @@ tr.low td{color:var(--bad)}
   <div class="row" style="margin-top:12px"><button class="btn" id="rcShare">📤 แชร์ / บันทึกรูป</button><button class="btn line" id="rcPrint">🖨️ พิมพ์</button></div>
   <br><button class="btn g" onclick="closeM('mRcpt')">ปิด</button>
 </div></div>
+<div class="modal" id="mMem"><div class="sheet" id="memSheet"></div></div>
+<div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.33"></script>
-<script src="config.js?v=1.33"></script>
-<script src="api.js?v=1.33"></script>
-<script src="requisition.js?v=1.33"></script>
-<script src="report.js?v=1.33"></script>
-<script src="receipt.js?v=1.33"></script>
-<script src="offline.js?v=1.33"></script>
+<script src="version.js?v=1.36"></script>
+<script src="config.js?v=1.36"></script>
+<script src="api.js?v=1.36"></script>
+<script src="requisition.js?v=1.36"></script>
+<script src="report.js?v=1.36"></script>
+<script src="receipt.js?v=1.36"></script>
+<script src="offline.js?v=1.36"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -322,7 +333,7 @@ function pickWh(first) {
 }
 
 /* ---------- ร้านค้า / บริษัท ของจุดขาย: ชื่อ โลโก้ QR รับเงิน ใบเสร็จ ---------- */
-const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 function shopById(id) { const l = cat.shops || []; return l.find(x => x.shop_id === id) || l[0] || null; }
 /** ค่าตั้งค่าที่ใช้จริง = ค่ากลาง ทับด้วยข้อมูลร้านของคลัง (หรือร้านที่ระบุ เช่น ร้านของบิลเก่า) */
 function shopSettings(shopId) {
@@ -370,6 +381,7 @@ async function loadCatalog() {
     applyCatalog();
     // มีหลายคลังแต่เครื่องนี้ยังไม่เคยเลือก → ถามก่อนเริ่มขาย
     if ((cat.warehouses || []).length > 1 && !POS.pref('sell_wh_set')) pickWh(true);
+    loadMembers();
     return;
   } catch (e) { if (!(e.network && cat.products.length)) POS.toast(e.message, true); if (!cat.products.length) $('grid').innerHTML = `<div class="empty">${esc(e.message)}<br><br><a onclick="loadCatalog()">ลองใหม่</a></div>`; }
 }
@@ -559,9 +571,11 @@ async function takeSlip() {
 function calc() {
   const s = cartTotal(), d = Math.max(0, +$('disc').value || 0), t = $('dtype').value;
   const da = Math.min(s, t === 'percent' ? s * Math.min(d, 100) / 100 : d);
-  $('sub').textContent = money(s); $('net').textContent = money(s - da);
+  const mc = memCalc(s, da);
+  renderMem(mc);
+  $('sub').textContent = money(s); $('net').textContent = money(mc.net);
   if ($('qrFull').classList.contains('on')) renderQr();
-  return { s, da, net: s - da };
+  return { s, da, net: mc.net, mc };
 }
 function renderQr() {
   const box = $('qrBox');
@@ -588,6 +602,7 @@ async function pay() {
     client_id: clientId, warehouse_id: sellWh(), event_name: POS.pref('event') || '', payment_method: method,
     discount_type: $('dtype').value, discount_value: +$('disc').value || 0, note: $('note').value.trim(),
     slip_data: needsSlip() && slip ? slip.data : '',
+    member_id: memSel ? memSel.member_id : '', member_discount: !!(memSel && memDisc), redeem_points: memSel ? calc().mc.pts : 0,
     lines: cart.map(c => ({ type: c.type, id: c.id, qty: c.qty, selections: c.selections }))
   };
   try {
@@ -595,6 +610,7 @@ async function pay() {
     try { r = await POS.call('createSale', payload, { timeout: 25000 }); }
     catch (e) {
       if (!e.network) throw e;
+      if (payload.redeem_points) throw new Error('ไม่มีอินเทอร์เน็ต — แลกแต้มต้องออนไลน์ ลดแต้มที่แลกเป็น 0 แล้วกดขายอีกครั้ง');
       await saveOffline(payload);
       return;
     }
@@ -603,6 +619,8 @@ async function pay() {
     if (r.auto_hidden && r.auto_hidden.length) setTimeout(() => POS.toast('สินค้าหมด ปิดขายอัตโนมัติ: ' + r.auto_hidden.join(', '), true), 600);
     cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
     $('disc').value = 0; $('note').value = ''; clientId = null; slip = null;
+    if (memSel && b.member_id) { memUpsert({ member_id: b.member_id, points: b.points_balance }); loadMembers(); }
+    memReset();
     $('okSheet').innerHTML = `<div class="ic">✅</div><div>ขายสำเร็จ</div><div class="bn">${esc(b.bill_id)}</div><small style="color:#888">${esc(b.datetime)}</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
     $('mOk').classList.add('on');
     const st = ((cat.stock = cat.stock || {})[sellWh()] = cat.stock[sellWh()] || {});
@@ -648,7 +666,9 @@ function localBill(payload, no, when) {
     (sel.pool || []).forEach(x => items.push({ item_id: x.id, item_name: itemName(x.id), qty: x.qty * c.qty, package_id: c.id, package_set_no: setNo, slot: 'เลือก' }));
   });
   const d = Math.max(0, payload.discount_value), da = Math.min(sub, payload.discount_type === 'percent' ? sub * Math.min(d, 100) / 100 : d);
-  return { bill_id: 'รอส่ง #' + no, datetime: when, subtotal: sub, discount_type: payload.discount_type, discount_value: d, discount_amount: da, total: Math.round((sub - da) * 100) / 100, payment_method: payload.payment_method, note: payload.note, staff: me.display_name, items };
+  const mc = memCalc(sub, da);
+  const mb = memSel ? { member_id: memSel.member_id, member_name: memSel.name, member_discount_pct: mc.pct, member_discount_amount: mc.md, points_earned: mc.earn } : {};
+  return Object.assign({ bill_id: 'รอส่ง #' + no, datetime: when, subtotal: sub, discount_type: payload.discount_type, discount_value: d, discount_amount: da, total: mc.net, payment_method: payload.payment_method, note: payload.note, staff: me.display_name, items }, mb);
 }
 async function saveOffline(payload) {
   const when = localStamp(new Date());
@@ -662,6 +682,7 @@ async function saveOffline(payload) {
   saveCatalogCache();
   cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
   $('disc').value = 0; $('note').value = ''; clientId = null; slip = null;
+  memReset();
   $('okSheet').innerHTML = `<div class="ic">📴</div><div>ขายสำเร็จ (ไม่มีอินเทอร์เน็ต)</div><div class="bn" style="color:#8a5a00">รอส่ง #${no}</div><small style="color:#888">${esc(when)} · บันทึกไว้ในเครื่องนี้ จะส่งขึ้นระบบเองเมื่อมีเน็ต</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
   $('mOk').classList.add('on');
 }
@@ -716,11 +737,15 @@ function receiptHtml(b) {
   }).join('')}
   <div class="r" style="border-top:1px dashed #ccc;margin-top:6px;padding-top:6px"><span>รวม</span><span>${money(b.subtotal)}฿</span></div>
   ${b.discount_amount ? `<div class="r"><span>ส่วนลด${b.discount_type === 'percent' ? ' ' + b.discount_value + '%' : ''}</span><span>-${money(b.discount_amount)}฿</span></div>` : ''}
+  ${b.member_discount_amount ? `<div class="r"><span>ส่วนลดสมาชิก ${b.member_discount_pct}%</span><span>-${money(b.member_discount_amount)}฿</span></div>` : ''}
+  ${b.points_discount ? `<div class="r"><span>แลก ${b.points_redeemed} แต้ม</span><span>-${money(b.points_discount)}฿</span></div>` : ''}
   <div class="r"><b>ยอดสุทธิ</b><b>${money(b.total)}฿</b></div>
   <div class="r"><small>ชำระโดย ${MLABEL[b.payment_method] || esc(b.payment_method)}</small><small>${esc(b.staff || '')}</small></div>
   ${b.note ? `<div class="r"><small>หมายเหตุ: ${esc(b.note)}</small></div>` : ''}
+  ${b.member_id ? `<div class="r"><small>👤 ${esc(b.member_name || b.member_id)} · +${b.points_earned || 0} แต้ม${b.points_balance !== undefined && b.points_balance !== '' ? ` · คงเหลือ ${Number(b.points_balance).toLocaleString()}` : ''}</small></div>` : ''}
   ${b.status === 'cancelled' ? `<div class="cxl">❌ ยกเลิกแล้ว โดย ${esc(b.cancelled_by)} · ${esc(String(b.cancelled_at).slice(11, 16))} น.<br>สาเหตุ: ${esc(b.cancel_reason)}<br><small>คืนสินค้าเข้าสต็อกแล้ว</small></div>` : ''}
   <button class="btn sm line" style="margin-top:8px" onclick="event.stopPropagation();openReceipt('${esc(b.bill_id)}')">🧾 ใบเสร็จ (แชร์ / พิมพ์)</button>
+  ${String(b.bill_id).startsWith('รอส่ง') ? '' : `<button class="btn sm line" style="margin-top:6px" onclick="event.stopPropagation();openA5('${esc(b.bill_id)}')">📄 ใบเสร็จเต็มรูป A5 (ใส่ชื่อลูกค้า)</button>`}
   ${b.slip_url ? `<div class="r">${POS.isAdmin() ? `<button class="btn sm line" style="margin-top:6px" onclick="event.stopPropagation();viewSlip('${esc(b.bill_id)}')">📎 ดูรูปสลิป</button>` : '<small>📎 เก็บรูปสลิปแล้ว</small>'}</div>` : ''}</div>`;
 }
 
@@ -765,6 +790,135 @@ async function doCancel(billId) {
     loadCatalog();
   } catch (e) { POS.toast(e.message, true); }
   b.disabled = false; b.textContent = 'ยืนยันยกเลิกบิล';
+}
+
+/* ---------- สมาชิก (CRM) ---------- */
+const MEM_CACHE = 'pos_members';
+let MEM = (() => { try { return JSON.parse(localStorage.getItem(MEM_CACHE) || 'null') || { cfg: null, members: [] }; } catch (e) { return { cfg: null, members: [] }; } })();
+let memSel = null, memDisc = true, redeemUnits = 0;
+const digits = v => String(v || '').replace(/\D/g, '');
+const fmtPhone = p => { p = digits(p); return p.length === 10 ? `${p.slice(0, 3)}-${p.slice(3, 6)}-${p.slice(6)}` : p; };
+const bdayThisMonth = m => m.birthday && +m.birthday.slice(5, 7) === new Date().getMonth() + 1;
+async function loadMembers() {
+  try { const r = await POS.call('membersLite', null, { timeout: 30000 }); MEM = { cfg: r.cfg, members: r.members }; try { localStorage.setItem(MEM_CACHE, JSON.stringify(MEM)); } catch (e) {} }
+  catch (e) {}
+}
+function memUpsert(m) {
+  const i = MEM.members.findIndex(x => x.member_id === m.member_id);
+  if (i >= 0) MEM.members[i] = Object.assign(MEM.members[i], m); else MEM.members.push(m);
+  try { localStorage.setItem(MEM_CACHE, JSON.stringify(MEM)); } catch (e) {}
+}
+function memReset() { memSel = null; memDisc = true; redeemUnits = 0; }
+/** ส่วนลดสมาชิก + แลกแต้ม (ตัวเลขเดียวกับเซิร์ฟเวอร์) */
+function memCalc(sub, da) {
+  const o = { md: 0, pct: 0, pd: 0, pts: 0, earn: 0 };
+  let left = Math.max(0, sub - da);
+  if (!memSel) return Object.assign(o, { net: left });
+  const cfg = MEM.cfg || { point_baht: 100, redeem_points: 10, redeem_baht: 50 };
+  if (memDisc && memSel.discount > 0) { o.pct = memSel.discount; o.md = Math.min(left, Math.round(left * memSel.discount) / 100); left -= o.md; }
+  const maxUnits = Math.min(Math.floor((memSel.points || 0) / cfg.redeem_points), cfg.redeem_baht > 0 ? Math.floor((left + 0.001) / cfg.redeem_baht) : 0);
+  if (redeemUnits > maxUnits) redeemUnits = Math.max(0, maxUnits);
+  o.maxUnits = maxUnits;
+  o.pts = redeemUnits * cfg.redeem_points; o.pd = Math.round(redeemUnits * cfg.redeem_baht * 100) / 100; left -= o.pd;
+  o.net = Math.round(left * 100) / 100;
+  o.earn = Math.floor(o.net / cfg.point_baht);
+  return o;
+}
+function renderMem(mc) {
+  const box = $('memBox');
+  if (!box) return;
+  if (!memSel) { box.innerHTML = `<button class="btn sm line" onclick="openMemPick()">👤 สมาชิก — ค้นชื่อ / เบอร์ หรือสมัครใหม่</button>`; return; }
+  const cfg = MEM.cfg || { redeem_points: 10, redeem_baht: 50 };
+  const m = memSel;
+  box.innerHTML = `<div class="memcard"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="tier t-${esc(String(m.tier).toLowerCase())}">${esc(m.tier)}</span>${bdayThisMonth(m) ? ' 🎂' : ''}<br><small>${esc(fmtPhone(m.phone))} · แต้ม <b>${(m.points || 0).toLocaleString()}</b></small></div><button class="x" onclick="memReset();calc()">✕</button></div>
+    ${m.discount > 0 ? `<label class="mchk"><input type="checkbox" ${memDisc ? 'checked' : ''} onchange="memDisc=this.checked;calc()"><span>ส่วนลดสมาชิก ${esc(m.tier)} ${m.discount}%</span>${mc.md ? `<b>-${money(mc.md)}฿</b>` : ''}</label>` : ''}
+    ${(m.points || 0) >= cfg.redeem_points ? `<div class="rdm"><span>แลกแต้ม <small>(${cfg.redeem_points} แต้ม = ${money(cfg.redeem_baht)}฿)</small></span><button onclick="redeemUnits=Math.max(0,redeemUnits-1);calc()">−</button><b>${mc.pts}</b><button onclick="redeemUnits++;calc()" ${redeemUnits >= (mc.maxUnits || 0) ? 'disabled' : ''}>+</button>${mc.pd ? `<b style="margin-left:6px">-${money(mc.pd)}฿</b>` : ''}</div>` : ''}
+    <small style="color:#888">บิลนี้จะได้ +${mc.earn} แต้ม</small></div>`;
+}
+function openMemPick() {
+  const el = $('memSheet');
+  el.innerHTML = `<h3>👤 สมาชิก</h3><input id="memQ" placeholder="พิมพ์ชื่อ หรือเบอร์โทร" autocomplete="off"><div id="memRes" style="margin-top:8px"></div>
+    <br><button class="btn line" id="memNew">+ สมัครสมาชิกใหม่</button><br><br><button class="btn g" onclick="closeM('mMem')">ปิด</button>`;
+  const res = () => {
+    const q = $('memQ').value.trim(), d = digits(q), lq = q.toLowerCase();
+    const list = !q ? [] : MEM.members.filter(m => (d.length >= 3 && digits(m.phone).includes(d)) || (lq && String(m.name).toLowerCase().includes(lq))).slice(0, 30);
+    $('memRes').innerHTML = !q ? `<div class="hint" style="font-size:13px;color:#888">สมาชิกทั้งหมด ${MEM.members.length.toLocaleString()} คน</div>` :
+      list.map(m => `<div class="memrow" data-id="${esc(m.member_id)}"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b>${bdayThisMonth(m) ? ' 🎂' : ''}<br><small>${esc(fmtPhone(m.phone))}</small></div><span class="tier t-${esc(String(m.tier).toLowerCase())}">${esc(m.tier)}</span><small style="width:62px;text-align:right">${(m.points || 0).toLocaleString()} แต้ม</small></div>`).join('') || '<div class="empty" style="padding:10px 0">ไม่พบ — กดสมัครสมาชิกใหม่ได้เลย</div>';
+    $('memRes').querySelectorAll('.memrow').forEach(r => r.onclick = () => { memSel = MEM.members.find(m => m.member_id === r.dataset.id); memDisc = true; redeemUnits = 0; closeM('mMem'); calc(); });
+  };
+  $('memQ').oninput = res; res();
+  $('memNew').onclick = () => memForm($('memQ').value.trim());
+  $('mMem').classList.add('on');
+  setTimeout(() => $('memQ').focus(), 50);
+}
+function memForm(q) {
+  const el = $('memSheet'), d = digits(q);
+  el.innerHTML = `<h3>สมัครสมาชิกใหม่</h3>
+    <label>ชื่อ *</label><input id="mfName" value="${d.length >= 3 ? '' : esc(q)}" placeholder="ชื่อ-นามสกุล หรือชื่อเล่น">
+    <label>เบอร์โทร *</label><input id="mfPhone" type="tel" inputmode="tel" value="${d.length >= 3 ? esc(d) : ''}" placeholder="0812345678">
+    <div class="row"><div><label>วันเกิด</label><input id="mfBday" type="date"></div><div><label>LINE ID</label><input id="mfLine" autocapitalize="off"></div></div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--pink)">ข้อมูลเพิ่มเติม (ที่อยู่ / เลขภาษี / แท็ก)</summary>
+      <label>ที่อยู่</label><textarea id="mfAddr" rows="2"></textarea>
+      <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="mfTax" inputmode="numeric" maxlength="17"></div><div style="flex:.7"><label>สาขา</label><input id="mfBr"></div></div>
+      <label>แท็ก (คั่นด้วย ,)</label><input id="mfTags" placeholder="เช่น ลูกค้าคลินิก, สายฟิต">
+      <label>หมายเหตุ</label><input id="mfNote"></details>
+    <br><button class="btn" id="mfSave">สมัครและเลือกสมาชิกนี้</button><br><br><button class="btn g" onclick="openMemPick()">ย้อนกลับ</button>`;
+  $('mfSave').onclick = async () => {
+    const b = $('mfSave'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังบันทึก';
+    try {
+      const r = await POS.call('saveMember', { name: $('mfName').value.trim(), phone: $('mfPhone').value, birthday: $('mfBday').value, line_id: $('mfLine').value.trim(),
+        address: $('mfAddr').value.trim(), tax_id: $('mfTax').value, branch: $('mfBr').value.trim(), tags: $('mfTags').value, note: $('mfNote').value.trim() });
+      memUpsert(r.member); memSel = MEM.members.find(m => m.member_id === r.member.member_id); memDisc = true; redeemUnits = 0;
+      closeM('mMem'); calc(); POS.toast('สมัครสมาชิกแล้ว · ' + r.member.member_id);
+    } catch (e) { POS.toast(e.network ? 'สมัครสมาชิกต้องมีอินเทอร์เน็ต' : e.message, true); b.disabled = false; b.textContent = 'สมัครและเลือกสมาชิกนี้'; }
+  };
+  setTimeout(() => (d.length >= 3 ? $('mfName') : $('mfPhone')).focus(), 50);
+}
+
+/* ---------- ใบเสร็จเต็มรูป A5 (ใส่ข้อมูลลูกค้า) ---------- */
+async function openA5(id) {
+  let b = RCB[id];
+  if (!b) return;
+  const el = $('a5Sheet');
+  const st = shopSettings(b.shop_id || (whRec(b.warehouse_id || sellWh()) || {}).shop_id);
+  const mm = b.member_id && !b.customer_name && !b.customer_address ? MEM.members.find(m => m.member_id === b.member_id) : null;
+  if (mm) b = Object.assign({}, b, { customer_name: mm.name, customer_address: mm.address, customer_tax_id: mm.tax_id, customer_branch: mm.branch });
+  el.innerHTML = `<h3>📄 ใบเสร็จเต็มรูป A5 · ${esc(b.bill_id)}</h3>
+    <div class="hint" style="font-size:13px;color:#777;margin-bottom:6px">${st.receipt_vat === 'on' ? 'ใบเสร็จรับเงิน / ใบกำกับภาษี' : 'ใบเสร็จรับเงิน'} ในนาม ${esc(st.receipt_name || st.shop_name || '')} · ยอด ${money(b.total)} บาท · ไม่กรอกก็ได้</div>
+    <label>ชื่อลูกค้า / บริษัท <small style="color:#999">(ว่าง = ลูกค้า)</small></label><input id="a5Name" value="${esc(b.customer_name || '')}" placeholder="ลูกค้า">
+    <label>ที่อยู่ <small style="color:#999">(ว่าง = ที่อยู่ตามนี้)</small></label><textarea id="a5Addr" rows="3" placeholder="${esc(Receipt.a5DefaultAddress(st))}">${esc(b.customer_address || '')}</textarea>
+    <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="a5Tax" inputmode="numeric" maxlength="17" value="${esc(b.customer_tax_id || '')}" placeholder="13 หลัก (ถ้ามี)"></div><div style="flex:.7"><label>สาขา</label><input id="a5Br" value="${esc(b.customer_branch || '')}" placeholder="เช่น สำนักงานใหญ่"></div></div>
+    <br><button class="btn" id="a5Go">สร้างใบเสร็จ A5</button>
+    <div id="a5Out" style="margin-top:12px"></div>
+    <br><button class="btn g" onclick="closeM('mA5')">ปิด</button>`;
+  $('mA5').classList.add('on'); el.scrollTop = 0;
+  $('a5Go').onclick = async () => {
+    const cu = { name: $('a5Name').value.trim(), address: $('a5Addr').value.trim(), tax_id: $('a5Tax').value.replace(/[\s-]/g, ''), branch: $('a5Br').value.trim() };
+    if (cu.tax_id && !/^\d{13}$/.test(cu.tax_id)) return POS.toast('เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก', true);
+    const btn = $('a5Go'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> กำลังสร้าง';
+    // เก็บข้อมูลลูกค้าไว้กับบิล (ครั้งหน้าเปิดใหม่ได้ข้อมูลเดิม)
+    if (cu.name !== (b.customer_name || '') || cu.address !== (b.customer_address || '') || cu.tax_id !== (b.customer_tax_id || '') || cu.branch !== (b.customer_branch || '')) {
+      try { await POS.call('setBillCustomer', { bill_id: b.bill_id, customer_name: cu.name, customer_address: cu.address, customer_tax_id: cu.tax_id, customer_branch: cu.branch }); }
+      catch (e) { POS.toast((e.network ? 'ไม่มีอินเทอร์เน็ต — ' : '') + 'ยังไม่ได้บันทึกข้อมูลลูกค้าเข้าระบบ แต่สร้างใบเสร็จให้แล้ว', true); }
+      [b, RCB[id]].forEach(x => Object.assign(x, { customer_name: cu.name, customer_address: cu.address, customer_tax_id: cu.tax_id, customer_branch: cu.branch }));
+    }
+    try {
+      const pages = await Receipt.renderA5(b, st, cu);
+      const name = 'ใบเสร็จ-' + String(b.bill_id).replace(/[^\w\u0E00-\u0E7F-]+/g, '') + (cu.name ? '-' + cu.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 30) : '') + '.pdf';
+      let pdf = null;
+      const getPdf = () => pdf || (pdf = PdfKit.buildPdf(pages));
+      $('a5Out').innerHTML = `<div class="row"><button class="btn" id="a5Dl">⬇️ ดาวน์โหลด PDF</button><button class="btn line" id="a5Sh">📤 แชร์</button></div>
+        <div style="background:#eee;border-radius:10px;padding:8px;margin-top:10px">${pages.map(c => `<img src="${c.toDataURL('image/jpeg', 0.85)}" style="width:100%;display:block;margin-bottom:8px;box-shadow:0 1px 4px #0003">`).join('')}</div>`;
+      const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(getPdf()); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+      $('a5Dl').onclick = dl;
+      $('a5Sh').onclick = async () => {
+        const file = new File([getPdf()], name, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) {} } else dl();
+      };
+      $('a5Out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) { POS.toast('สร้างใบเสร็จไม่สำเร็จ: ' + e.message, true); }
+    btn.disabled = false; btn.textContent = 'สร้างใบเสร็จ A5 ใหม่';
+  };
 }
 
 /* ---------- slip viewer ---------- */

@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.36'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.37'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1949,7 +1949,7 @@ function saveLot_(p, user) {
  * แต่ละร้าน = ชุดค่าที่ใช้แทนค่าตั้งค่ากลาง: ชื่อร้าน โลโก้ QR รับเงิน และข้อมูลใบเสร็จ
  * แต่ละคลัง/จุดขายเลือกร้านของตัวเอง (Warehouses.shop_id) → หน้าขายใช้ร้านของคลังที่ขาย */
 const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id',
-  'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+  'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_a5_logo_url', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 let SHOP_MEMO = null;
 function loadShops_() {
   if (SHOP_MEMO) return SHOP_MEMO;

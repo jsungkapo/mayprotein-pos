@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.36">
+<link rel="stylesheet" href="styles.css?v=1.37">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -302,12 +302,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.36"></script>
-<script src="config.js?v=1.36"></script>
-<script src="api.js?v=1.36"></script>
-<script src="requisition.js?v=1.36"></script>
-<script src="stockcount.js?v=1.36"></script>
-<script src="receipt.js?v=1.36"></script>
+<script src="version.js?v=1.37"></script>
+<script src="config.js?v=1.37"></script>
+<script src="api.js?v=1.37"></script>
+<script src="requisition.js?v=1.37"></script>
+<script src="stockcount.js?v=1.37"></script>
+<script src="receipt.js?v=1.37"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1703,8 +1703,8 @@ async function loadBugImg(img) {
   catch (e) { img.alt = 'โหลดรูปไม่ได้'; }
 }
 function dataBlob(u) { const [h, b] = u.split(','); const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.slice(5).split(';')[0] }); }
-const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
-const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_a5_logo_url', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_a5_logo_url', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 const SHOPS = () => D.shops || [];
 const shopOf = id => SHOPS().find(x => x.shop_id === id);
 /** โลโก้หัวหลังบ้าน = ร้านของคลังเริ่มต้น */
@@ -1743,6 +1743,7 @@ function renderSettings() {
               <div><label>จดทะเบียน VAT</label><select id="s_receipt_vat"><option value="">ไม่จด (ใบเสร็จรับเงิน)</option><option value="on">จด VAT (ใบเสร็จรับเงิน / ใบกำกับภาษี)</option></select></div></div>
               <div class="row"><div><label>ชื่อผู้รับเงิน</label><input id="s_receipt_cashier" value="${esc(sh.receipt_cashier || '')}" placeholder="ว่าง = ชื่อพนักงานที่ขาย"></div>
               <div><label>ผู้มีอำนาจลงนาม</label><input id="s_receipt_signer" value="${esc(sh.receipt_signer || '')}" placeholder="ชื่อ-นามสกุล"></div></div>
+              <div class="sec" id="a5LogoSec" style="margin-top:12px"><h4>โลโก้บริษัท (บนใบเสร็จ A5)</h4>${imgBlock(sh.receipt_a5_logo_url, '🏢', 'qr', 'โลโก้บริษัท')}<div class="hint">ใช้แทนโลโก้ร้านเฉพาะใบเสร็จ A5 · ถ้าไม่อัปโหลด จะใช้โลโก้ร้าน</div></div>
               <button class="btn sm line" id="a5Prev" style="margin-top:10px">👀 ดูตัวอย่างใบเสร็จ A5</button>
             </div>
             <label>แสดงโลโก้บนใบเสร็จ</label><select id="s_receipt_logo"><option value="on">แสดง</option><option value="off">ไม่แสดง</option></select>
@@ -1776,6 +1777,7 @@ function renderSettings() {
     $('s_receipt_qr').value = sh.receipt_qr || 'none';
     $('s_receipt_qr').onchange = () => { const v = $('s_receipt_qr').value; $('rcQrBox').style.display = v === 'custom' ? '' : 'none'; $('rcLblBox').style.display = v !== 'none' ? '' : 'none'; };
     bindImg($('rcQrBox'), () => sh.receipt_qr_url, (u, re) => { if (re === false) { sh.receipt_qr_url = u; return; } keepG(); keepS(); sh.receipt_qr_url = u; render(); }, 'qr');
+    bindImg($('a5LogoSec'), () => sh.receipt_a5_logo_url, (u, re) => { if (re === false) { sh.receipt_a5_logo_url = u; return; } keepG(); keepS(); sh.receipt_a5_logo_url = u; render(); }, 'logo');
     bindImg($('logoSec'), () => sh.logo_url, (u, re) => { if (re === false) { sh.logo_url = u; return; } keepG(); keepS(); sh.logo_url = u; render(); }, 'logo');
     $('rcPrev').onclick = async () => {
       keepS(); const b = $('rcPrev'); busy(b, true);
@@ -1798,7 +1800,7 @@ function renderSettings() {
       if (!sh.label.trim()) return POS.toast('ใส่ชื่อเรียกร้าน', true);
       busy(b, true);
       await waitUploads(b);
-      if (isTemp(sh.promptpay_qr_image_url) || isTemp(sh.logo_url) || isTemp(sh.receipt_qr_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false); return; }
+      if (isTemp(sh.promptpay_qr_image_url) || isTemp(sh.logo_url) || isTemp(sh.receipt_qr_url) || isTemp(sh.receipt_a5_logo_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false); return; }
       const data = {}; SHOP_KEYS.forEach(k => data[k] = sh[k] || '');
       const whs = [...el.querySelectorAll('#shWh input:checked:not(:disabled)')].map(x => x.value);
       try {
