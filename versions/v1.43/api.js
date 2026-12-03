@@ -241,6 +241,63 @@
       img.style.visibility = 'hidden';
     },
 
+    /**
+     * ลากเพื่อจัดลำดับ (ใช้ได้ทั้งนิ้วและเมาส์ · รายการแนวตั้งหรือกริด)
+     * box: กล่องที่มีรายการ · opt.item: selector ของรายการ (ต้องมี data-id) · opt.handle: selector ปุ่มจับ · opt.onEnd(ids)
+     */
+    sortable(box, opt) {
+      const sel = opt.item, handle = opt.handle;
+      box.querySelectorAll(handle).forEach(h => { h.style.touchAction = 'none'; h.style.cursor = 'grab'; });
+      box.onpointerdown = e => {
+        if (POS._sorting) return;   // ลากได้ทีละอัน
+        const h = e.target.closest(handle);
+        if (!h || !box.contains(h)) return;
+        const el = h.closest(sel);
+        if (!el) return;
+        e.preventDefault(); e.stopPropagation();
+        POS._sorting = true;
+        const r = el.getBoundingClientRect();
+        const ghost = el.cloneNode(true);
+        ghost.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:9999;pointer-events:none;opacity:.92;box-shadow:0 10px 28px #0004;transform:scale(1.03);transition:none`;
+        document.body.appendChild(ghost);
+        el.classList.add('sorting');
+        const dx = e.clientX - r.left, dy = e.clientY - r.top;
+        let lastY = e.clientY, raf = null;
+        let scroller = opt.scroller;
+        for (let n = box; !scroller && n && n !== document.body; n = n.parentElement) { const oy = getComputedStyle(n).overflowY; if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) scroller = n; }
+        scroller = scroller || document.scrollingElement;
+        const autoScroll = () => {
+          const vh = window.innerHeight, edge = 70;
+          const v = lastY < edge ? -(edge - lastY) / 4 : lastY > vh - edge ? (lastY - (vh - edge)) / 4 : 0;
+          if (v) scroller.scrollTop += v;
+          raf = requestAnimationFrame(autoScroll);
+        };
+        raf = requestAnimationFrame(autoScroll);
+        const move = ev => {
+          lastY = ev.clientY;
+          ghost.style.left = (ev.clientX - dx) + 'px'; ghost.style.top = (ev.clientY - dy) + 'px';
+          const under = document.elementFromPoint(ev.clientX, ev.clientY);
+          const t = under && under.closest(sel);
+          if (!box.contains(el)) return up();   // หน้าจอถูกวาดใหม่ระหว่างลาก → เลิกลาก
+          if (!t || t === el || !box.contains(t)) return;
+          if (opt.same && !opt.same(el, t)) return;
+          const items = [...box.querySelectorAll(sel)];
+          const after = items.indexOf(t) > items.indexOf(el);
+          t.parentNode.insertBefore(el, after ? t.nextSibling : t);
+        };
+        const up = () => {
+          cancelAnimationFrame(raf);
+          document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+          ghost.remove(); el.classList.remove('sorting');
+          POS._sorting = false;
+          if (!box.contains(el)) return;
+          const ids = [...new Set([...box.querySelectorAll(sel)].map(x => x.dataset.id).filter(Boolean))];
+          if (opt.onEnd) opt.onEnd(ids);
+        };
+        document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+      };
+    },
+
     /** พิมพ์เอกสาร (canvas ทีละหน้า ขนาด A4/A5 ตามรูป) ผ่านหน้าต่างพิมพ์ของเครื่อง */
     printPages(canvases) {
       const MM = (window.PdfKit && window.PdfKit.MM) || (200 / 25.4);

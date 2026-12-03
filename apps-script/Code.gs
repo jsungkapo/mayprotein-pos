@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.43'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.44'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -2419,7 +2419,20 @@ function saveShop_(p, user) {
       log_(user, 'เพิ่ม', 'ร้านค้า', id, label, d.receipt_name || d.shop_name || '');
     }
     SHOP_MEMO = null;
-    // ผูกคลังที่เลือกเข้ากับร้านนี้
+    // คลังแต่ละคลังใช้ร้านไหน: { W01: 'SH01' | '__this' } (มีผลกับบิลใหม่เท่านั้น — บิลเก่าเก็บ shop_id ของตัวเองไว้แล้ว)
+    if (p.wh_map) {
+      const shops = {}; loadShops_().forEach(function (s) { if (s.active) shops[s.shop_id] = s.label; });
+      shops[id] = label;
+      readTable_('Warehouses').forEach(function (w) {
+        let to = str_(p.wh_map[str_(w.warehouse_id)]);
+        if (to === '__this') to = id;
+        if (to && shops[to] && str_(w.shop_id) !== to) {
+          updateRow_('Warehouses', w._row, { shop_id: to });
+          log_(user, 'แก้ไข', 'คลัง', str_(w.warehouse_id), str_(w.name), 'ใช้ร้าน: ' + (shops[str_(w.shop_id)] || '-') + ' → ' + shops[to]);
+        }
+      });
+      WH_MEMO = null;
+    }
     const want = (p.warehouses || []).map(str_);
     if (want.length) {
       readTable_('Warehouses').forEach(function (w) {
