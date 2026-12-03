@@ -210,6 +210,8 @@
     s += sat ? readInt(sat) + 'สตางค์' : 'ถ้วน';
     return s;
   }
+  const A5_ADDR = '2/3 อาคารเดอะแกรนด์ ชั้น จี ซอย มหาดเล็กหลวง 2 แขวงลุมพินี เขตปทุมวัน จังหวัด กรุงเทพมหานคร';
+  const A5_DEFAULT_ADDR = st => String((st && st.receipt_address) || A5_ADDR).replace(/^ที่อยู่\s*/, '').replace(/\s*\n\s*/g, ' ').trim();
   const isPaidTransfer = m => m === 'transfer' || m === 'promptpay';
 
   /**
@@ -218,7 +220,10 @@
    * customer: { name, address, tax_id, branch }
    */
   async function renderA5(b, st, cu) {
-    st = st || {}; cu = cu || {};
+    st = st || {}; cu = Object.assign({}, cu || {});
+    // ไม่ได้กรอก → ชื่อ "ลูกค้า" + ที่อยู่ของร้าน (ถ้าร้านไม่ได้ตั้ง ใช้ที่อยู่ 2/3 อาคารเดอะแกรนด์)
+    if (!cu.name) cu.name = 'ลูกค้า';
+    if (!cu.address) cu.address = A5_DEFAULT_ADDR(st);
     const K = window.PdfKit;
     await K.fonts();
     const logo = st.receipt_logo === 'off' ? null : await imgData(st.logo_url).then(loadImg);
@@ -352,5 +357,5 @@
     return [draw('ต้นฉบับ'), draw('สำเนา')];
   }
 
-  window.Receipt = { render, blob, SAMPLE, money, renderA5, bahtText };
+  window.Receipt = { render, blob, SAMPLE, money, renderA5, bahtText, a5DefaultAddress: A5_DEFAULT_ADDR };
 })();

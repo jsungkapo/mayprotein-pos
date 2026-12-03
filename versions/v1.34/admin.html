@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.31">
+<link rel="stylesheet" href="styles.css?v=1.34">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -38,6 +38,15 @@ header.top a.back{color:#1f6fae}
 .imgEdit .bt{display:flex;flex-direction:column;gap:8px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
 .chk input{width:22px;height:22px}
+#mSub.card{align-items:center}
+#mSub.card .sheet{border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0;padding-bottom:0;box-shadow:0 10px 40px #0005}
+.fhead{position:sticky;top:0;background:#fff;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 0 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.fhead h3{margin:0;flex:1;font-size:17px}
+.fhead a{font-size:14px;white-space:nowrap}
+.fhead .fx{border:0;background:#f0f2f5;border-radius:50%;width:34px;height:34px;font-size:18px;color:#555;flex:none}
+.ffoot{position:sticky;bottom:0;background:#fff;z-index:3;display:flex;gap:8px;align-items:center;padding:10px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);margin-top:16px;box-shadow:0 -8px 12px -10px #0004}
+.ffoot .tot{flex:1;line-height:1.2}.ffoot .tot small{display:block;color:var(--muted);font-size:12px}.ffoot .tot b{font-size:18px}
+.ffoot .btn{width:auto;flex:none;padding:12px 18px}
 .sec{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
 .sec h4{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .vrow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f2f2f2;font-size:14px;cursor:pointer}
@@ -155,7 +164,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .trow .acts .btn{flex:1}
 .whsel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .whsel label{margin:0;white-space:nowrap}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.31 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.34 (ข้อมูลเดียวกับระบบจริง) · <a href="../../admin.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
   <div class="who"><span id="whoName"></span><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
@@ -205,22 +214,15 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
       <div id="grList" style="margin-top:10px"></div>
     </div>
     <div class="box">
-      <b>📋 ใบเบิกสินค้า</b>
-      <div class="whsel" style="margin-top:8px"><label>เข้าคลัง</label><select id="rqWh"></select></div>
-      <div class="row"><div><label>วันที่</label><input type="date" id="rqDate"></div><div><label>แผนก</label><input id="rqDept" placeholder="เช่น Protein"></div></div>
-      <label>เพื่อในกิจกรรม / งาน *</label><input id="rqAct" placeholder="เช่น ATM, Bangkok Fit Expo">
-      <label>ผู้ขอเบิก</label><input id="rqBy">
-      <label style="margin-top:14px">รายการ</label>
-      <div id="rqLines"></div>
-      <button class="btn sm line" id="rqAdd">+ เพิ่มรายการ</button>
-      <label>หมายเหตุใบเบิก</label><input id="rqNote" placeholder="(ถ้ามี)">
-      <div class="hint">สินค้าในระบบจะถูกเพิ่มสต็อกตาม "จำนวนที่ได้รับ" (ถ้าเว้นว่างใช้ "จำนวนขอเบิก") · รายการที่พิมพ์เอง เช่น อุปกรณ์ จะอยู่ในใบเบิกแต่ไม่กระทบสต็อก</div>
-      <br><button class="btn" id="rqSave">บันทึกใบเบิก + สร้าง PDF</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📤 ใบเบิกใช้ / ตัดจ่ายสินค้า</b><a onclick="loadIss()">↻</a></div>
+      <div class="hint" style="margin:4px 0 8px">เบิกของออกไปใช้โดยไม่ได้ขาย เช่น การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + คิดมูลค่าตามต้นทุน</div>
+      <button class="btn" onclick="openIs()">+ สร้างใบเบิกใช้</button>
+      <div id="isList" style="margin-top:10px"></div>
     </div>
-    <div class="box">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>ใบเบิกที่ผ่านมา</b><a onclick="loadReqs()">↻ รีเฟรช</a></div>
-      <div id="rqList"><div class="empty">-</div></div>
-    </div>
+    <details class="box">
+      <summary style="font-weight:700;cursor:pointer" onclick="if(!REQS.length)loadReqs()">📋 ใบเบิกแบบเดิม (ดูย้อนหลัง)</summary>
+      <div id="rqList" style="margin-top:8px"><div class="empty">-</div></div>
+    </details>
     <details class="box" id="stAdjBox" style="display:none">
       <summary style="font-weight:700;cursor:pointer">🔒 ปรับสต็อกรายการเดียว (เพิ่ม / ลด ไม่ออกใบเบิก)</summary>
       <label>ชื่องาน / สถานที่</label><input id="stEv" placeholder="เช่น Bangkok Fit Expo">
@@ -237,7 +239,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
       <div class="row" style="gap:6px;margin:8px 0"><select id="stWh" style="flex:none;width:44%"></select><input id="stQ" placeholder="🔍 ค้นหา"></div>
       <div id="expBox"></div>
       <table id="stTable"></table>
-      <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบเบิก</div>
+      <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบเบิกใช้</div>
     </div>
   </div>
   <div class="page" id="p-count">
@@ -281,12 +283,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.31"></script>
-<script src="config.js?v=1.31"></script>
-<script src="api.js?v=1.31"></script>
-<script src="requisition.js?v=1.31"></script>
-<script src="stockcount.js?v=1.31"></script>
-<script src="receipt.js?v=1.31"></script>
+<script src="version.js?v=1.34"></script>
+<script src="config.js?v=1.34"></script>
+<script src="api.js?v=1.34"></script>
+<script src="requisition.js?v=1.34"></script>
+<script src="stockcount.js?v=1.34"></script>
+<script src="receipt.js?v=1.34"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -296,7 +298,7 @@ const V = id => D.variants.find(v => v.variant_id === id);
 const varsOf = pid => D.variants.filter(v => v.product_id === pid);
 const vLabel = v => [v.size, v.color].filter(Boolean).join(' / ');
 function itemName(id) { const p = P(id); if (p) return p.name; const v = V(id); return v ? ((P(v.product_id) || {}).name || '') + ' ' + vLabel(v) : id; }
-function closeM(m) { $(m).classList.remove('on'); }
+function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); }
 function busy(btn, on, txt) { btn.disabled = on; if (on) { btn._t = btn.textContent; btn.innerHTML = '<span class="spin"></span>'; } else btn.textContent = txt || btn._t; }
 function opts(arr, cur) { const a = arr.includes(cur) || !cur ? arr : [cur, ...arr]; return '<option value="">—</option>' + a.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 
@@ -316,7 +318,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.t));
   if (b.dataset.t === 'users') load();
-  if (b.dataset.t === 'stock') { renderStockTab(); initReq(); loadReqs(); loadGrs(); load().then(() => { renderStockTab(); if (rq.lines.every(l => !l.item_id && !l.custom)) renderReqLines(); }); }
+  if (b.dataset.t === 'stock') { renderStockTab(); loadIss(); loadGrs(); load().then(renderStockTab); }
   if (b.dataset.t === 'count') { renderCount(); load().then(renderCount); loadCounts(); }
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
@@ -760,7 +762,6 @@ const whPref = (k, v) => { if (v !== undefined) return POS.pref('wh_' + k, v); c
 function whSelects() {
   if (!WHS().length) return;
   $('stWh').innerHTML = whOptions(whPref('stock'), true); $('stWh').value = whPref('stock');
-  $('rqWh').innerHTML = whOptions(whPref('req')); $('rqWh').value = whPref('req');
   $('stAdjWh').innerHTML = whOptions(whPref('adj')); $('stAdjWh').value = whPref('adj');
   const cw = whPref('count'); $('cWh').innerHTML = whOptions(cw); $('cWh').value = cw;
   if (cw !== draftWh) loadDraft();
@@ -1084,6 +1085,127 @@ function editWh(id) {
   setTimeout(() => $('whN').focus(), 50);
 }
 
+/* ---------- ใบเบิกใช้ / ตัดจ่ายสินค้า ---------- */
+const IS_KEY = 'pos_is_draft';
+const IS_PURPOSES = ['การตลาด', 'ของแถม / ของรางวัล', 'ใช้ภายใน', 'ชำรุด / หมดอายุ', 'อื่นๆ'];
+let ISS = null, CAMPS = [];
+const isBlank = () => ({ item_id: '', qty: '', lot_no: '', note: '' });
+let is_ = (() => { try { return JSON.parse(localStorage.getItem(IS_KEY) || 'null'); } catch (e) { return null; } })();
+const saveIs = () => { try { localStorage.setItem(IS_KEY, JSON.stringify(is_)); } catch (e) {} };
+function isNew() { return { warehouse_id: whPref('issue'), purpose: 'การตลาด', campaign: '', doc_date: today(), requester: me.display_name, approver: '', note: '', lines: [isBlank()] }; }
+/** แตะสินค้าในตารางสต็อก → ใส่ลงใบเบิกใช้ */
+function addToIssue(id) {
+  if (!is_ || !is_.lines) is_ = isNew();
+  const empty = is_.lines.find(l => !l.item_id);
+  if (empty) empty.item_id = id; else is_.lines.push(Object.assign(isBlank(), { item_id: id }));
+  saveIs(); openIs();
+}
+function openIs() {
+  if (!is_ || !is_.lines) is_ = isNew();
+  if (!whOf(is_.warehouse_id)) is_.warehouse_id = whPref('issue');
+  const el = $('subSheet');
+  const keep = () => {
+    ['warehouse_id', 'campaign', 'doc_date', 'requester', 'approver', 'note'].forEach(k => { const x = $('is_' + k); if (x) is_[k] = x.value; });
+    el.querySelectorAll('.isl').forEach((row, i) => { const l = is_.lines[i]; if (!l) return; row.querySelectorAll('[data-f]').forEach(x => l[x.dataset.f] = x.value); });
+    saveIs();
+  };
+  const sums = () => {
+    keep();
+    let t = 0;
+    el.querySelectorAll('.isl').forEach((row, i) => { const l = is_.lines[i]; const v = (+l.qty || 0) * costOf(l.item_id); t += v; row.querySelector('.lt').textContent = l.item_id ? m2(v) : '-'; });
+    $('isTot').textContent = $('isTotF').textContent = m2(t);
+  };
+  const render = () => {
+    const wh = is_.warehouse_id, items = countItems(wh);
+    el.innerHTML = `<div class="fhead"><h3>📤 ใบเบิกใช้ / ตัดจ่าย</h3><a id="isClear">ล้างฟอร์ม</a><button class="fx" onclick="closeM('mSub')" title="ปิด (เก็บที่กรอกไว้)">✕</button></div>
+      <div class="hint">ของที่เบิกออกไปใช้โดยไม่ได้ขาย สต็อกในคลังจะลดลง และระบบคิดมูลค่าตามต้นทุนให้</div>
+      <label>เบิกจากคลัง</label><select id="is_warehouse_id">${whOptions(wh)}</select>
+      <label>วัตถุประสงค์ *</label><div class="seg" id="isPur" style="flex-wrap:wrap;gap:4px">${IS_PURPOSES.map(x => `<button type="button" data-p="${esc(x)}" class="${x === is_.purpose ? 'on' : ''}" style="flex:1 1 30%;white-space:nowrap;padding:9px 6px">${esc(x)}</button>`).join('')}</div>
+      <label>งาน / แคมเปญ / ส่งให้ใคร</label><input id="is_campaign" list="isCampList" value="${esc(is_.campaign)}" placeholder="เช่น รีวิว IG คุณเอ, แจกชิมงาน Fit Expo"><datalist id="isCampList">${CAMPS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <div class="row"><div><label>วันที่เบิก</label><input id="is_doc_date" type="date" value="${esc(is_.doc_date)}"></div><div><label>ผู้เบิก</label><input id="is_requester" value="${esc(is_.requester)}"></div></div>
+      <label>ผู้อนุมัติ</label><input id="is_approver" value="${esc(is_.approver)}" placeholder="(ถ้ามี)">
+      <div class="sec"><h4>รายการสินค้า</h4>
+      ${is_.lines.map((l, i) => { const lots = l.item_id ? lotsOf(l.item_id) : []; return `<div class="rqline isl"><div style="display:flex;gap:6px;align-items:center"><select data-f="item_id" style="flex:1"><option value="">— เลือกสินค้า —</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === l.item_id ? 'selected' : ''}>${esc(x.name)} (มี ${x.stock})</option>`).join('')}</select>${is_.lines.length > 1 ? `<button class="x" data-rm="${i}" style="border:0;background:none;font-size:20px;color:var(--muted)">✕</button>` : ''}</div>
+        <div class="row"><div><label>จำนวน</label><input data-f="qty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(l.qty)}"></div><div><label>เลข lot</label><input data-f="lot_no" list="isLot${i}" value="${esc(l.lot_no)}" placeholder="(ถ้ามี)" autocapitalize="characters"><datalist id="isLot${i}">${lots.map(x => `<option value="${esc(x.lot_no)}">EXP ${esc((x.exp_date || '').split('-').reverse().join('/'))}</option>`).join('')}</datalist></div><div style="flex:.8"><label>มูลค่าทุน</label><div class="lt" style="padding:10px 0;font-weight:700;text-align:right">-</div></div></div>
+        <input data-f="note" value="${esc(l.note)}" placeholder="หมายเหตุรายการ (ถ้ามี)" style="margin-top:6px"></div>`; }).join('')}
+      <button class="btn sm line" id="isAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
+      <div class="box" style="background:#f7f9fb;margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:17px"><b>มูลค่ารวมตามต้นทุน</b><b id="isTot">0.00</b></div><div class="hint" style="margin:2px 0 0">ใช้ต้นทุนที่ตั้งไว้ในหน้าสินค้า</div></div>
+      <label>หมายเหตุ</label><input id="is_note" value="${esc(is_.note)}" placeholder="(ถ้ามี)">
+      <div class="ffoot"><div class="tot"><small>มูลค่าทุนรวม</small><b id="isTotF">0.00</b></div><button class="btn" id="isSave">บันทึก + PDF</button></div>`;
+    el.querySelectorAll('input').forEach(x => x.addEventListener('input', sums));
+    $('is_warehouse_id').onchange = () => { keep(); whPref('issue', is_.warehouse_id); render(); };
+    el.querySelectorAll('#isPur button').forEach(b => b.onclick = () => { keep(); is_.purpose = b.dataset.p; saveIs(); render(); });
+    el.querySelectorAll('.isl [data-f=item_id]').forEach(sel => sel.onchange = () => { keep(); render(); });
+    el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); is_.lines.splice(+b.dataset.rm, 1); saveIs(); render(); });
+    $('isAdd').onclick = () => { keep(); is_.lines.push(isBlank()); saveIs(); render(); };
+    $('isClear').onclick = async () => { if (!await confirmBox('ล้างฟอร์มใบเบิกใช้?', 'ที่กรอกไว้จะหายทั้งหมด', 'ล้าง', true)) return; is_ = isNew(); saveIs(); render(); };
+    $('isSave').onclick = isSave;
+    sums();
+  };
+  const isSave = async () => {
+    keep();
+    const lines = is_.lines.filter(l => l.item_id);
+    if (!lines.length) return POS.toast('เลือกสินค้าอย่างน้อย 1 รายการ', true);
+    if (lines.some(l => !(+l.qty > 0))) return POS.toast('ใส่จำนวนให้ครบทุกรายการ', true);
+    const tot = lines.reduce((t, l) => t + (+l.qty) * costOf(l.item_id), 0);
+    const msg = `${is_.purpose}${is_.campaign ? ' · ' + is_.campaign : ''}\nเบิกจาก ${whName(is_.warehouse_id)}\n\n` + lines.map(l => `• ${itemName(l.item_id)} -${l.qty}${l.lot_no ? ' · Lot ' + l.lot_no : ''}`).join('\n') + `\n\nมูลค่าทุน ${m2(tot)} บาท`;
+    if (!await confirmBox('บันทึกเบิกใช้? (สต็อกจะลดลง)', msg, 'บันทึก')) return;
+    const b = $('isSave'); busy(b, true);
+    const payload = { warehouse_id: is_.warehouse_id, purpose: is_.purpose, campaign: is_.campaign.trim(), doc_date: is_.doc_date, requester: is_.requester.trim(), approver: is_.approver.trim(), note: is_.note.trim(),
+      items: lines.map(l => ({ item_id: l.item_id, qty: +l.qty, lot_no: l.lot_no.trim(), note: l.note.trim() })) };
+    try {
+      let r;
+      try { r = await POS.call('createIssue', payload); }
+      catch (e) {
+        if (!String(e.message).startsWith('SHORT:')) throw e;
+        if (!await confirmBox('สต็อกในระบบไม่พอ', e.message.slice(6) + '\n\nถ้าของจริงมีอยู่ (สต็อกในระบบอาจไม่ตรง) เบิกต่อได้ แล้วค่อยนับสต็อกปรับให้ตรง', 'เบิกต่อ', true)) { busy(b, false); return; }
+        r = await POS.call('createIssue', Object.assign(payload, { allow_negative: true }));
+      }
+      is_ = isNew(); saveIs(); closeM('mSub');
+      POS.toast(`บันทึก ${r.issue.issue_id} แล้ว · มูลค่าทุน ${m2(r.issue.total_cost)} บาท` + (r.auto_hidden && r.auto_hidden.length ? ' · ของหมด ปิดขายอัตโนมัติ' : ''));
+      ISS = [r.issue].concat(ISS || []); if (r.issue.campaign && !CAMPS.includes(r.issue.campaign)) CAMPS.push(r.issue.campaign);
+      renderIss(); await load(); renderStockTab();
+      openIsDoc(r.issue);
+    } catch (e) { POS.toast(String(e.message).replace(/^SHORT:/, ''), true); busy(b, false); }
+  };
+  render();
+  $('mSub').classList.add('on', 'card');
+  el.scrollTop = 0;
+}
+async function loadIss() {
+  try { const r = await POS.call('listIssues'); ISS = r.issues; CAMPS = r.campaigns; renderIss(); }
+  catch (e) { $('isList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderIss() {
+  if (!ISS) return;
+  const month = today().slice(0, 7);
+  const sum = {};
+  ISS.filter(g => g.status !== 'cancelled' && g.doc_date.slice(0, 7) === month).forEach(g => sum[g.purpose] = (sum[g.purpose] || 0) + g.total_cost);
+  const sumHtml = Object.keys(sum).length ? `<div class="hint" style="margin:0 0 8px">เดือนนี้: ${Object.keys(sum).map(k => `${esc(k)} <b>${m2(sum[k])}฿</b>`).join(' · ')}</div>` : '';
+  $('isList').innerHTML = sumHtml + (ISS.slice(0, 15).map(g => `<div class="trow"><div class="t1"><b>${esc(g.issue_id)} · ${esc(g.purpose)}</b>${g.status === 'cancelled' ? '<span class="tag">✖ ยกเลิก</span>' : `<b>${m2(g.total_cost)}฿</b>`}</div>
+    <div class="its">${g.campaign ? esc(g.campaign) + ' · ' : ''}จาก ${whPill(g.warehouse_id)} · ${esc(g.doc_date.split('-').reverse().join('/'))} · ${esc(g.requester)}</div>
+    <div class="its" style="color:#777">${g.items.map(i => `${esc(i.name)} ×${i.qty}`).join(' · ')}</div>
+    <div class="acts"><button class="btn sm line" data-idoc="${esc(g.issue_id)}">📄 PDF</button>${g.status !== 'cancelled' ? `<button class="btn sm danger" style="flex:none;width:auto;padding:8px 12px" data-icx="${esc(g.issue_id)}">ยกเลิก</button>` : ''}</div></div>`).join('') || '<div class="empty">ยังไม่มีใบเบิกใช้</div>');
+  const G = id => ISS.find(x => x.issue_id === id);
+  $('isList').querySelectorAll('[data-idoc]').forEach(b => b.onclick = () => openIsDoc(G(b.dataset.idoc)));
+  $('isList').querySelectorAll('[data-icx]').forEach(b => b.onclick = () => {
+    const g = G(b.dataset.icx), el = $('subSheet');
+    el.innerHTML = `<h3>ยกเลิกใบเบิก ${esc(g.issue_id)}?</h3><div class="hint">สต็อกจะถูกคืนเข้า ${esc(g.warehouse_name)} (ใช้กรณีลงผิด / ของไม่ได้ออกไปจริง)</div>
+      <label>เหตุผล *</label><input id="icxWhy" placeholder="เช่น ลงซ้ำ / จำนวนผิด"><br><br><button class="btn danger" id="icxOk">ยกเลิกใบเบิก</button><br><br><button class="btn g" onclick="closeM('mSub')">ไม่ยกเลิก</button>`;
+    $('mSub').classList.add('on');
+    $('icxOk').onclick = async () => {
+      const why = $('icxWhy').value.trim(); if (!why) return POS.toast('ใส่เหตุผล', true);
+      const bb = $('icxOk'); busy(bb, true);
+      try { const r = await POS.call('cancelIssue', { issue_id: g.issue_id, reason: why }); Object.assign(g, r.issue); closeM('mSub'); POS.toast('ยกเลิกแล้ว คืนสต็อกแล้ว'); renderIss(); await load(); renderStockTab(); }
+      catch (e) { POS.toast(e.message, true); busy(bb, false); }
+    };
+  });
+}
+function openIsDoc(g) {
+  showDoc({ title: `ใบเบิกใช้ ${g.issue_id}`, what: 'ใบเบิกใช้', name: StockCountDoc.issueName(g),
+    pages: () => StockCountDoc.renderIssue(g, { shop: D.settings.shop_name, printedAt: new Date().toLocaleString('th-TH'), by: me.display_name }) });
+}
+
 /* ---------- ใบรับสินค้าเข้าคลัง (ซื้อเข้า) ---------- */
 const GR_KEY = 'pos_gr_draft';
 let GRS = null, SUPS = [];
@@ -1117,10 +1239,10 @@ function openGr() {
     keep();
     el.querySelectorAll('.grl').forEach((row, i) => { const l = gr.lines[i]; row.querySelector('.lt').textContent = m2((+l.qty || 0) * (+l.unit_cost || 0)); });
     const s = grSums();
-    $('grSub').textContent = m2(s.sub); $('grTot').textContent = m2(s.total);
+    $('grSub').textContent = m2(s.sub); $('grTot').textContent = $('grTotF').textContent = m2(s.total);
   };
   const render = () => {
-    el.innerHTML = `<h3>🧾 ใบรับสินค้าเข้าคลัง (ซื้อเข้า)</h3>
+    el.innerHTML = `<div class="fhead"><h3>🧾 ใบรับสินค้าเข้า (ซื้อ)</h3><a id="grClear">ล้างฟอร์ม</a><button class="fx" onclick="closeM('mSub')" title="ปิด (เก็บที่กรอกไว้)">✕</button></div>
       <label>รับเข้าคลัง</label><select id="gr_warehouse_id">${whOptions(gr.warehouse_id)}</select>
       <label>ผู้ขาย / ซัพพลายเออร์ *</label><input id="gr_supplier" list="grSupList" value="${esc(gr.supplier)}" placeholder="เช่น บริษัท ผลิตโปรตีน จำกัด"><datalist id="grSupList">${SUPS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <div class="row"><div><label>เลขที่บิล / ใบกำกับ</label><input id="gr_bill_no" value="${esc(gr.bill_no)}" placeholder="เช่น INV-2612-001"></div><div><label>วันที่บิล</label><input id="gr_bill_date" type="date" value="${esc(gr.bill_date)}"></div></div>
@@ -1135,8 +1257,7 @@ function openGr() {
       <label>รูปบิล / ใบกำกับ (ถ้ามี)</label><div style="display:flex;gap:10px;align-items:center">${gr.bill_image ? `<img src="data:image/jpeg;base64,${gr.bill_image}" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : ''}<button class="btn sm line" id="grPic" style="width:auto;padding:8px 14px">${gr.bill_image ? 'เปลี่ยนรูป' : '📷 ถ่าย / เลือกรูปบิล'}</button>${gr.bill_image ? '<a id="grPicX">ลบรูป</a>' : ''}<input type="file" id="grFile" accept="image/*" style="display:none"></div>
       <label>หมายเหตุ</label><input id="gr_note" value="${esc(gr.note)}" placeholder="(ถ้ามี)">
       <label class="chk"><input type="checkbox" id="gr_upd" ${gr.update_cost ? 'checked' : ''}> อัปเดตต้นทุนสินค้าเป็นราคาทุนในใบนี้</label>
-      <br><button class="btn" id="grSave">บันทึกรับเข้า + สร้าง PDF</button><br><br>
-      <div class="row"><button class="btn g" onclick="closeM('mSub')">ปิด (เก็บที่กรอกไว้)</button><button class="btn g" id="grClear">ล้างฟอร์ม</button></div>`;
+      <div class="ffoot"><div class="tot"><small>ยอดสุทธิ</small><b id="grTotF">0.00</b></div><button class="btn" id="grSave">บันทึก + PDF</button></div>`;
     el.querySelectorAll('input,select').forEach(x => x.addEventListener('input', sums));
     el.querySelectorAll('.grl [data-f=item_id]').forEach((sel, i) => sel.onchange = () => { keep(); const l = gr.lines[i]; if (l.item_id && !l.unit_cost) l.unit_cost = costOf(l.item_id) || ''; saveGr(); render(); });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); gr.lines.splice(+b.dataset.rm, 1); saveGr(); render(); });
@@ -1171,7 +1292,7 @@ function openGr() {
     } catch (e) { POS.toast(e.message, true); busy(b, false); }
   };
   render();
-  $('mSub').classList.add('on');
+  $('mSub').classList.add('on', 'card');
   el.scrollTop = 0;
 }
 async function loadGrs() {
@@ -1254,17 +1375,11 @@ function renderStockTab() {
     html += `<tr data-id="${esc(x.id)}" style="cursor:pointer${x.stock <= 0 ? ';color:var(--bad)' : ''}"><td>${esc(x.name)}${x.off ? ' <span class="tag">ปิดขาย</span>' : ''}${parts ? `<br><small style="color:var(--muted)">${parts}</small>` : ''}${nl ? `<br>${expBadge(nl)}` : ''}</td><td class="n"><b>${x.stock}</b></td></tr>`;
   });
   $('stTable').innerHTML = html || '<tr><td class="empty">ยังไม่มีสินค้า</td></tr>';
-  $('stTable').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => {
-    keepReq();
-    const empty = rq.lines.find(l => !l.item_id && !l.name);
-    if (empty) empty.item_id = tr.dataset.id; else rq.lines.push({ item_id: tr.dataset.id, name: '', qty_req: '', qty_recv: '', note: '' });
-    renderReqLines(); $('rqLines').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
+  $('stTable').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => addToIssue(tr.dataset.id));
 }
 $('stQ').oninput = renderStockTab;
 $('stWh').onchange = () => { whPref('stock', $('stWh').value); renderStockTab(); };
 $('stAdjWh').onchange = () => { whPref('adj', $('stAdjWh').value); renderStockTab(); };
-$('rqWh').onchange = () => whPref('req', $('rqWh').value);
 let stDir = 1;
 $('stDir').querySelectorAll('button').forEach(b => b.onclick = () => {
   stDir = +b.dataset.d;
@@ -1290,71 +1405,8 @@ $('stBtn').onclick = async () => {
 };
 
 /* ---------- requisition (ใบเบิก) ---------- */
-let rq = null, REQS = [];
+let REQS = [];
 const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-function blankLine() { return { item_id: '', name: '', qty_req: '', qty_recv: '', note: '' }; }
-function initReq() {
-  if (rq) { renderReqLines(); return; }
-  rq = { lines: [blankLine(), blankLine(), blankLine()] };
-  $('rqDate').value = todayIso();
-  $('rqDept').value = POS.pref('dept') || D.settings.department || 'Protein';
-  $('rqAct').value = POS.pref('event') || D.settings.current_event || '';
-  $('rqBy').value = me.display_name;
-  renderReqLines();
-}
-function keepReq() {
-  $('rqLines').querySelectorAll('.rqline').forEach((el, i) => {
-    const l = rq.lines[i]; if (!l) return;
-    const sel = el.querySelector('select').value;
-    l.item_id = sel === '__custom' ? '' : sel;
-    l.custom = sel === '__custom';
-    const nm = el.querySelector('[data-f=name]'); l.name = nm ? nm.value : '';
-    l.qty_req = el.querySelector('[data-f=req]').value; l.qty_recv = el.querySelector('[data-f=recv]').value; l.note = el.querySelector('[data-f=note]').value;
-    const lt = el.querySelector('[data-f=lot]'), ex = el.querySelector('[data-f=exp]'); l.lot_no = lt ? lt.value.trim() : ''; l.exp_date = ex ? ex.value : '';
-  });
-}
-function renderReqLines() {
-  const items = countItems();
-  $('rqLines').innerHTML = rq.lines.map((l, i) => {
-    const it = items.find(x => x.id === l.item_id);
-    return `<div class="rqline"><div class="top"><b style="color:var(--muted);width:18px">${i + 1}</b>
-      <select><option value="">— เลือกสินค้า —</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === l.item_id ? 'selected' : ''}>${esc(x.name)} (เหลือ ${x.stock})</option>`).join('')}<option value="__custom" ${l.custom ? 'selected' : ''}>✏️ พิมพ์รายการเอง (ไม่กระทบสต็อก)</option></select>
-      <button class="x" data-rm="${i}">✕</button></div>
-      ${l.custom ? `<input data-f="name" value="${esc(l.name)}" placeholder="เช่น กระบอกเชค สีละ 3 กระบอก" style="margin-top:6px">` : ''}
-      <div class="row"><div><label>จำนวนขอเบิก${it && it.unit ? ' (' + esc(it.unit) + ')' : ''}</label><input data-f="req" type="number" inputmode="numeric" value="${esc(l.qty_req)}"></div>
-      <div><label>จำนวนที่ได้รับ</label><input data-f="recv" type="number" inputmode="numeric" value="${esc(l.qty_recv)}" placeholder="= ขอเบิก"></div></div>
-      ${l.custom ? '' : `<div class="row"><div><label>เลข lot</label><input data-f="lot" value="${esc(l.lot_no || '')}" placeholder="(ถ้ามี)" autocapitalize="characters"></div><div><label>วันหมดอายุ</label><input data-f="exp" type="date" value="${esc(l.exp_date || '')}"></div></div>`}
-      <label>หมายเหตุ</label><input data-f="note" value="${esc(l.note)}" placeholder="เช่น ของเก่า 27"></div>`;
-  }).join('');
-  $('rqLines').querySelectorAll('select').forEach(sel => sel.onchange = () => { keepReq(); renderReqLines(); });
-  $('rqLines').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keepReq(); rq.lines.splice(+b.dataset.rm, 1); if (!rq.lines.length) rq.lines.push(blankLine()); renderReqLines(); });
-}
-$('rqAdd').onclick = () => { keepReq(); rq.lines.push(blankLine()); renderReqLines(); };
-$('rqSave').onclick = async () => {
-  keepReq();
-  const items = countItems();
-  const lines = rq.lines.filter(l => l.item_id || (l.custom && l.name.trim()));
-  if (!lines.length) return POS.toast('ใส่รายการอย่างน้อย 1 รายการ', true);
-  if (!$('rqAct').value.trim()) return POS.toast('กรุณาใส่ชื่อกิจกรรม / งาน', true);
-  const bad = lines.find(l => l.item_id && !(+l.qty_req > 0) && !(+l.qty_recv > 0));
-  if (bad) return POS.toast('ใส่จำนวนให้ ' + itemName(bad.item_id), true);
-  const sum = lines.filter(l => l.item_id).map(l => `• ${itemName(l.item_id)} +${l.qty_recv !== '' ? l.qty_recv : l.qty_req}`);
-  if (!await confirmBox('บันทึกใบเบิก?', (sum.length ? `จะเพิ่มสต็อกเข้า ${whName($('rqWh').value)}:\n` + sum.join('\n') : 'ไม่มีรายการที่กระทบสต็อก') + '\n\nแล้วสร้างไฟล์ PDF ให้', 'บันทึก')) return;
-  const b = $('rqSave'); busy(b, true);
-  try {
-    POS.pref('dept', $('rqDept').value.trim()); POS.pref('event', $('rqAct').value.trim());
-    const r = await POS.call('createRequisition', {
-      warehouse_id: $('rqWh').value, doc_date: $('rqDate').value, department: $('rqDept').value.trim(), activity: $('rqAct').value.trim(), requester: $('rqBy').value.trim(), note: $('rqNote').value.trim(),
-      items: lines.map(l => ({ item_id: l.item_id, name: l.item_id ? '' : l.name.trim(), unit: '', qty_req: l.qty_req === '' ? '' : +l.qty_req, qty_recv: l.qty_recv === '' ? '' : +l.qty_recv, note: [l.note.trim(), l.lot_no ? 'Lot ' + l.lot_no : '', l.exp_date ? 'EXP ' + l.exp_date.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '), lot_no: l.lot_no || '', exp_date: l.exp_date || '' }))
-    });
-    const offNames = lines.filter(l => l.item_id && (countItems().find(x => x.id === l.item_id) || {}).off).map(l => itemName(l.item_id));
-    POS.toast('บันทึกใบเบิก ' + r.requisition.req_id + ' แล้ว' + (offNames.length ? ' · สินค้าที่ยังปิดขายอยู่: ' + offNames.join(', ') + ' (เปิดได้ที่แท็บสินค้า)' : ''), !!offNames.length);
-    rq = null; $('rqNote').value = ''; busy(b, false);
-    REQS.unshift(r.requisition); renderReqs();
-    openDoc(r.requisition);
-    load().then(() => { renderStockTab(); initReq(); });
-  } catch (e) { POS.toast(e.message, true); busy(b, false); }
-};
 async function loadReqs() {
   try { REQS = (await POS.call('listRequisitions', { limit: 100 })).requisitions; renderReqs(); }
   catch (e) { $('rqList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -1507,8 +1559,8 @@ async function loadBugImg(img) {
   catch (e) { img.alt = 'โหลดรูปไม่ได้'; }
 }
 function dataBlob(u) { const [h, b] = u.split(','); const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.slice(5).split(';')[0] }); }
-const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
-const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
+const RC_KEYS = ['receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_label'];
+const SHOP_KEYS = ['shop_name', 'logo_url', 'promptpay_qr_image_url', 'receipt_name', 'receipt_address', 'receipt_phone', 'receipt_tax_id', 'receipt_branch', 'receipt_vat', 'receipt_cashier', 'receipt_signer', 'receipt_logo', 'receipt_footer', 'receipt_qr', 'receipt_qr_url', 'receipt_qr_label'];
 const SHOPS = () => D.shops || [];
 const shopOf = id => SHOPS().find(x => x.shop_id === id);
 /** โลโก้หัวหลังบ้าน = ร้านของคลังเริ่มต้น */
@@ -1542,6 +1594,13 @@ function renderSettings() {
             <label>ที่อยู่</label><textarea id="s_receipt_address" rows="2">${esc(sh.receipt_address || '')}</textarea>
             <div class="row"><div><label>เบอร์โทร</label><input id="s_receipt_phone" inputmode="tel" value="${esc(sh.receipt_phone || '')}"></div>
             <div><label>เลขประจำตัวผู้เสียภาษี</label><input id="s_receipt_tax_id" inputmode="numeric" maxlength="20" value="${esc(sh.receipt_tax_id || '')}"></div></div>
+            <div class="box" style="background:#fff;margin-top:12px"><b>📄 ใบเสร็จเต็มรูป A5</b><div class="hint">ใบเสร็จแบบมีชื่อ-ที่อยู่ลูกค้า ออกเป็นชุด ต้นฉบับ + สำเนา (ใช้ชื่อ ที่อยู่ เบอร์ เลขภาษี และโลโก้ด้านบน)</div>
+              <div class="row"><div><label>สาขา</label><input id="s_receipt_branch" value="${esc(sh.receipt_branch || '')}" placeholder="เช่น สำนักงานใหญ่"></div>
+              <div><label>จดทะเบียน VAT</label><select id="s_receipt_vat"><option value="">ไม่จด (ใบเสร็จรับเงิน)</option><option value="on">จด VAT (ใบเสร็จรับเงิน / ใบกำกับภาษี)</option></select></div></div>
+              <div class="row"><div><label>ชื่อผู้รับเงิน</label><input id="s_receipt_cashier" value="${esc(sh.receipt_cashier || '')}" placeholder="ว่าง = ชื่อพนักงานที่ขาย"></div>
+              <div><label>ผู้มีอำนาจลงนาม</label><input id="s_receipt_signer" value="${esc(sh.receipt_signer || '')}" placeholder="ชื่อ-นามสกุล"></div></div>
+              <button class="btn sm line" id="a5Prev" style="margin-top:10px">👀 ดูตัวอย่างใบเสร็จ A5</button>
+            </div>
             <label>แสดงโลโก้บนใบเสร็จ</label><select id="s_receipt_logo"><option value="on">แสดง</option><option value="off">ไม่แสดง</option></select>
             <label>ข้อความท้ายใบเสร็จ</label><textarea id="s_receipt_footer" rows="2" placeholder="เช่น ขอบคุณที่อุดหนุนค่ะ">${esc(sh.receipt_footer || '')}</textarea>
             <label>QR ท้ายใบเสร็จ</label><select id="s_receipt_qr"><option value="none">ไม่ใส่</option><option value="payment">QR รับเงินของร้านนี้</option><option value="custom">อัปโหลด QR เอง (เช่น LINE / IG / Facebook)</option></select>
@@ -1569,6 +1628,7 @@ function renderSettings() {
     el.querySelectorAll('#shSeg [data-sh]').forEach(b => b.onclick = () => { keepG(); shopEdit = b.dataset.sh; renderSettings(); });
     bindImg($('qrSec'), () => sh.promptpay_qr_image_url, (u, re) => { if (re === false) { sh.promptpay_qr_image_url = u; return; } keepG(); keepS(); sh.promptpay_qr_image_url = u; render(); }, 'qr');
     $('s_receipt_logo').value = sh.receipt_logo || 'on';
+    $('s_receipt_vat').value = sh.receipt_vat === 'on' ? 'on' : '';
     $('s_receipt_qr').value = sh.receipt_qr || 'none';
     $('s_receipt_qr').onchange = () => { const v = $('s_receipt_qr').value; $('rcQrBox').style.display = v === 'custom' ? '' : 'none'; $('rcLblBox').style.display = v !== 'none' ? '' : 'none'; };
     bindImg($('rcQrBox'), () => sh.receipt_qr_url, (u, re) => { if (re === false) { sh.receipt_qr_url = u; return; } keepG(); keepS(); sh.receipt_qr_url = u; render(); }, 'qr');
@@ -1578,6 +1638,16 @@ function renderSettings() {
       try { const c = await Receipt.render(Receipt.SAMPLE, Object.assign({}, s, sh)); c.style.cssText = 'width:100%;max-width:360px;display:block;margin:0 auto;box-shadow:0 2px 8px #0003;border-radius:4px'; $('rcPrevBox').innerHTML = ''; $('rcPrevBox').appendChild(c); }
       catch (e) { POS.toast(e.message, true); }
       busy(b, false, '👀 ดูตัวอย่างใบเสร็จ');
+    };
+    $('a5Prev').onclick = async () => {
+      keepS(); const b = $('a5Prev'); busy(b, true);
+      try {
+        const smp = Object.assign({}, Receipt.SAMPLE, { datetime: new Date().toISOString().slice(0, 10) + ' 14:30' });
+        const st = Object.assign({}, s, sh);
+        const cu = { name: 'คุณตัวอย่าง ลูกค้า', address: '99/1 ถนนตัวอย่าง แขวงตัวอย่าง เขตตัวอย่าง กรุงเทพมหานคร 10330', tax_id: '' };
+        showDoc({ title: 'ตัวอย่างใบเสร็จ A5', what: 'ใบเสร็จ', name: 'ตัวอย่างใบเสร็จ-A5.pdf', pages: () => Receipt.renderA5(smp, st, cu) });
+      } catch (e) { POS.toast(e.message, true); }
+      busy(b, false, '👀 ดูตัวอย่างใบเสร็จ A5');
     };
     $('shSave').onclick = async () => {
       keepS(); const b = $('shSave');

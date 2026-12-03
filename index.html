@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.34">
+<link rel="stylesheet" href="styles.css?v=1.35">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -237,13 +237,13 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.34"></script>
-<script src="config.js?v=1.34"></script>
-<script src="api.js?v=1.34"></script>
-<script src="requisition.js?v=1.34"></script>
-<script src="report.js?v=1.34"></script>
-<script src="receipt.js?v=1.34"></script>
-<script src="offline.js?v=1.34"></script>
+<script src="version.js?v=1.35"></script>
+<script src="config.js?v=1.35"></script>
+<script src="api.js?v=1.35"></script>
+<script src="requisition.js?v=1.35"></script>
+<script src="report.js?v=1.35"></script>
+<script src="receipt.js?v=1.35"></script>
+<script src="offline.js?v=1.35"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -776,9 +776,9 @@ async function openA5(id) {
   const el = $('a5Sheet');
   const st = shopSettings(b.shop_id || (whRec(b.warehouse_id || sellWh()) || {}).shop_id);
   el.innerHTML = `<h3>📄 ใบเสร็จเต็มรูป A5 · ${esc(b.bill_id)}</h3>
-    <div class="hint" style="font-size:13px;color:#777;margin-bottom:6px">${st.receipt_vat === 'on' ? 'ใบเสร็จรับเงิน / ใบกำกับภาษี' : 'ใบเสร็จรับเงิน'} ในนาม ${esc(st.receipt_name || st.shop_name || '')} · ยอด ${money(b.total)} บาท · ไม่กรอกก็ได้ (เว้นช่องไว้เขียนมือ)</div>
-    <label>ชื่อลูกค้า / บริษัท</label><input id="a5Name" value="${esc(b.customer_name || '')}" placeholder="เช่น คุณยุ้ย / บริษัท เอ บี ซี จำกัด">
-    <label>ที่อยู่</label><textarea id="a5Addr" rows="3" placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์">${esc(b.customer_address || '')}</textarea>
+    <div class="hint" style="font-size:13px;color:#777;margin-bottom:6px">${st.receipt_vat === 'on' ? 'ใบเสร็จรับเงิน / ใบกำกับภาษี' : 'ใบเสร็จรับเงิน'} ในนาม ${esc(st.receipt_name || st.shop_name || '')} · ยอด ${money(b.total)} บาท · ไม่กรอกก็ได้</div>
+    <label>ชื่อลูกค้า / บริษัท <small style="color:#999">(ว่าง = ลูกค้า)</small></label><input id="a5Name" value="${esc(b.customer_name || '')}" placeholder="ลูกค้า">
+    <label>ที่อยู่ <small style="color:#999">(ว่าง = ที่อยู่ตามนี้)</small></label><textarea id="a5Addr" rows="3" placeholder="${esc(Receipt.a5DefaultAddress(st))}">${esc(b.customer_address || '')}</textarea>
     <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="a5Tax" inputmode="numeric" maxlength="17" value="${esc(b.customer_tax_id || '')}" placeholder="13 หลัก (ถ้ามี)"></div><div style="flex:.7"><label>สาขา</label><input id="a5Br" value="${esc(b.customer_branch || '')}" placeholder="เช่น สำนักงานใหญ่"></div></div>
     <br><button class="btn" id="a5Go">สร้างใบเสร็จ A5</button>
     <div id="a5Out" style="margin-top:12px"></div>
