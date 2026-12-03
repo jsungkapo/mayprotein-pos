@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.46'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.47'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -810,7 +810,13 @@ function createSale_(p, user) {
       bill_id: billId, datetime: soldAt, event_name: str_(p.event_name), subtotal: subtotal,
       discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total,
       payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh,
-      shop_id: (loadWarehouses_().filter(function (w) { return w.warehouse_id === wh; })[0] || {}).shop_id || ''
+      // บริษัทที่ออกบิล: ที่เครื่องเลือก (ถ้าใช้ได้) ไม่งั้นใช้บริษัทเดิมของคลัง (เครื่องรุ่นเก่า)
+      shop_id: (function () {
+        const want = str_(p.shop_id), act = loadShops_().filter(function (x) { return x.active; });
+        if (want && act.some(function (x) { return x.shop_id === want; })) return want;
+        const legacy = (loadWarehouses_().filter(function (w) { return w.warehouse_id === wh; })[0] || {}).shop_id || '';
+        return legacy || (act[0] || {}).shop_id || '';
+      })()
     };
     if (mem.member) {
       Object.assign(bill, { member_id: mem.member.member_id, member_name: mem.member.name, member_discount_pct: mem.member_discount_pct, member_discount_amount: mem.member_discount_amount,
@@ -1909,7 +1915,9 @@ function logWhChange_(p, user) {
       if (r) updateRow_('WhCodes', r._row, { from_wh: from, to_wh: to });
     });
   }
-  log_(user, 'เปลี่ยนคลัง', 'จุดขาย', to, whName_(to), 'จาก ' + (whName_(from) || '-') + ' → ' + whName_(to) + (grant ? ' · รหัส ' + grant : ' · master'));
+  const shopName = function (id) { return (loadShops_().filter(function (x) { return x.shop_id === id; })[0] || {}).label || '-'; };
+  log_(user, 'เปลี่ยนคลัง', 'จุดขาย', to, whName_(to), 'คลัง ' + (whName_(from) || '-') + ' → ' + whName_(to) +
+    (str_(p.shop_to) && str_(p.shop_to) !== str_(p.shop_from) ? ' · บริษัท ' + shopName(str_(p.shop_from)) + ' → ' + shopName(str_(p.shop_to)) : '') + (grant ? ' · รหัส ' + grant : ' · master'));
   return { ok: true };
 }
 

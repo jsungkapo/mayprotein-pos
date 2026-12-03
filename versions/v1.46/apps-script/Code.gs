@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.43'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.46'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -785,6 +785,14 @@ function createSale_(p, user) {
     // เลขบิล EX + ปีเดือนวันที่ขาย + ลำดับ 4 หลัก (เริ่ม 0001 ใหม่ทุกวัน)
     const soldAt = saleTime_(p);
     const billId = newBillId_(sales, soldAt);
+
+    // สต็อกในคลังที่ขายต้องพอ (บิลออฟไลน์ที่ขายไปแล้วจริง ส่งขึ้นทีหลัง → รับไว้แม้ติดลบ)
+    if (!p.offline) {
+      const need = {};
+      deductions.forEach(function (d) { need[d[0]] = (need[d[0]] || 0) + d[1]; });
+      const short = Object.keys(need).filter(function (id) { return whQty_(idx, wh, id) < need[id]; });
+      if (short.length) throw new Error('สต็อกใน' + whName_(wh) + 'ไม่พอ: ' + short.map(function (id) { return (idx[id] ? idx[id].name : id) + ' (เหลือ ' + Math.max(0, whQty_(idx, wh, id)) + ' ต้องการ ' + need[id] + ')'; }).join(', '));
+    }
 
     // รูปสลิป (ถ้ามี) — บันทึกก่อนตัดสต็อก ถ้าบันทึกรูปไม่ได้จะไม่ขาย
     let slipUrl = '';
@@ -2419,7 +2427,20 @@ function saveShop_(p, user) {
       log_(user, 'เพิ่ม', 'ร้านค้า', id, label, d.receipt_name || d.shop_name || '');
     }
     SHOP_MEMO = null;
-    // ผูกคลังที่เลือกเข้ากับร้านนี้
+    // คลังแต่ละคลังใช้ร้านไหน: { W01: 'SH01' | '__this' } (มีผลกับบิลใหม่เท่านั้น — บิลเก่าเก็บ shop_id ของตัวเองไว้แล้ว)
+    if (p.wh_map) {
+      const shops = {}; loadShops_().forEach(function (s) { if (s.active) shops[s.shop_id] = s.label; });
+      shops[id] = label;
+      readTable_('Warehouses').forEach(function (w) {
+        let to = str_(p.wh_map[str_(w.warehouse_id)]);
+        if (to === '__this') to = id;
+        if (to && shops[to] && str_(w.shop_id) !== to) {
+          updateRow_('Warehouses', w._row, { shop_id: to });
+          log_(user, 'แก้ไข', 'คลัง', str_(w.warehouse_id), str_(w.name), 'ใช้ร้าน: ' + (shops[str_(w.shop_id)] || '-') + ' → ' + shops[to]);
+        }
+      });
+      WH_MEMO = null;
+    }
     const want = (p.warehouses || []).map(str_);
     if (want.length) {
       readTable_('Warehouses').forEach(function (w) {
