@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.40">
+<link rel="stylesheet" href="styles.css?v=1.41">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -24,6 +24,9 @@ header.top a.back{color:#1f6fae}
 .toolbar input{flex:1}
 .list .it{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
 .list .it .t{flex:1;min-width:0}
+.list .it .hd{flex:none;width:34px;height:44px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#9aa3ad;border-radius:8px;background:#f3f5f8;user-select:none;-webkit-user-select:none}
+.list .it.sorting{opacity:.25}
+.sortbar{background:#fff7d6;border:1px solid #f1d98a;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .list .it .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list .it .t small{color:var(--muted);font-size:12px}
 .list .it .r{text-align:right;font-size:13px}
@@ -183,13 +186,13 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
   <div class="page on" id="p-prod">
     <div class="seg" id="prodSeg" style="margin-bottom:10px"><button type="button" data-v="prod" class="on">📦 สินค้า</button><button type="button" data-v="pkg">🎁 แพ็กเกจ / เซต <span id="pkgCnt"></span></button></div>
     <div id="prodView">
-    <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
+    <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="sortToggle" onclick="sortMode('prod')">↕ ลำดับ</button><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
     <div class="list" id="prodList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
     <div id="bulkBar"><div class="row1"><b id="bulkCnt">เลือก 0 รายการ</b><span><a onclick="bulkAll()" id="bulkAllBtn">เลือกทั้งหมด</a> · <a onclick="bulkMode(false)">ยกเลิก</a></span></div>
       <div class="row2"><button class="btn" id="bulkOn" onclick="bulkSet(true)">✅ เปิดขาย</button><button class="btn danger" id="bulkOff" onclick="bulkSet(false)">⛔ ปิดขาย</button></div></div>
     </div>
     <div id="pkgView" style="display:none">
-    <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
+    <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm line" onclick="sortMode('pkg')">↕ จัดลำดับ</button><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
         <div class="list" id="pkgList"></div>
     </div>
   </div>
@@ -308,12 +311,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.40"></script>
-<script src="config.js?v=1.40"></script>
-<script src="api.js?v=1.40"></script>
-<script src="requisition.js?v=1.40"></script>
-<script src="stockcount.js?v=1.40"></script>
-<script src="receipt.js?v=1.40"></script>
+<script src="version.js?v=1.41"></script>
+<script src="config.js?v=1.41"></script>
+<script src="api.js?v=1.41"></script>
+<script src="requisition.js?v=1.41"></script>
+<script src="stockcount.js?v=1.41"></script>
+<script src="receipt.js?v=1.41"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -440,7 +443,34 @@ function confirmBox(title, msg, yesText, danger) {
 function pkgsUsing(ids) { return D.packages.filter(k => k.slots.some(s => s.items.some(i => ids.includes(i)))).map(k => k.name); }
 
 /* ---------- products ---------- */
+/* ---------- จัดลำดับการแสดง (ลากวาง) ---------- */
+let sorting = '';   // '' | 'prod' | 'pkg'
+function sortMode(k) {
+  sorting = sorting === k ? '' : k;
+  if (sorting && bulk.on) bulkMode(false);
+  renderProducts(); renderPackages();
+}
+async function saveOrderList(kind, ids) {
+  const list = kind === 'package' ? D.packages : D.products, key = kind === 'package' ? 'package_id' : 'product_id';
+  const before = list.map(x => x[key]).join();
+  const map = {}; list.forEach(x => map[x[key]] = x);
+  const next = ids.map(id => map[id]).filter(Boolean);
+  if (next.map(x => x[key]).join() === before) return;
+  if (kind === 'package') D.packages = next; else D.products = next;
+  try { await POS.call('saveOrder', { kind, ids }); POS.toast('บันทึกลำดับแล้ว'); }
+  catch (e) { POS.toast(e.message, true); load(); }
+}
+const sortBar = k => `<div class="sortbar"><span>↕ ลากที่ <b>⠿</b> เพื่อเรียงลำดับ · หน้าร้านจะแสดงตามนี้ (บันทึกทันที)</span><a onclick="sortMode('${k}')"><b>เสร็จ</b></a></div>`;
 function renderProducts() {
+  if (sorting === 'prod') {
+    $('qProd').disabled = true; $('sortToggle').textContent = '✓ เสร็จ';
+    $('prodList').innerHTML = sortBar('prod') + D.products.map(p => `<div class="it ${p.active ? '' : 'off'}" data-id="${esc(p.product_id)}"><div class="hd">⠿</div><div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" onerror="POS.imgFix(this)">` : '📦'}</div>
+      <div class="t"><b>${esc(p.name)}</b><small>${esc([p.category, p.subcategory].filter(Boolean).join(' › ') || '-')}</small></div><div class="r"><b>${money(p.price)}฿</b></div></div>`).join('');
+    POS.sortable($('prodList'), { item: '.it', handle: '.hd', onEnd: ids => saveOrderList('product', ids) });
+    bulkBar();
+    return;
+  }
+  $('qProd').disabled = false; $('sortToggle').textContent = '↕ ลำดับ';
   const q = $('qProd').value.trim().toLowerCase();
   const rows = D.products.filter(p => !q || [p.name, p.sku, p.category, p.subcategory, ...varsOf(p.product_id).map(v => v.sku)].some(x => String(x || '').toLowerCase().includes(q)));
   $('prodList').innerHTML = rows.map(p => {
@@ -627,8 +657,10 @@ function sellables() {
 }
 function renderPackages() {
   $('pkgCnt').textContent = D.packages.length ? `(${D.packages.length})` : '';
-  $('pkgList').innerHTML = D.packages.map(k => `<div class="it ${k.active ? '' : 'off'}" onclick="editPackage('${k.package_id}')"><div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
+  const so = sorting === 'pkg';
+  $('pkgList').innerHTML = (so ? sortBar('pkg') : '') + D.packages.map(k => `<div class="it ${k.active ? '' : 'off'}" data-id="${esc(k.package_id)}" ${so ? '' : `onclick="editPackage('${k.package_id}')"`}>${so ? '<div class="hd">⠿</div>' : ''}<div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
     <div class="t"><b>${esc(k.name)}${k.active ? '' : '<span class="tag">ปิดขาย</span>'}</b><small>${(d => `รวม ${d.total} ชิ้น · ติดแพ็กเกจ ${d.fixed.reduce((a, f) => a + f.qty, 0)} · ให้เลือก ${d.pool.length} รายการ`)(pkgDef(k))}</small></div><div class="r"><b>${money(k.price)}฿</b></div></div>`).join('') || '<div class="empty">ยังไม่มีแพ็กเกจ</div>';
+  if (so) POS.sortable($('pkgList'), { item: '.it', handle: '.hd', onEnd: ids => saveOrderList('package', ids) });
 }
 /** แปลงแพ็กเกจเป็นรูปแบบใหม่: fixed = ติดแพ็กเกจ, pool = ให้ลูกค้าเลือกเอง, total = จำนวนชิ้นทั้งหมด */
 function pkgDef(k) {

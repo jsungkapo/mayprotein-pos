@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.40'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.41'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -17,7 +17,7 @@ const BUG_FOLDER = 'MayProtein POS Bug Reports'; // รูปแนบราย�
 const BUG_STATUS = ['ใหม่', 'กำลังแก้', 'แก้แล้ว', 'ไม่แก้'];
 
 const SCHEMA = {
-  Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active', 'pack_of', 'pack_qty'],
+  Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active', 'pack_of', 'pack_qty', 'sort_order'],
   Variants: ['variant_id', 'product_id', 'sku', 'size', 'color', 'price', 'cost', 'stock_qty', 'image_url', 'active'],
   Issues: ['issue_id', 'created_at', 'doc_date', 'warehouse_id', 'purpose', 'campaign', 'requester', 'approver', 'total_cost', 'note', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   Purchases: ['gr_id', 'created_at', 'doc_date', 'warehouse_id', 'supplier', 'bill_no', 'bill_date', 'subtotal', 'discount', 'vat', 'total', 'note', 'bill_file', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
@@ -28,7 +28,7 @@ const SCHEMA = {
   Transfers: ['transfer_id', 'created_at', 'doc_date', 'from_wh', 'to_wh', 'status', 'note', 'created_by', 'received_at', 'received_by', 'receive_note', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   StockCounts: ['count_id', 'datetime', 'note', 'staff', 'checked', 'matched', 'short_items', 'short_qty', 'over_items', 'over_qty', 'not_counted', 'items_json', 'warehouse_id'],
   BugReports: ['report_id', 'created_at', 'user_id', 'username', 'display_name', 'title', 'detail', 'images', 'app_version', 'device', 'status', 'resolution', 'updated_at', 'updated_by'],
-  Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed'],
+  Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
   Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned'],
@@ -96,6 +96,7 @@ function json_(o) {
 const PUBLIC_ACTIONS = { register: register_, login: login_ };
 const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_ };
 const ADMIN_ACTIONS = {
+  saveOrder: saveOrder_,
   getAdminData: getAdminData_, updateUser: updateUser_,
   saveProduct: saveProduct_, saveVariant: saveVariant_, savePackage: savePackage_,
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
@@ -172,7 +173,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n9')) return;
+  if (cache.get('setup_ok_n10')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -196,13 +197,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n9')) return;
+    if (cache.get('setup_ok_n10')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n9', '1', 21600);
+    cache.put('setup_ok_n10', '1', 21600);
   });
 }
 
@@ -437,7 +438,7 @@ function cleanVariant_(r, admin) {
 
 function loadPackagesRaw_() {
   const slots = readTable_('PackageSlots');
-  return readTable_('Packages').map(function (r) {
+  return bySortOrder_(readTable_('Packages')).map(function (r) {
     return {
       package_id: str_(r.package_id), name: str_(r.name), price: num_(r.price), description: str_(r.description),
       image_url: str_(r.image_url), active: bool_(r.active), total_qty: Math.max(0, num_(r.total_qty)), lock_fixed: bool_(r.lock_fixed),
@@ -481,8 +482,36 @@ function loadPackages_() {
   });
 }
 
+/** เรียงตาม sort_order ที่จัดไว้ (ยังไม่เคยจัด = ต่อท้าย ตามลำดับในชีต) */
+function bySortOrder_(rows) {
+  return rows.map(function (r, i) { return { r: r, k: str_(r.sort_order) === '' ? 1e9 + i : num_(r.sort_order) * 1e4 + i }; })
+    .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.r; });
+}
+/** บันทึกลำดับการแสดง: { kind: 'product' | 'package', ids: [...] } */
+function saveOrder_(p, user) {
+  const sheet = p.kind === 'package' ? 'Packages' : 'Products', idCol = p.kind === 'package' ? 'package_id' : 'product_id';
+  const ids = (p.ids || []).map(str_);
+  return withLock_(function () {
+    const rows = readTable_(sheet);
+    const ordered = bySortOrder_(rows).map(function (r) { return str_(r[idCol]); });
+    // ids ที่ส่งมา (อาจเป็นแค่บางส่วน เช่น หมวดเดียว) แทนที่ตำแหน่งเดิมของกลุ่มนั้น
+    const set = {}; ids.forEach(function (id) { set[id] = true; });
+    let k = 0;
+    const final = ordered.map(function (id) { return set[id] ? ids[k++] : id; });
+    const pos = {}; final.forEach(function (id, i) { pos[id] = i + 1; });
+    const s = sh_(sheet), col = headers_(sheet).indexOf('sort_order') + 1, n = s.getLastRow() - 1;
+    if (col < 1 || n < 1) return { ok: true };
+    const vals = s.getRange(2, col, n, 1).getValues();
+    rows.forEach(function (r) { vals[r._row - 2][0] = pos[str_(r[idCol])] || ''; });
+    s.getRange(2, col, n, 1).setValues(vals);
+    catalogChanged_();
+    log_(user, 'จัดลำดับ', p.kind === 'package' ? 'แพ็กเกจ' : 'สินค้า', '', '', 'จัดลำดับการแสดง ' + ids.length + ' รายการ');
+    return { ok: true, order: final };
+  });
+}
+
 function catalog_(admin) {
-  const products = readTable_('Products').map(function (r) { return cleanProduct_(r, admin); });
+  const products = bySortOrder_(readTable_('Products')).map(function (r) { return cleanProduct_(r, admin); });
   const variants = readTable_('Variants').map(function (r) { return cleanVariant_(r, admin); });
   const packages = loadPackages_();
   const warehouses = loadWarehouses_();
@@ -2341,7 +2370,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n9');
+  CacheService.getScriptCache().remove('setup_ok_n10');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
