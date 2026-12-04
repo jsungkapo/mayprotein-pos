@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.50">
+<link rel="stylesheet" href="styles.css?v=1.51">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -316,13 +316,13 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.50"></script>
+<script src="version.js?v=1.51"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.50"></script>
-<script src="api.js?v=1.50"></script>
-<script src="requisition.js?v=1.50"></script>
-<script src="stockcount.js?v=1.50"></script>
-<script src="receipt.js?v=1.50"></script>
+<script src="config.js?v=1.51"></script>
+<script src="api.js?v=1.51"></script>
+<script src="requisition.js?v=1.51"></script>
+<script src="stockcount.js?v=1.51"></script>
+<script src="receipt.js?v=1.51"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1702,7 +1702,9 @@ function openStockSum(preset) {
     <label style="margin-top:12px">พิมพ์คลังไหนบ้าง <a id="ssAll" style="font-weight:400;margin-left:8px">เลือกทั้งหมด</a></label>
     <div id="ssWhs">${WHS().map(w => { const st = (D.stock || {})[w.warehouse_id] || {}; const n = Object.values(st).reduce((a, b) => a + b, 0);
       return `<label class="chk"><input type="checkbox" value="${esc(w.warehouse_id)}" ${o.whs.includes(w.warehouse_id) ? 'checked' : ''}> ${WH_ICON[w.type] || '📦'} ${esc(w.name)} <small style="color:var(--muted)">· ตอนนี้ ${money(n)} ชิ้น${w.active ? '' : ' · ปิดแล้ว'}</small></label>`; }).join('')}</div>
-    <div class="hint">เลือกหลายคลัง = แยกคอลัมน์ทีละคลัง + ช่องรวมทั้งหมด</div>
+    <label class="chk"><input type="checkbox" id="ssSep" ${o.sep !== false ? 'checked' : ''}> แยกหน้าทีละคลัง (หัวกระดาษบอกชื่อคลัง)</label>
+    <label class="chk"><input type="checkbox" id="ssSum" ${o.sumPage !== false ? 'checked' : ''}> + หน้าสรุปรวมทุกคลังท้ายเล่ม</label>
+    <div class="hint">ไม่ติ๊กแยกหน้า = ใบเดียว แยกคอลัมน์ทีละคลัง + ช่องรวม</div>
     <label style="margin-top:12px">แสดงในใบ</label>
     <label class="chk"><input type="checkbox" id="ssQty" ${o.qty ? 'checked' : ''}> จำนวนคงเหลือ</label>
     <label class="chk"><input type="checkbox" id="ssLot" ${o.lot ? 'checked' : ''}> Lot / วันหมดอายุ</label>
@@ -1714,7 +1716,7 @@ function openStockSum(preset) {
   $('ssAll').onclick = () => el.querySelectorAll('#ssWhs input').forEach(x => x.checked = true);
   $('ssGo').onclick = async () => {
     const opt = { date: $('ssDate').value || today(), whs: [...el.querySelectorAll('#ssWhs input:checked')].map(x => x.value),
-      qty: $('ssQty').checked, lot: $('ssLot').checked, value: $('ssVal').checked, count: $('ssCnt').checked, hideZero: $('ssZero').checked };
+      qty: $('ssQty').checked, lot: $('ssLot').checked, value: $('ssVal').checked, count: $('ssCnt').checked, hideZero: $('ssZero').checked, sep: $('ssSep').checked, sumPage: $('ssSum').checked };
     if (!opt.whs.length) return POS.toast('เลือกอย่างน้อย 1 คลัง', true);
     if (!opt.qty && !opt.lot && !opt.value && !opt.count) return POS.toast('เลือกอย่างน้อย 1 อย่างที่จะแสดง', true);
     if (opt.date > today()) return POS.toast('เลือกวันที่ในอนาคตไม่ได้', true);
@@ -1725,7 +1727,7 @@ function openStockSum(preset) {
       closeM('mSub');
       const names = opt.whs.length === WHS().length ? 'ทุกคลัง' : opt.whs.map(id => (whOf(id) || {}).name).join('-');
       showDoc({ title: `${opt.count ? 'ใบนับสต็อก' : 'สรุปสต็อก'} ณ ${opt.date.split('-').reverse().join('/')}`, what: opt.count ? 'ใบนับสต็อก' : 'ใบสรุปสต็อก', name: `${opt.count ? 'ใบนับสต็อก' : 'สรุปสต็อก'}-${opt.date}-${names}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
-        pages: () => StockCountDoc.renderStockSummary(d, Object.assign({}, opt, { shop: D.settings.shop_name, by: me.display_name, printedAt: new Date().toLocaleString('th-TH') })) });
+        pages: () => StockCountDoc[opt.sep ? 'renderStockByWh' : 'renderStockSummary'](d, Object.assign({}, opt, { shop: D.settings.shop_name, by: me.display_name, printedAt: new Date().toLocaleString('th-TH') })) });
     } catch (e) { POS.toast(e.message, true); busy(b, false, 'สร้าง'); }
   };
 }

@@ -420,7 +420,95 @@
     return pages.map(p => p.canvas);
   }
 
+  /**
+   * ใบสรุปสต็อก ณ วันที่: d = stockSummary (date, warehouses, rows, lots)
+   * opt: { qty: แสดงจำนวน, lot: แสดง lot/EXP, value: แสดงมูลค่าทุน, hideZero, shop, by, printedAt }
+   */
+  async function renderStockSummary(d, opt) {
+    opt = opt || {};
+    const K = window.PdfKit;
+    await K.fonts();
+    const pages = [];
+    let pg, P, y;
+    const L = 12, R = 198, BOTTOM = 282;
+    const fill = (x1, y1, x2, y2, color) => { pg.ctx.fillStyle = color; pg.ctx.fillRect(x1 * K.MM, y1 * K.MM, (x2 - x1) * K.MM, (y2 - y1) * K.MM); };
+    const m2 = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const dmy = v => v ? v.split('-').reverse().join('/') : '';
+    const today = d.today || '';
+    const expColor = e => { if (!e) return '#555'; const days = (new Date(e) - new Date(today)) / 864e5; return days < 0 ? '#c5221f' : days < 183 ? '#c5221f' : days < 365 ? '#d97706' : '#137333'; };
+    const whs = d.warehouses;
+    const multi = whs.length > 1;
+    const rows = d.rows.filter(r => !opt.hideZero || Math.abs(r.total) > 0.0001 || (opt.lot && (d.lots[r.id] || []).length && !opt.qty));
+    // คอลัมน์
+    const cols = [{ k: 'no', label: '#', w: 7 }, { k: 'name', label: 'สินค้า', w: 0 }];
+    if (opt.lot) cols.push({ k: 'lot', label: 'Lot / วันหมดอายุ', w: 40 });
+    if (opt.qty) {
+      if (multi) whs.forEach(w => cols.push({ k: 'w:' + w.warehouse_id, label: w.name, w: 17, align: 'right' }));
+      cols.push({ k: 'total', label: multi ? 'รวม' : 'คงเหลือ', w: multi ? 16 : 22, align: 'right' });
+    }
+    if (opt.value) cols.push({ k: 'value', label: 'มูลค่าทุน', w: 24, align: 'right' });
+    if (opt.count) cols.push({ k: 'count', label: 'นับได้', w: 22, align: 'right' });
+    const fixed = cols.reduce((t, c) => t + c.w, 0);
+    cols[1].w = Math.max(40, R - L - fixed);
+    const xs = [L]; cols.forEach(c => xs.push(xs[xs.length - 1] + c.w));
+    const head = () => {
+      fill(L, y, R, y + 8, '#f1f2f5');
+      cols.forEach((c, i) => P.text(P.fit(c.label, c.w - 2, 8.5), c.align === 'right' ? xs[i + 1] - 1.5 : xs[i] + 1.5, y + 5.3, 8.5, { bold: true, align: c.align || 'left' }));
+      P.line(L, y, R, y, 0.3); P.line(L, y + 8, R, y + 8, 0.3);
+      y += 8;
+    };
+    const newPage = () => {
+      pg = K.newPage(); P = pg.P; pages.push(pg);
+      P.text(opt.shop || 'MayProtein', L, 13, 10, { color: '#888' });
+      P.text(opt.count ? 'ใบนับสต็อก' : 'สรุปสต็อกคงเหลือ', 105, 21, 17, { align: 'center', bold: true });
+      P.text(`ณ วันที่ ${K.thaiDate(d.date)}${d.date === today ? (opt.printedAt ? ' · ' + String(opt.printedAt).split(' ').slice(-1)[0] : ' (ปัจจุบัน)') : ' · สิ้นวัน'}`, 105, 27.5, 11, { align: 'center' });
+      P.text(P.fit('คลัง: ' + (multi ? 'ทุกคลัง (' + whs.map(w => w.name).join(', ') + ')' : (whs[0] || {}).name || '-'), 186, 10), 105, 33, 10, { align: 'center', color: '#555' });
+      y = 38;
+      head();
+    };
+    newPage();
+    let no = 0, cat = null, sumQty = 0, sumVal = 0;
+    rows.forEach(r => {
+      const lots = opt.lot ? (d.lots[r.id] || []) : [];
+      const rh = Math.max(9, lots.length > 1 ? 4.5 + lots.length * 3.8 : 9);
+      if (r.cat !== cat) {
+        if (y + 7 + rh > BOTTOM) newPage();
+        cat = r.cat; P.text(cat || 'ไม่มีหมวดหมู่', L + 1, y + 5, 9.5, { bold: true, color: '#0b3d91' }); y += 7;
+      }
+      if (y + rh > BOTTOM) newPage();
+      const neg = r.total < 0, zero = Math.abs(r.total) < 0.0001;
+      cols.forEach((c, i) => {
+        const x = c.align === 'right' ? xs[i + 1] - 1.5 : xs[i] + 1.5;
+        if (c.k === 'no') P.text(String(++no), x, y + 5.6, 9);
+        else if (c.k === 'name') { P.text(P.fit(r.name, c.w - 3, 9.5), x, y + 4.4, 9.5, { color: zero && opt.qty ? '#999' : '#111' }); P.text(P.fit([r.sku, r.unit].filter(Boolean).join(' · ') + (r.active ? '' : ' · ปิดขาย'), c.w - 3, 7.5), x, y + 7.8, 7.5, { color: '#888' }); }
+        else if (c.k === 'lot') { if (!lots.length) P.text('-', x, y + 5.6, 8.5, { color: '#aaa' }); lots.slice(0, 4).forEach((l, j) => P.text(P.fit((l.lot_no ? 'Lot ' + l.lot_no + ' · ' : '') + (l.exp_date ? 'EXP ' + dmy(l.exp_date) : 'ไม่ระบุ EXP'), c.w - 2, 8), x, y + 4.4 + j * 3.8, 8, { color: expColor(l.exp_date) })); }
+        else if (c.k.startsWith('w:')) { const n = r.qty[c.k.slice(2)] || 0; P.text(n ? m2(n) : '-', x, y + 5.6, 9.5, { align: 'right', color: n < 0 ? '#c5221f' : n ? '#111' : '#aaa' }); }
+        else if (c.k === 'total') P.text(m2(r.total), x, y + 5.6, 10, { align: 'right', bold: true, color: neg ? '#c5221f' : zero ? '#aaa' : '#111' });
+        else if (c.k === 'value') P.text(m2(r.total * (r.cost || 0)), x, y + 5.6, 9, { align: 'right', color: '#333' });
+        else if (c.k === 'count') { pg.ctx.strokeStyle = '#999'; pg.ctx.lineWidth = 0.25 * K.MM; pg.ctx.strokeRect((xs[i] + 2) * K.MM, (y + 1.2) * K.MM, (c.w - 4) * K.MM, (rh - 2.4) * K.MM); }
+      });
+      sumQty += r.total; sumVal += r.total * (r.cost || 0);
+      y += rh; P.line(L, y, R, y, 0.1);
+    });
+    if (y + 12 > BOTTOM) newPage();
+    y += 3;
+    P.text(`รวม ${rows.length} รายการ`, L + 1, y + 5, 10, { bold: true });
+    if (opt.qty) P.text('รวม ' + m2(sumQty) + ' ชิ้น', xs[cols.findIndex(c => c.k === 'total') + 1] - 1.5, y + 5, 10, { align: 'right', bold: true });
+    if (opt.value) P.text(m2(sumVal) + ' ฿', R - 1.5, y + 5, 10, { align: 'right', bold: true });
+    y += 9;
+    if (d.transit && d.transit.length) {
+      P.text(`ระหว่างย้าย (ส่งแล้ว ปลายทางยังไม่รับ — ไม่รวมในยอดด้านบน) รวม ${m2(d.transit.reduce((a, t) => a + t.qty, 0))} ชิ้น`, L + 1, y + 4, 9.5, { bold: true, color: '#b06000' }); y += 6;
+      d.transit.forEach(t => { if (y + 5 > BOTTOM) { newPage(); } P.text(P.fit(`${t.transfer_id} · ${t.from} → ${t.to} · ${t.items}`, R - L - 4, 8.5), L + 3, y + 4, 8.5, { color: '#555' }); y += 5; });
+      y += 3;
+    }
+    if (opt.count) { if (y + 30 > BOTTOM) newPage(); y += 4; [[L, 'ผู้นับ'], [L + 64, 'ผู้ตรวจสอบ'], [L + 128, 'วันที่นับ']].forEach(([x, l]) => { P.text('................................................', x, y + 12, 10); P.text(l, x + 28, y + 18, 10, { align: 'center', color: '#555' }); }); y += 24; }
+    if (opt.lot) P.text('สี EXP: แดง = หมดอายุแล้ว / เหลือไม่ถึง 6 เดือน · ส้ม = ไม่ถึง 1 ปี · เขียว = เกิน 1 ปี · lot ที่แสดงเป็น lot ที่ใช้งานอยู่ตอนพิมพ์', L + 1, y + 3, 7.5, { color: '#777' });
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · สรุปสต็อก ณ ${dmy(d.date)} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 291, 8, { align: 'center', color: '#999' }));
+    return pages.map(p => p.canvas);
+  }
+
   window.StockCountDoc = {
+    renderStockSummary,
     renderIssue,
     issueName: g => `ใบเบิกใช้-${g.issue_id}-${String(g.purpose || '').replace(/ \/ /g, '-')}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
     renderPurchase,

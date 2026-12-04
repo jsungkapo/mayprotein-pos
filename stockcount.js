@@ -462,8 +462,8 @@
       P.text(opt.shop || 'MayProtein', L, 13, 10, { color: '#888' });
       P.text(opt.count ? 'ใบนับสต็อก' : 'สรุปสต็อกคงเหลือ', 105, 21, 17, { align: 'center', bold: true });
       P.text(`ณ วันที่ ${K.thaiDate(d.date)}${d.date === today ? (opt.printedAt ? ' · ' + String(opt.printedAt).split(' ').slice(-1)[0] : ' (ปัจจุบัน)') : ' · สิ้นวัน'}`, 105, 27.5, 11, { align: 'center' });
-      P.text(P.fit('คลัง: ' + (multi ? 'ทุกคลัง (' + whs.map(w => w.name).join(', ') + ')' : (whs[0] || {}).name || '-'), 186, 10), 105, 33, 10, { align: 'center', color: '#555' });
-      y = 38;
+      if (multi) { P.text(P.fit('สรุปรวมทุกคลัง (' + whs.map(w => w.name).join(', ') + ')', 186, 11), 105, 34, 11, { align: 'center', bold: true, color: '#1a4f8a' }); y = 39; }
+      else { fill(L, 30.5, R, 39, '#e8f0fb'); P.text(P.fit('คลัง: ' + ((whs[0] || {}).name || '-') + (opt.whPart ? '   (' + opt.whPart + ')' : ''), 180, 13), 105, 36.6, 13, { align: 'center', bold: true, color: '#1a4f8a' }); y = 42; }
       head();
     };
     newPage();
@@ -507,7 +507,22 @@
     return pages.map(p => p.canvas);
   }
 
+  /** แยกหน้าทีละคลัง (หัวเอกสารบอกชื่อคลัง) + หน้าสรุปรวมทุกคลังท้ายเล่ม (opt.sumPage) */
+  async function renderStockByWh(d, opt) {
+    const whs = d.warehouses || [], out = [];
+    for (let i = 0; i < whs.length; i++) {
+      const w = whs[i], id = w.warehouse_id;
+      const sub = Object.assign({}, d, { warehouses: [w],
+        rows: d.rows.map(r => { const q = (r.qty || {})[id] || 0; return Object.assign({}, r, { qty: { [id]: q }, total: q }); }),
+        transit: (d.transit || []).filter(t => t.from === w.name || t.to === w.name) });
+      out.push(...await renderStockSummary(sub, Object.assign({}, opt, { whPart: whs.length > 1 ? `คลังที่ ${i + 1}/${whs.length}` : '' })));
+    }
+    if (opt.sumPage && whs.length > 1) out.push(...await renderStockSummary(d, Object.assign({}, opt, { count: false })));
+    return out;
+  }
+
   window.StockCountDoc = {
+    renderStockByWh,
     renderStockSummary,
     renderIssue,
     issueName: g => `ใบเบิกใช้-${g.issue_id}-${String(g.purpose || '').replace(/ \/ /g, '-')}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
