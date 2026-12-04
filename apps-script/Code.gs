@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.63'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.64'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -180,7 +180,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n14')) return;
+  if (cache.get('setup_ok_n15')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -202,15 +202,21 @@ function ensureSetup_() {
   // คอลัมน์ค่าเป็นข้อความ (เบอร์โทร / เลขภาษี ไม่ให้เลข 0 หน้าหาย)
   const st = sh_('Settings');
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
+  // คอลัมน์เบอร์โทร / เลขภาษี / เลขบัตร ทุกชีต = ข้อความ (กันเลข 0 หน้าหายตอนบันทึกใหม่)
+  Object.keys(SCHEMA).forEach(function (n) {
+    if (!SCHEMA[n].some(function (h) { return /phone|tax_id|national_id/.test(h); })) return;
+    const s = sh_(n), hdr = s.getRange(1, 1, 1, Math.max(s.getLastColumn(), 1)).getValues()[0].map(key_);
+    hdr.forEach(function (h, i) { if (/phone|tax_id|national_id/.test(h)) s.getRange(1, i + 1, s.getMaxRows(), 1).setNumberFormat('@'); });
+  });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n14')) return;
+    if (cache.get('setup_ok_n15')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n14', '1', 21600);
+    cache.put('setup_ok_n15', '1', 21600);
   });
 }
 
@@ -985,7 +991,7 @@ function cleanSale_(r) {
     total: num_(r.total), payment_method: str_(r.payment_method), note: str_(r.note), staff: str_(r.staff),
     slip_url: str_(r.slip_url), status: str_(r.status) || 'paid', cancelled_at: str_(r.cancelled_at),
     cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), warehouse_id: str_(r.warehouse_id), shop_id: str_(r.shop_id),
-    customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: str_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
+    customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: normTax_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
     member_id: str_(r.member_id), member_name: str_(r.member_name), member_discount_pct: num_(r.member_discount_pct), member_discount_amount: num_(r.member_discount_amount),
     points_redeemed: num_(r.points_redeemed), points_discount: num_(r.points_discount), points_earned: num_(r.points_earned),
     channel: str_(r.channel), ext_order_no: str_(r.ext_order_no)
@@ -2089,13 +2095,15 @@ function tierOf_(spent, cfg) {
   cfg.tiers.forEach(function (x) { if (spent >= x.min) t = x; });
   return t;
 }
-const normPhone_ = function (v) { return str_(v).replace(/\D/g, ''); };
+/* เบอร์โทร / เลขภาษีที่ Sheets เคยแปลงเป็นตัวเลขจนเลข 0 หน้าหาย → เติมกลับตอนอ่าน */
+const normPhone_ = function (v) { const d = str_(v).replace(/\D/g, ''); return (d.length === 9 && /^[689]/.test(d)) || (d.length === 8 && /^[2-7]/.test(d)) ? '0' + d : d; };
+const normTax_ = function (v) { const d = str_(v).replace(/[\s-]/g, ''); return /^\d{12}$/.test(d) ? '0' + d : str_(v); };
 function cleanMember_(r, cfg) {
   const spent = num_(r.total_spent);
   const t = tierOf_(spent, cfg || crmCfg_());
   return {
-    member_id: str_(r.member_id), created_at: str_(r.created_at), name: str_(r.name), phone: str_(r.phone), birthday: dateStr_(r.birthday) || str_(r.birthday),
-    line_id: str_(r.line_id), address: str_(r.address), tax_id: str_(r.tax_id), branch: str_(r.branch), tags: str_(r.tags), note: str_(r.note),
+    member_id: str_(r.member_id), created_at: str_(r.created_at), name: str_(r.name), phone: normPhone_(r.phone), birthday: dateStr_(r.birthday) || str_(r.birthday),
+    line_id: str_(r.line_id), address: str_(r.address), tax_id: normTax_(r.tax_id), branch: str_(r.branch), tags: str_(r.tags), note: str_(r.note),
     points: num_(r.points), total_spent: spent, visits: num_(r.visits), last_visit: str_(r.last_visit), tier: t.name, discount: t.discount,
     active: r.active === '' || r.active === undefined ? true : bool_(r.active), created_by: str_(r.created_by), updated_at: str_(r.updated_at),
     line_linked: !!str_(r.line_uid), line_name: str_(r.line_name), line_linked_at: str_(r.line_linked_at)
@@ -2909,7 +2917,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n14');
+  CacheService.getScriptCache().remove('setup_ok_n15');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
