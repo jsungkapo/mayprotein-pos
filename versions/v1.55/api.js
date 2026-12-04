@@ -111,11 +111,11 @@
             </form>
             <div class="login-msg ${isErr ? 'err' : 'ok'}" id="lfMsg">${POS.esc(msg)}</div>
             ${mode === 'register' ? '<div class="login-foot">สมัครแล้วต้องรอแอดมินอนุมัติก่อนใช้งาน<br>(คนแรกที่สมัครจะเป็นแอดมินอัตโนมัติ)</div>' : ''}
-            <div class="login-foot"><a id="lfApi">${url ? 'ตั้งค่าเซิร์ฟเวอร์' : '⚠️ ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์ — แตะเพื่อตั้งค่า'}</a></div>
+            ${url ? '' : '<div class="login-foot"><a id="lfApi">⚠️ ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์ — แตะเพื่อตั้งค่า</a></div>'}
           </div>`;
           el.classList.add('on');
           el.querySelectorAll('.seg button').forEach(b => b.onclick = () => { mode = b.dataset.m; msg = ''; render(); });
-          el.querySelector('#lfApi').onclick = () => {
+          if (el.querySelector('#lfApi')) el.querySelector('#lfApi').onclick = () => {
             const v = prompt('วาง URL ของ Apps Script Web App (ลงท้ายด้วย /exec)', POS.apiUrl());
             if (v !== null) { if (v.trim()) LS.set('pos_api_url', v.trim()); else LS.del('pos_api_url'); render(); }
           };

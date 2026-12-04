@@ -230,3 +230,9 @@
 - หน้าแรก `p-home`: ค้นหา (เมนู คำสั่ง สินค้า คลัง พนักงาน + "ค้นหาสมาชิก") ↑↓ Enter, กด "/" ที่ไหนก็ได้ · ใช้ล่าสุด localStorage `pos_admin_recent` · การ์ดทางลัด
 - เพิ่มคำสั่งค้นหาได้ที่ `searchIdx()`
 - (v1.55) หน้าล็อกอินไม่มีลิงก์ตั้งค่าเซิร์ฟเวอร์แล้ว (ยกเว้นเครื่องที่ไม่มี URL เลย) · ย้ายไป ตั้งค่า → #srvSec (srvSet/srvReset, มาสเตอร์) · ค้นหาคำว่า 'เซิร์ฟเวอร์' ได้
+
+### โปรไฟล์ของฉัน + เปลี่ยน PIN (v1.56)
+- Users เพิ่มคอลัมน์ email,title_th,title_en,first_th,last_th,first_en,last_en,phone,license_no,birth_date,gender,national_id,profile_updated_at (setup_ok_n13)
+- USER_ACTIONS: getMyProfile, saveMyProfile (แก้ display_name ได้ด้วย), changeMyPin (ต้องใส่ PIN เดิม, ผิด 5 ครั้งล็อก 5 นาที)
+- หน้าต่าง POS.openProfile() ใน api.js (ใช้ได้ทั้งสองหน้า): หน้าขาย → เมนู "👤 โปรไฟล์ของฉัน" · หลังบ้าน → เมนูซ้าย / กดชื่อมุมขวาบน / ค้นหา "โปรไฟล์"
+- ข้อมูลโปรไฟล์ยังไม่ส่งไปให้แอดมินดู (getAdminData ใช้ publicUser_)

@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.55">
+<link rel="stylesheet" href="styles.css?v=1.56">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -239,7 +239,7 @@ header.top{position:sticky;top:0;z-index:40}
 </style></head><body class="adm">
 <header class="top">
   <div class="lg"><button class="hamb" id="hamb" title="เมนู" aria-label="เมนู">☰</button><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
-  <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
+  <div class="who"><span id="whoName" onclick="POS.openProfile()" style="cursor:pointer" title="โปรไฟล์ของฉัน"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
 </header>
 <div id="sideOv"></div>
 <nav id="side" aria-label="เมนูหลัก">
@@ -261,6 +261,7 @@ header.top{position:sticky;top:0;z-index:40}
   <div class="gl">ระบบ</div>
   <a class="mi" data-go="log"><span class="ic">🕘</span>ประวัติ</a>
   <a class="mi" data-go="set" id="sideSet" style="display:none"><span class="ic">⚙️</span>ตั้งค่า</a>
+  <a class="mi" onclick="sideOpen(false);POS.openProfile()"><span class="ic">👤</span>โปรไฟล์ของฉัน / เปลี่ยน PIN</a>
 </nav>
 <div class="tabs" id="tabs">
   <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
@@ -409,13 +410,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.55"></script>
+<script src="version.js?v=1.56"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.55"></script>
-<script src="api.js?v=1.55"></script>
-<script src="requisition.js?v=1.55"></script>
-<script src="stockcount.js?v=1.55"></script>
-<script src="receipt.js?v=1.55"></script>
+<script src="config.js?v=1.56"></script>
+<script src="api.js?v=1.56"></script>
+<script src="requisition.js?v=1.56"></script>
+<script src="stockcount.js?v=1.56"></script>
+<script src="receipt.js?v=1.56"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2227,6 +2228,7 @@ function searchIdx() {
     ['c:whcode', '🔑', 'รหัสอนุญาตเปลี่ยนคลัง', 'ตั้งค่า', 'คำสั่ง', 'code รหัส', after('set', scrollTo_('whCodeBox'))],
     ['c:line', '🟢', 'เชื่อมต่อ LINE Shopping', 'ตั้งค่า', 'คำสั่ง', 'line shopping api', after('set', scrollTo_('lineBox'))],
     ['c:srv', '🔌', 'ตั้งค่าเซิร์ฟเวอร์ (URL)', 'ตั้งค่า · เครื่องนี้', 'คำสั่ง', 'server api url exec', after('set', scrollTo_('srvSec'))]);
+  M.push(['c:prof', '👤', 'โปรไฟล์ของฉัน / เปลี่ยน PIN', 'ข้อมูลส่วนตัว รหัสผ่าน', 'คำสั่ง', 'profile password pin รหัส', () => { recentAdd('c:prof'); POS.openProfile(); }]);
   M.push(['c:update', '🔄', 'อัปเดตระบบเป็นเวอร์ชันล่าสุด', 'v' + ((window.APP_VERSION || {}).version || ''), 'คำสั่ง', 'update version', () => POS.updateSystem()]);
   const items = M.map(([key, ic, t, sub, ty, kw, run]) => ({ key, ic, t, sub, ty, kw, run }));
   (D.products || []).forEach(p => items.push({ key: 'p:' + p.product_id, ic: '📦', t: p.name, sub: [p.sku, p.category, p.active ? '' : 'ปิดขาย'].filter(Boolean).join(' · '), ty: 'สินค้า', kw: [p.sku, p.category, p.subcategory].join(' '), run: after('prod', () => editProduct(p.product_id)) }));
