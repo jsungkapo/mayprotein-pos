@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.54">
+<link rel="stylesheet" href="styles.css?v=1.55">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -409,13 +409,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.54"></script>
+<script src="version.js?v=1.55"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.54"></script>
-<script src="api.js?v=1.54"></script>
-<script src="requisition.js?v=1.54"></script>
-<script src="stockcount.js?v=1.54"></script>
-<script src="receipt.js?v=1.54"></script>
+<script src="config.js?v=1.55"></script>
+<script src="api.js?v=1.55"></script>
+<script src="requisition.js?v=1.55"></script>
+<script src="stockcount.js?v=1.55"></script>
+<script src="receipt.js?v=1.55"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1991,7 +1991,23 @@ function versionHtml() {
     <button class="btn line" onclick="POS.bugReport()">🐞 แจ้งปัญหา (Bug report)</button>
     <h4 style="margin-top:16px"><span>รายงานปัญหาที่ได้รับ</span><a onclick="loadBugs()">↻ รีเฟรช</a></h4>
     <select id="bugF" onchange="renderBugs()" style="margin-bottom:8px"><option value="open">ยังไม่เสร็จ (ใหม่ + กำลังแก้)</option><option value="">ทั้งหมด</option>${BUG_ST.map(x => `<option>${x}</option>`).join('')}</select>
-    <div id="bugList"><div class="empty">-</div></div></div>`;
+    <div id="bugList"><div class="empty">-</div></div></div>
+    <div class="sec" id="srvSec"><h4>🔌 เซิร์ฟเวอร์ (เครื่องนี้)</h4>
+      <div class="hint" style="word-break:break-all">${esc(POS.apiUrl() || '-')}</div>
+      <div class="hint">${localStorage.getItem('pos_api_url') ? '⚠️ เครื่องนี้ใช้ URL ที่ตั้งเอง (ไม่ใช่ค่ามาตรฐาน)' : 'ใช้ค่ามาตรฐานของระบบ'} · เปลี่ยนเฉพาะเครื่องนี้ ไม่กระทบเครื่องอื่น</div>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm line" onclick="srvSet()">✏️ เปลี่ยน URL</button>${localStorage.getItem('pos_api_url') ? '<button class="btn sm line" onclick="srvReset()">↺ กลับค่ามาตรฐาน</button>' : ''}</div></div>`;
+}
+/** ตั้งค่าเซิร์ฟเวอร์ (ย้ายมาจากหน้าล็อกอิน · มาสเตอร์เท่านั้น) */
+async function srvSet() {
+  const v = prompt('วาง URL ของ Apps Script Web App (ลงท้ายด้วย /exec)', POS.apiUrl());
+  if (v === null) return;
+  if (v.trim() && !/^https:\/\/.+\/exec$/.test(v.trim()) && !await confirmBox('URL ดูไม่ถูกต้อง', 'ปกติต้องขึ้นต้น https:// และลงท้ายด้วย /exec — ใช้ค่านี้ต่อไหม?', 'ใช้ต่อ')) return;
+  if (v.trim()) localStorage.setItem('pos_api_url', v.trim()); else localStorage.removeItem('pos_api_url');
+  POS.toast('บันทึกแล้ว — กำลังโหลดใหม่'); setTimeout(() => location.reload(), 600);
+}
+async function srvReset() {
+  if (!await confirmBox('กลับค่ามาตรฐาน', 'ให้เครื่องนี้ใช้เซิร์ฟเวอร์ตามค่ามาตรฐานของระบบ?', 'ตกลง')) return;
+  localStorage.removeItem('pos_api_url'); location.reload();
 }
 
 /* ---------- รายงานปัญหา (มาสเตอร์) ---------- */
@@ -2209,7 +2225,8 @@ function searchIdx() {
     ['t:set', '⚙️', 'ตั้งค่า', 'บริษัท ใบเสร็จ ระบบ', 'เมนู', 'setting', () => go('set')],
     ['c:shop', '🏢', 'บริษัท / ใบเสร็จ / โลโก้ / QR', 'ตั้งค่า', 'คำสั่ง', 'shop company receipt logo qr a5', after('set', scrollTo_('setBox'))],
     ['c:whcode', '🔑', 'รหัสอนุญาตเปลี่ยนคลัง', 'ตั้งค่า', 'คำสั่ง', 'code รหัส', after('set', scrollTo_('whCodeBox'))],
-    ['c:line', '🟢', 'เชื่อมต่อ LINE Shopping', 'ตั้งค่า', 'คำสั่ง', 'line shopping api', after('set', scrollTo_('lineBox'))]);
+    ['c:line', '🟢', 'เชื่อมต่อ LINE Shopping', 'ตั้งค่า', 'คำสั่ง', 'line shopping api', after('set', scrollTo_('lineBox'))],
+    ['c:srv', '🔌', 'ตั้งค่าเซิร์ฟเวอร์ (URL)', 'ตั้งค่า · เครื่องนี้', 'คำสั่ง', 'server api url exec', after('set', scrollTo_('srvSec'))]);
   M.push(['c:update', '🔄', 'อัปเดตระบบเป็นเวอร์ชันล่าสุด', 'v' + ((window.APP_VERSION || {}).version || ''), 'คำสั่ง', 'update version', () => POS.updateSystem()]);
   const items = M.map(([key, ic, t, sub, ty, kw, run]) => ({ key, ic, t, sub, ty, kw, run }));
   (D.products || []).forEach(p => items.push({ key: 'p:' + p.product_id, ic: '📦', t: p.name, sub: [p.sku, p.category, p.active ? '' : 'ปิดขาย'].filter(Boolean).join(' · '), ty: 'สินค้า', kw: [p.sku, p.category, p.subcategory].join(' '), run: after('prod', () => editProduct(p.product_id)) }));
