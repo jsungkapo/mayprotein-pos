@@ -245,3 +245,13 @@
 - (v1.58) แท็บ ตั้งค่า เข้าได้ทุกสิทธิ์: กล่อง #myBox (แก้ข้อมูลส่วนตัว / เปลี่ยน PIN) · ส่วนระบบอยู่ใน #sysSet แสดงเฉพาะมาสเตอร์ · เอาเมนู "โปรไฟล์ของฉัน" ออกจากเมนูซ้าย
 - แก้ปุ่ม ✕ ปิดเมนูซ้ายกดไม่ติดบน iOS แบบติดตั้งเป็นแอป (ปุ่มอยู่ใต้แถบสถานะ) → เมนูเว้นขอบบน safe-area + ปุ่มใหญ่ 44px
 - (v1.60) แท็บสต็อก: ประวัติรับเข้าย้ายไปหน้าต่าง #mGrH (ปุ่ม 📋 ประวัติรับเข้า + จำนวนใบ, ค้นหา #grQ, แสดง 60 ใบล่าสุด) · เอากล่อง 'ใบเบิกแบบเดิม' ออก (โค้ด loadReqs/renderReqs ยังอยู่แต่ไม่มีที่เรียก) · ปรับสต็อกรายการเดียว (#stAdjBox) เห็นเฉพาะมาสเตอร์ + addStock เป็น MASTER_ACTIONS
+
+### หน้าสมาชิกฝั่งลูกค้าบน LINE — เฟส 1 (v1.61)
+- ไฟล์ `member.html` (หน้าเดี่ยว ใช้ config.js) เปิดผ่าน LIFF: https://liff.line.me/<liff_id> · Endpoint URL ของ LIFF = .../member.html · scope openid, profile
+- ตั้งค่า (มาสเตอร์ → สมาชิก → ตั้งค่าสมาชิก): `liff_id`, `line_login_channel_id` (ไม่ใช่รหัสลับ)
+- PUBLIC_ACTIONS: mbConfig, mbMe, mbLink, mbRegister, mbUnlink — ทุกคำขอส่ง id_token → `lineVerify_` ตรวจที่ https://api.line.me/oauth2/v2.1/verify (cache 5 นาที) ได้ sub = LINE uid
+- Members เพิ่มคอลัมน์ line_uid, line_name, line_linked_at (setup_ok_n14) · cleanMember_ ส่ง line_linked/line_name (ไม่ส่ง uid)
+- เชื่อมบัญชี: เบอร์ + วันเกิด (เทียบ วัน/เดือน) · ผิด 5 ครั้ง/15 นาที ล็อก (ต่อ uid และต่อเบอร์) · สมาชิกไม่มีวันเกิด → ให้ร้านเพิ่มก่อน · ไม่พบเบอร์ → สมัครใหม่ (mbRegister ใช้ saveMember_ แท็ก "สมัครผ่าน LINE")
+- หลังบ้าน: รายละเอียดสมาชิกแสดงสถานะ LINE + ยกเลิกการเชื่อม (unlinkMemberLine, แอดมิน)
+- ทดสอบ: localhost/member.html?dev=<uid> + mock ตอบ verify (ของจริงตรวจกับ LINE เสมอ)
+- เฟสต่อไป: ข่าว/โปรโมชั่น, รางวัล, แลกออนไลน์/ที่ร้าน (QR หมุน + สแกนที่หน้าขาย), แจ้งเตือน LINE
