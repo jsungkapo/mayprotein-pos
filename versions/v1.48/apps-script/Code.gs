@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.45'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.48'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -23,7 +23,7 @@ const SCHEMA = {
   Purchases: ['gr_id', 'created_at', 'doc_date', 'warehouse_id', 'supplier', 'bill_no', 'bill_date', 'subtotal', 'discount', 'vat', 'total', 'note', 'bill_file', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   Lots: ['lot_id', 'item_id', 'lot_no', 'exp_date', 'note', 'status', 'created_at', 'created_by', 'source'],
   Shops: ['shop_id', 'label', 'active', 'sort', 'data_json', 'created_at'],
-  Warehouses: ['warehouse_id', 'name', 'type', 'note', 'active', 'sort', 'created_at', 'shop_id'],
+  Warehouses: ['warehouse_id', 'name', 'type', 'note', 'active', 'sort', 'created_at', 'shop_id', 'pos_sell'],
   Stock: ['warehouse_id', 'item_id', 'qty', 'updated_at'],
   Transfers: ['transfer_id', 'created_at', 'doc_date', 'from_wh', 'to_wh', 'status', 'note', 'created_by', 'received_at', 'received_by', 'receive_note', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   StockCounts: ['count_id', 'datetime', 'note', 'staff', 'checked', 'matched', 'short_items', 'short_qty', 'over_items', 'over_qty', 'not_counted', 'items_json', 'warehouse_id'],
@@ -175,7 +175,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n11')) return;
+  if (cache.get('setup_ok_n12')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -199,13 +199,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n11')) return;
+    if (cache.get('setup_ok_n12')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n11', '1', 21600);
+    cache.put('setup_ok_n12', '1', 21600);
   });
 }
 
@@ -786,6 +786,16 @@ function createSale_(p, user) {
     const soldAt = saleTime_(p);
     const billId = newBillId_(sales, soldAt);
 
+    // คลังที่ปิดไม่ให้หน้าขายเลือก → ขายไม่ได้ (บิลออฟไลน์ที่ขายไปแล้วรับไว้)
+    if (!p.offline && !(loadWarehouses_().filter(function (w) { return w.warehouse_id === wh; })[0] || {}).pos_sell) throw new Error(whName_(wh) + ' ไม่เปิดให้ขายจากหน้าขาย — เลือกคลังใหม่ที่เมนู ☰');
+    // สต็อกในคลังที่ขายต้องพอ (บิลออฟไลน์ที่ขายไปแล้วจริง ส่งขึ้นทีหลัง → รับไว้แม้ติดลบ)
+    if (!p.offline) {
+      const need = {};
+      deductions.forEach(function (d) { need[d[0]] = (need[d[0]] || 0) + d[1]; });
+      const short = Object.keys(need).filter(function (id) { return whQty_(idx, wh, id) < need[id]; });
+      if (short.length) throw new Error('สต็อกใน' + whName_(wh) + 'ไม่พอ: ' + short.map(function (id) { return (idx[id] ? idx[id].name : id) + ' (เหลือ ' + Math.max(0, whQty_(idx, wh, id)) + ' ต้องการ ' + need[id] + ')'; }).join(', '));
+    }
+
     // รูปสลิป (ถ้ามี) — บันทึกก่อนตัดสต็อก ถ้าบันทึกรูปไม่ได้จะไม่ขาย
     let slipUrl = '';
     if (p.slip_data) {
@@ -802,7 +812,13 @@ function createSale_(p, user) {
       bill_id: billId, datetime: soldAt, event_name: str_(p.event_name), subtotal: subtotal,
       discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total,
       payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh,
-      shop_id: (loadWarehouses_().filter(function (w) { return w.warehouse_id === wh; })[0] || {}).shop_id || ''
+      // บริษัทที่ออกบิล: ที่เครื่องเลือก (ถ้าใช้ได้) ไม่งั้นใช้บริษัทเดิมของคลัง (เครื่องรุ่นเก่า)
+      shop_id: (function () {
+        const want = str_(p.shop_id), act = loadShops_().filter(function (x) { return x.active; });
+        if (want && act.some(function (x) { return x.shop_id === want; })) return want;
+        const legacy = (loadWarehouses_().filter(function (w) { return w.warehouse_id === wh; })[0] || {}).shop_id || '';
+        return legacy || (act[0] || {}).shop_id || '';
+      })()
     };
     if (mem.member) {
       Object.assign(bill, { member_id: mem.member.member_id, member_name: mem.member.name, member_discount_pct: mem.member_discount_pct, member_discount_amount: mem.member_discount_amount,
@@ -1479,7 +1495,8 @@ let WH_MEMO = null; // อ่านชีตคลังครั้งเดี
 function loadWarehouses_() {
   if (WH_MEMO) return WH_MEMO;
   return WH_MEMO = readTable_('Warehouses').map(function (r) {
-    return { warehouse_id: str_(r.warehouse_id), name: str_(r.name), type: str_(r.type) || 'other', note: str_(r.note), active: bool_(r.active), sort: num_(r.sort), shop_id: str_(r.shop_id) };
+    return { warehouse_id: str_(r.warehouse_id), name: str_(r.name), type: str_(r.type) || 'other', note: str_(r.note), active: bool_(r.active), sort: num_(r.sort), shop_id: str_(r.shop_id),
+      pos_sell: str_(r.pos_sell) === '' ? true : bool_(r.pos_sell) };   // หน้าขาย (POS) เลือกขายจากคลังนี้ได้ไหม (ค่าเดิม = ได้)
   }).sort(function (a, b) { return a.sort - b.sort || (a.warehouse_id < b.warehouse_id ? -1 : 1); });
 }
 function defaultWarehouse_(list) {
@@ -1556,6 +1573,7 @@ function saveWarehouse_(p, user) {
         if (readTable_('Transfers').some(function (t) { return str_(t.status) === 'sent' && (str_(t.from_wh) === id || str_(t.to_wh) === id); })) throw new Error('มีใบย้ายที่ยังไม่รับของของคลังนี้');
       }
       const obj = { name: name, type: type, note: str_(p.note), active: active, sort: p.sort === undefined ? old.sort : num_(p.sort) };
+      if (p.pos_sell !== undefined) obj.pos_sell = !!p.pos_sell;
       if (p.shop_id !== undefined) obj.shop_id = validShop_(p.shop_id);
       updateRow_('Warehouses', old._row, obj);
       const d = diff_(old, obj);
@@ -1563,7 +1581,7 @@ function saveWarehouse_(p, user) {
     } else {
       id = nextId_(rows, 'warehouse_id', 'W', 2);
       const maxSort = rows.reduce(function (m, r) { return Math.max(m, num_(r.sort)); }, 0);
-      appendRow_('Warehouses', { warehouse_id: id, name: name, type: type, note: str_(p.note), active: true, sort: maxSort + 1, created_at: now_(), shop_id: validShop_(p.shop_id) });
+      appendRow_('Warehouses', { warehouse_id: id, name: name, type: type, note: str_(p.note), active: true, sort: maxSort + 1, created_at: now_(), shop_id: validShop_(p.shop_id), pos_sell: p.pos_sell !== false });
       log_(user, 'เพิ่ม', 'คลัง', id, name, WH_TYPES[type]);
     }
     if (p.make_default) {
@@ -1901,7 +1919,9 @@ function logWhChange_(p, user) {
       if (r) updateRow_('WhCodes', r._row, { from_wh: from, to_wh: to });
     });
   }
-  log_(user, 'เปลี่ยนคลัง', 'จุดขาย', to, whName_(to), 'จาก ' + (whName_(from) || '-') + ' → ' + whName_(to) + (grant ? ' · รหัส ' + grant : ' · master'));
+  const shopName = function (id) { return (loadShops_().filter(function (x) { return x.shop_id === id; })[0] || {}).label || '-'; };
+  log_(user, 'เปลี่ยนคลัง', 'จุดขาย', to, whName_(to), 'คลัง ' + (whName_(from) || '-') + ' → ' + whName_(to) +
+    (str_(p.shop_to) && str_(p.shop_to) !== str_(p.shop_from) ? ' · บริษัท ' + shopName(str_(p.shop_from)) + ' → ' + shopName(str_(p.shop_to)) : '') + (grant ? ' · รหัส ' + grant : ' · master'));
   return { ok: true };
 }
 
@@ -2643,7 +2663,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n11');
+  CacheService.getScriptCache().remove('setup_ok_n12');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
