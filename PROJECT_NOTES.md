@@ -251,7 +251,8 @@
 - ตั้งค่า (มาสเตอร์ → สมาชิก → ตั้งค่าสมาชิก): `liff_id`, `line_login_channel_id` (ไม่ใช่รหัสลับ)
 - PUBLIC_ACTIONS: mbConfig, mbMe, mbLink, mbRegister, mbUnlink — ทุกคำขอส่ง id_token → `lineVerify_` ตรวจที่ https://api.line.me/oauth2/v2.1/verify (cache 5 นาที) ได้ sub = LINE uid
 - Members เพิ่มคอลัมน์ line_uid, line_name, line_linked_at (setup_ok_n14) · cleanMember_ ส่ง line_linked/line_name (ไม่ส่ง uid)
-- เชื่อมบัญชี: เบอร์ + วันเกิด (เทียบ วัน/เดือน) · ผิด 5 ครั้ง/15 นาที ล็อก (ต่อ uid และต่อเบอร์) · สมาชิกไม่มีวันเกิด → ให้ร้านเพิ่มก่อน · ไม่พบเบอร์ → สมัครใหม่ (mbRegister ใช้ saveMember_ แท็ก "สมัครผ่าน LINE")
+- (v1.62) เชื่อมบัญชีด้วยรหัส 6 หลัก (ไม่ใช้วันเกิด): mbMe ตอบ link_code (CacheService mbc_<code>/mbu_<uid>, 10 นาที) → พนักงานกรอกในข้อมูลสมาชิก: peekLineCode (ได้ชื่อ LINE ให้ถามลูกค้า) → linkMemberLine (USER_ACTIONS, ผิด 10 ครั้ง/15 นาทีต่อพนักงานล็อก, ถ้า LINE เคยผูกบัตรอื่นจะย้ายมา) · หน้าลูกค้า poll mbMe ทุก 4 วิ เปลี่ยนเป็นบัตรเอง
+- สมัครเอง (mbRegister): ชื่อ + เบอร์ (วันเกิดไม่บังคับ) · เบอร์ซ้ำ → ให้เชื่อมด้วยรหัสที่ร้าน · จำกัด 3 ครั้ง/วัน/LINE · แท็ก "สมัครผ่าน LINE"
 - หลังบ้าน: รายละเอียดสมาชิกแสดงสถานะ LINE + ยกเลิกการเชื่อม (unlinkMemberLine, แอดมิน)
 - ทดสอบ: localhost/member.html?dev=<uid> + mock ตอบ verify (ของจริงตรวจกับ LINE เสมอ)
 - เฟสต่อไป: ข่าว/โปรโมชั่น, รางวัล, แลกออนไลน์/ที่ร้าน (QR หมุน + สแกนที่หน้าขาย), แจ้งเตือน LINE

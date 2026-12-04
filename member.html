@@ -104,37 +104,41 @@ async function boot() {
 async function refresh() {
   const r = await call('mbMe');
   lineName = (r.line || {}).name || '';
-  if (r.linked) { S = r; renderCard(); } else renderLink();
+  if (r.linked) { S = r; renderCard(); } else renderLink(r);
 }
 
-/* ---------- เชื่อมบัญชี / สมัคร ---------- */
-function renderLink(prefill, msg) {
+/* ---------- เชื่อมบัญชี: รหัส 6 หลัก ให้พนักงานกรอก ---------- */
+let pollT = null, tickT = null, code = '', codeExp = 0;
+function stopPoll() { clearInterval(pollT); clearInterval(tickT); pollT = tickT = null; }
+function renderLink(r) {
+  stopPoll();
+  code = r.link_code; codeExp = Date.now() + (r.code_ttl || 600) * 1000;
   $('app').innerHTML = `<div class="logo">M</div>
     <h1 class="center">เชื่อมบัตรสมาชิกกับ LINE</h1>
     <p class="center muted" style="margin:6px 0 16px">ทำครั้งเดียว ครั้งต่อไปเปิดจาก LINE แล้วเห็นแต้มทันที</p>
-    <form class="box" id="fLink">
-      ${lineName ? `<div class="hint" style="margin:0 0 4px">เข้าสู่ระบบ LINE แล้ว: <b>${esc(lineName)}</b></div>` : ''}
-      <label for="lkPhone">เบอร์โทรที่ใช้สมัครสมาชิกที่ร้าน</label>
-      <input id="lkPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08x-xxx-xxxx" value="${esc((prefill || {}).phone || '')}" required>
-      <label for="lkBday">วันเกิด (ใช้ยืนยันตัวตน)</label>
-      <input id="lkBday" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${esc((prefill || {}).birthday || '')}" required>
-      <div class="hint">ข้อมูลต้องตรงกับที่ร้านบันทึกไว้ · ถ้ายังไม่เคยเป็นสมาชิก ระบบจะให้สมัครใหม่</div>
-      <div id="lkErr" class="err ${msg ? '' : 'hide'}">${esc(msg || '')}</div>
-      <button class="btn" id="lkGo" style="margin-top:16px">เชื่อมบัญชี</button>
-    </form>
-    <p class="center"><button class="lnk" id="lkNew" type="button">ยังไม่เป็นสมาชิก? สมัครใหม่</button></p>
-    <p class="center hint">ใส่ไม่ผ่าน? ให้พนักงานที่ร้านช่วยเพิ่มวันเกิดในข้อมูลสมาชิกของคุณ</p>`;
-  $('lkNew').onclick = () => renderRegister({ phone: $('lkPhone').value, birthday: $('lkBday').value });
-  $('fLink').onsubmit = async e => {
-    e.preventDefault();
-    const b = $('lkGo'), phone = $('lkPhone').value, birthday = $('lkBday').value;
-    b.disabled = true; b.textContent = 'กำลังตรวจสอบ…'; $('lkErr').classList.add('hide');
-    try {
-      const r = await call('mbLink', { phone, birthday });
-      if (!r.found) return renderRegister({ phone, birthday }, 'ไม่พบเบอร์นี้ในระบบสมาชิก — สมัครใหม่ได้เลย');
-      S = r; renderCard('เชื่อมบัญชีเรียบร้อย');
-    } catch (err) { $('lkErr').textContent = err.message; $('lkErr').classList.remove('hide'); b.disabled = false; b.textContent = 'เชื่อมบัญชี'; }
+    <div class="box center">
+      ${lineName ? `<div class="hint" style="margin:0 0 6px">เข้าสู่ระบบ LINE แล้ว: <b>${esc(lineName)}</b></div>` : ''}
+      <div style="font-weight:700">แจ้งรหัสนี้กับพนักงานที่ร้าน</div>
+      <div id="code" style="font-size:46px;font-weight:800;letter-spacing:8px;color:var(--pink-d);margin:6px 0" aria-live="polite">${esc(code.slice(0, 3) + ' ' + code.slice(3))}</div>
+      <div class="hint" style="margin:0" id="ttl"></div>
+      <div class="hint">พนักงานกรอกรหัสในข้อมูลสมาชิกของคุณ แล้วหน้านี้จะเปลี่ยนเป็นบัตรสมาชิกเอง</div>
+    </div>
+    <p class="center" style="margin-top:18px"><button class="btn line" id="lkNew" type="button">ยังไม่เป็นสมาชิก? สมัครเองเลย</button></p>
+    <p class="center hint">ไม่ต้องใช้วันเกิดหรือข้อมูลส่วนตัว — พนักงานยืนยันตัวตนที่ร้าน</p>`;
+  $('lkNew').onclick = () => { stopPoll(); renderRegister(); };
+  const tick = () => {
+    const left = Math.max(0, Math.round((codeExp - Date.now()) / 1000));
+    $('ttl').textContent = left ? `ใช้ได้อีก ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} นาที` : 'รหัสหมดอายุ — กำลังขอรหัสใหม่…';
   };
+  tick(); tickT = setInterval(tick, 1000);
+  pollT = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const x = await call('mbMe');
+      if (x.linked) { stopPoll(); S = x; renderCard('เชื่อมบัญชีเรียบร้อย'); }
+      else if (x.link_code !== code) renderLink(x);
+    } catch (e) { /* ลองใหม่รอบหน้า */ }
+  }, 4000);
 }
 function renderRegister(prefill, note) {
   prefill = prefill || {};
@@ -144,21 +148,21 @@ function renderRegister(prefill, note) {
     <form class="box" id="fReg">
       <label for="rgName">ชื่อ-นามสกุล</label><input id="rgName" autocomplete="name" value="${esc(lineName)}" required>
       <label for="rgPhone">เบอร์โทร</label><input id="rgPhone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(prefill.phone || '')}" required>
-      <label for="rgBday">วันเกิด</label><input id="rgBday" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${esc(prefill.birthday || '')}" required>
-      <div class="hint">ใช้เบอร์นี้สะสมแต้มที่ร้าน · วันเกิดใช้ยืนยันตัวตนและรับสิทธิพิเศษเดือนเกิด</div>
+      <label for="rgBday">วันเกิด <span class="muted" style="font-weight:400">(ไม่บังคับ · รับสิทธิพิเศษเดือนเกิด)</span></label><input id="rgBday" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${esc(prefill.birthday || '')}">
+      <div class="hint">ใช้เบอร์นี้สะสมแต้มที่ร้าน</div>
       <div id="rgErr" class="err hide"></div>
       <button class="btn" id="rgGo" style="margin-top:16px">สมัครสมาชิก</button>
     </form>
-    <p class="center"><button class="lnk" id="rgBack" type="button">เป็นสมาชิกอยู่แล้ว? เชื่อมบัญชี</button></p>`;
-  $('rgBack').onclick = () => renderLink({ phone: $('rgPhone').value, birthday: $('rgBday').value });
+    <p class="center"><button class="lnk" id="rgBack" type="button">เป็นสมาชิกอยู่แล้ว? เชื่อมด้วยรหัสที่ร้าน</button></p>`;
+  $('rgBack').onclick = () => refresh().catch(e => fatal(e.message));
   $('fReg').onsubmit = async e => {
     e.preventDefault();
     const b = $('rgGo'); b.disabled = true; b.textContent = 'กำลังสมัคร…'; $('rgErr').classList.add('hide');
     try { S = await call('mbRegister', { name: $('rgName').value.trim(), phone: $('rgPhone').value, birthday: $('rgBday').value }); renderCard('สมัครสมาชิกเรียบร้อย ยินดีต้อนรับ!'); }
     catch (err) {
-      $('rgErr').innerHTML = esc(err.message) + (/เป็นสมาชิกอยู่แล้ว/.test(err.message) ? ' — <a href="#" id="rgToLink">เชื่อมบัญชีแทน</a>' : '');
+      $('rgErr').innerHTML = esc(err.message) + (/เป็นสมาชิกอยู่แล้ว/.test(err.message) ? ' — <a href="#" id="rgToLink">ดูรหัสเชื่อมบัญชี</a>' : '');
       $('rgErr').classList.remove('hide'); b.disabled = false; b.textContent = 'สมัครสมาชิก';
-      const l = $('rgToLink'); if (l) l.onclick = ev => { ev.preventDefault(); renderLink({ phone: $('rgPhone').value, birthday: $('rgBday').value }); };
+      const l = $('rgToLink'); if (l) l.onclick = ev => { ev.preventDefault(); refresh().catch(e => fatal(e.message)); };
     }
   };
 }
@@ -196,7 +200,7 @@ function renderCard(flash) {
   $('reload').onclick = async () => { $('reload').disabled = true; try { await refresh(); } catch (e) { alert(e.message); } };
   $('unlink').onclick = async () => {
     if (!confirm('ยกเลิกการเชื่อม LINE กับบัตรสมาชิกนี้? (แต้มยังอยู่ครบ เชื่อมใหม่ได้ทุกเมื่อ)')) return;
-    try { await call('mbUnlink'); S = null; renderLink(null); } catch (e) { alert(e.message); }
+    try { await call('mbUnlink'); S = null; await refresh(); } catch (e) { alert(e.message); }
   };
 }
 function thDate(s) {

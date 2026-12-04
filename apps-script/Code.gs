@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.61'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.62'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -99,8 +99,8 @@ function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbLink: mbLink_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_ };
+const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
   stockSummary: stockSummary_,
   saveOrder: saveOrder_,
@@ -2160,7 +2160,7 @@ function pointsLog_(memberId, billId, type, pts, balance, note, user) {
 }
 /* ---------- หน้าสมาชิกฝั่งลูกค้า (เปิดใน LINE ผ่าน LIFF) ----------
  * ทุกคำขอแนบ id_token ของ LINE → ตรวจกับ LINE (oauth2/v2.1/verify) ได้ sub = LINE user id ที่ปลอมไม่ได้
- * เชื่อมบัญชี: เบอร์โทร + วันเกิด (วัน/เดือน) ต้องตรงกับข้อมูลสมาชิก · ผิดหลายครั้งล็อกชั่วคราว */
+ * เชื่อมบัญชี: ลูกค้าเห็นรหัส 6 หลักในหน้า LINE → บอกพนักงาน → พนักงานกรอกในข้อมูลสมาชิก (เห็นตัวลูกค้าจริง) */
 const MB_SYS_USER = { user_id: '', username: 'line', display_name: 'LINE (ลูกค้า)' };
 function mbConfig_() {
   const st = settingsMap_();
@@ -2200,46 +2200,68 @@ function mbCard_(r) {
     log: log
   };
 }
+/** รหัสเชื่อมบัญชี 6 หลัก (อายุ 10 นาที) — ลูกค้าบอกพนักงาน → พนักงานกรอกในข้อมูลสมาชิกเพื่อเชื่อม */
+const MB_CODE_TTL = 600;
+function mbLinkCode_(who) {
+  const c = CacheService.getScriptCache();
+  let code = c.get('mbu_' + who.uid);
+  if (code && c.get('mbc_' + code)) return code;
+  for (let k = 0; k < 20; k++) {
+    code = String(100000 + Math.floor(Math.random() * 900000));
+    if (!c.get('mbc_' + code)) break;
+  }
+  c.put('mbc_' + code, JSON.stringify({ uid: who.uid, name: who.name }), MB_CODE_TTL);
+  c.put('mbu_' + who.uid, code, MB_CODE_TTL);
+  return code;
+}
 function mbMe_(p) {
   const who = lineVerify_(p.id_token);
   const r = memberByUid_(who.uid);
-  if (!r) return { linked: false, line: { name: who.name, picture: who.picture } };
+  if (!r) return { linked: false, line: { name: who.name, picture: who.picture }, link_code: mbLinkCode_(who), code_ttl: MB_CODE_TTL };
   return Object.assign({ linked: true, line: { name: who.name, picture: who.picture } }, mbCard_(r));
 }
-function mbFail_(keys) {
-  const c = CacheService.getScriptCache();
-  keys.forEach(function (k) { c.put(k, String(num_(c.get(k)) + 1), 15 * 60); });
+function codeKeyFail_(user) { return 'mbcf_' + str_(user.user_id || user.username); }
+function readLinkCode_(code, user) {
+  const c = CacheService.getScriptCache(), fk = codeKeyFail_(user);
+  if (num_(c.get(fk)) >= 10) throw new Error('กรอกรหัสผิดหลายครั้ง กรุณารอ 15 นาที');
+  code = str_(code).replace(/\D/g, '');
+  const hit = code.length === 6 ? c.get('mbc_' + code) : null;
+  if (!hit) { c.put(fk, String(num_(c.get(fk)) + 1), 15 * 60); throw new Error('รหัสไม่ถูกต้องหรือหมดอายุ ให้ลูกค้าเปิดหน้าสมาชิกใน LINE ใหม่เพื่อรับรหัสล่าสุด'); }
+  return { code: code, who: JSON.parse(hit) };
 }
-function mbLink_(p) {
-  const who = lineVerify_(p.id_token);
-  const phone = normPhone_(p.phone), bd = str_(p.birthday);
-  if (phone.length < 9 || phone.length > 10) throw new Error('เบอร์โทรไม่ถูกต้อง');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(bd)) throw new Error('กรุณาใส่วันเกิด');
-  const c = CacheService.getScriptCache(), kU = 'mbf_u_' + who.uid, kP = 'mbf_p_' + phone;
-  if (num_(c.get(kU)) >= 5 || num_(c.get(kP)) >= 5) throw new Error('ลองหลายครั้งเกินไป กรุณารอ 15 นาที หรือให้พนักงานที่ร้านช่วยเชื่อมบัญชี');
+/** พนักงาน: ตรวจรหัส → ได้ชื่อ LINE ไว้ยืนยันกับลูกค้า */
+function peekLineCode_(p, user) {
+  const x = readLinkCode_(p.code, user);
+  const r = memberByUid_(x.who.uid);
+  return { line_name: x.who.name, already: r ? { member_id: str_(r.member_id), name: str_(r.name) } : null };
+}
+/** พนักงาน: เชื่อม LINE (จากรหัส) เข้ากับสมาชิก */
+function linkMemberLine_(p, user) {
   return withLock_(function () {
-    if (memberByUid_(who.uid)) throw new Error('LINE นี้เชื่อมกับบัตรสมาชิกอยู่แล้ว');
-    const r = readTable_('Members').filter(function (x) { return normPhone_(x.phone) === phone && (x.active === '' || x.active === undefined || bool_(x.active)); })[0];
-    if (!r) return { found: false };   // ไม่มีเบอร์นี้ → ให้สมัครใหม่
-    const have = dateStr_(r.birthday) || str_(r.birthday);
-    if (!have) throw new Error('บัตรสมาชิกนี้ยังไม่มีวันเกิดในระบบ กรุณาให้พนักงานที่ร้านเพิ่มวันเกิด แล้วลองใหม่');
-    if (have.slice(5, 10) !== bd.slice(5, 10)) { mbFail_([kU, kP]); throw new Error('เบอร์โทรหรือวันเกิดไม่ตรงกับข้อมูลสมาชิก'); }
-    if (str_(r.line_uid) && str_(r.line_uid) !== who.uid) throw new Error('บัตรสมาชิกนี้เชื่อมกับ LINE อื่นอยู่แล้ว กรุณาติดต่อร้าน');
-    updateRow_('Members', r._row, { line_uid: who.uid, line_name: who.name, line_linked_at: now_() });
-    c.remove(kU); c.remove(kP);
-    log_(MB_SYS_USER, 'เชื่อม LINE', 'สมาชิก', str_(r.member_id), str_(r.name), 'LINE: ' + who.name);
-    return Object.assign({ found: true, linked: true }, mbCard_(Object.assign({}, r, { line_uid: who.uid })));
+    const x = readLinkCode_(p.code, user);
+    const rows = readTable_('Members');
+    const r = rows.filter(function (m) { return str_(m.member_id) === str_(p.member_id); })[0];
+    if (!r) throw new Error('ไม่พบสมาชิก');
+    const other = rows.filter(function (m) { return str_(m.line_uid) === x.who.uid && str_(m.member_id) !== str_(r.member_id); })[0];
+    if (other) updateRow_('Members', other._row, { line_uid: '', line_name: '', line_linked_at: '' });   // ย้ายจากบัตรเดิม
+    const patch = { line_uid: x.who.uid, line_name: x.who.name, line_linked_at: now_() };
+    updateRow_('Members', r._row, patch);
+    const c = CacheService.getScriptCache(); c.remove('mbc_' + x.code); c.remove('mbu_' + x.who.uid); c.remove(codeKeyFail_(user));
+    log_(user, 'เชื่อม LINE', 'สมาชิก', str_(r.member_id), str_(r.name), 'LINE: ' + x.who.name + (other ? ' (ย้ายจาก ' + str_(other.member_id) + ')' : ''));
+    return { member: cleanMember_(Object.assign({}, r, patch)) };
   });
 }
 function mbRegister_(p) {
   const who = lineVerify_(p.id_token);
   if (memberByUid_(who.uid)) throw new Error('LINE นี้เชื่อมกับบัตรสมาชิกอยู่แล้ว');
   const bd = str_(p.birthday);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(bd) || bd > today_()) throw new Error('กรุณาใส่วันเกิด');
+  if (bd && (!/^\d{4}-\d{2}-\d{2}$/.test(bd) || bd > today_())) throw new Error('วันเกิดไม่ถูกต้อง');
   const c = CacheService.getScriptCache(), kR = 'mbr_' + who.uid;
   if (num_(c.get(kR)) >= 3) throw new Error('สมัครหลายครั้งเกินไป กรุณาติดต่อร้าน');
-  mbFail_([kR]);
-  const res = saveMember_({ name: p.name, phone: p.phone, birthday: bd, line_id: '', tags: 'สมัครผ่าน LINE' }, MB_SYS_USER);
+  c.put(kR, String(num_(c.get(kR)) + 1), 24 * 3600);
+  let res;
+  try { res = saveMember_({ name: p.name, phone: p.phone, birthday: bd, line_id: '', tags: 'สมัครผ่าน LINE' }, MB_SYS_USER); }
+  catch (e) { if (/เป็นสมาชิกอยู่แล้ว/.test(e.message)) throw new Error('เบอร์นี้เป็นสมาชิกอยู่แล้ว — ให้พนักงานที่ร้านเชื่อมบัญชีด้วยรหัส 6 หลัก'); throw e; }
   return withLock_(function () {
     const r = readTable_('Members').filter(function (x) { return str_(x.member_id) === res.member.member_id; })[0];
     updateRow_('Members', r._row, { line_uid: who.uid, line_name: who.name, line_linked_at: now_() });

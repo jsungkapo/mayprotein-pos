@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.61">
+<link rel="stylesheet" href="styles.css?v=1.62">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -418,13 +418,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.61"></script>
+<script src="version.js?v=1.62"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.61"></script>
-<script src="api.js?v=1.61"></script>
-<script src="requisition.js?v=1.61"></script>
-<script src="stockcount.js?v=1.61"></script>
-<script src="receipt.js?v=1.61"></script>
+<script src="config.js?v=1.62"></script>
+<script src="api.js?v=1.62"></script>
+<script src="requisition.js?v=1.62"></script>
+<script src="stockcount.js?v=1.62"></script>
+<script src="receipt.js?v=1.62"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1426,7 +1426,8 @@ async function openMem(id) {
       ${id ? `<div class="box" style="background:#fff6fa;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span>${esc(m.member_id)} · สมัคร ${mDmy(m.created_at)}</span>${tierPill(m.tier)}</div>
         <div class="mstat"><div><b>${m.points.toLocaleString()}</b><small>แต้ม</small></div><div><b>${money(m.total_spent)}</b><small>ยอดซื้อ ฿</small></div><div><b>${m.visits}</b><small>ครั้ง</small></div><div><b>${m.last_visit ? mDaysAgo(m.last_visit) : '-'}</b><small>วันที่แล้ว</small></div></div>
         ${next ? `<div class="hint" style="margin:6px 0 0">อีก ${money(next.min - m.total_spent)}฿ เป็น ${esc(next.name)} (ลด ${next.discount}%)</div><div class="bar"><i style="width:${Math.min(100, (m.total_spent - tiers[ti].min) / (next.min - tiers[ti].min) * 100)}%"></i></div>` : ''}
-        <div class="hint" style="margin:8px 0 0">${m.line_linked ? `🟢 เชื่อม LINE แล้ว${m.line_name ? ' (' + esc(m.line_name) + ')' : ''} · ดูแต้มเองได้ในหน้าสมาชิก${POS.isAdmin() ? ' · <a id="mfUnlink">ยกเลิกการเชื่อม</a>' : ''}` : '⚪ ยังไม่เชื่อม LINE'}</div></div>` : ''}
+        <div class="hint" style="margin:8px 0 0">${m.line_linked ? `🟢 เชื่อม LINE แล้ว${m.line_name ? ' (' + esc(m.line_name) + ')' : ''} · ลูกค้าดูแต้มเองได้${POS.isAdmin() ? ' · <a id="mfUnlink">ยกเลิกการเชื่อม</a>' : ''}` : '⚪ ยังไม่เชื่อม LINE'} · <a id="mfLink">🔗 ${m.line_linked ? 'เปลี่ยน LINE' : 'เชื่อม LINE ด้วยรหัส 6 หลัก'}</a></div>
+        <div id="mfLineBox" style="display:none;margin-top:8px"><div class="hint" style="margin:0 0 6px">ให้ลูกค้าเปิดหน้าสมาชิกใน LINE ของร้าน แล้วอ่านรหัส 6 หลักให้ฟัง</div><div class="row" style="gap:6px"><input id="mfCode" inputmode="numeric" maxlength="7" placeholder="รหัส 6 หลัก" style="font-size:20px;letter-spacing:4px"><button class="btn sm" id="mfCodeGo" style="flex:none;width:auto;padding:0 16px">ตรวจรหัส</button></div><div id="mfCodeRes"></div></div></div>` : ''}
       <label>ชื่อ *</label><input id="mf_name" value="${esc(m.name)}">
       <div class="row"><div><label>เบอร์โทร *</label><input id="mf_phone" type="tel" inputmode="tel" value="${esc(m.phone)}"></div><div><label>วันเกิด</label><input id="mf_birthday" type="date" value="${esc(m.birthday)}"></div></div>
       <label>LINE ID</label><input id="mf_line_id" value="${esc(m.line_id)}" autocapitalize="off">
@@ -1452,6 +1453,22 @@ async function openMem(id) {
         if (!id) { closeM('mSub'); return; }
         if (det) det.member = r.member; busy(b, false, 'บันทึกข้อมูล');
       } catch (e) { POS.toast(e.message, true); busy(b, false, id ? 'บันทึกข้อมูล' : 'เพิ่มสมาชิก'); }
+    };
+    if ($('mfLink')) $('mfLink').onclick = () => { $('mfLineBox').style.display = ''; $('mfCode').focus(); };
+    if ($('mfCodeGo')) $('mfCodeGo').onclick = async () => {
+      const code = $('mfCode').value.replace(/\D/g, ''), b = $('mfCodeGo');
+      if (code.length !== 6) return POS.toast('ใส่รหัส 6 หลัก', true);
+      busy(b, true);
+      try {
+        const r = await POS.call('peekLineCode', { code });
+        busy(b, false, 'ตรวจรหัส');
+        $('mfCodeRes').innerHTML = `<div class="box" style="margin-top:8px">LINE: <b>${esc(r.line_name || '-')}</b>${r.already ? `<div class="hint" style="color:var(--warn)">⚠️ LINE นี้เชื่อมกับ ${esc(r.already.name)} (${esc(r.already.member_id)}) อยู่ — ถ้ายืนยันจะย้ายมาบัตรนี้</div>` : ''}<div class="hint">ถามลูกค้าว่าชื่อ LINE ตรงไหม แล้วกดยืนยัน</div><button class="btn sm" id="mfCodeOk" style="margin-top:6px">✓ ยืนยันเชื่อมกับ ${esc(m.name)}</button></div>`;
+        $('mfCodeOk').onclick = async () => {
+          busy($('mfCodeOk'), true);
+          try { const x = await POS.call('linkMemberLine', { code, member_id: m.member_id }); if (det) det.member = x.member; POS.toast('เชื่อม LINE แล้ว — หน้าของลูกค้าจะเปลี่ยนเป็นบัตรสมาชิกเอง'); render(); loadMems(); }
+          catch (e) { POS.toast(e.message, true); busy($('mfCodeOk'), false, 'ยืนยันเชื่อม'); }
+        };
+      } catch (e) { busy(b, false, 'ตรวจรหัส'); POS.toast(e.message, true); }
     };
     if ($('mfUnlink')) $('mfUnlink').onclick = async () => {
       if (!await confirmBox('ยกเลิกการเชื่อม LINE', `ยกเลิกการเชื่อม LINE ของ ${m.name}? (แต้มยังอยู่ครบ ลูกค้าเชื่อมใหม่ได้)`, 'ยกเลิกการเชื่อม')) return;
