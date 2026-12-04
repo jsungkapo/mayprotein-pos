@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.49'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.52'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1936,7 +1936,10 @@ function stockSummary_(p) {
   const end = date + ' 23:59:59';
   const whs = loadWarehouses_();
   const legacy = (whs.slice().sort(function (a, b) { return a.warehouse_id < b.warehouse_id ? -1 : 1; })[0] || {}).warehouse_id || '';
-  const wantWh = str_(p.warehouse_id);
+  // คลังที่ต้องการ: warehouse_ids (หลายคลัง) หรือ warehouse_id (คลังเดียว) · ว่าง = ทุกคลัง
+  const wantSet = {}; (p.warehouse_ids || (p.warehouse_id ? [p.warehouse_id] : [])).forEach(function (x) { if (str_(x)) wantSet[str_(x)] = true; });
+  const wantAny = Object.keys(wantSet).length > 0;
+  const wantWh = wantAny ? 'x' : '';
   const stock = stockMap_();
   const q = {};   // q[wh][item] = จำนวน ณ วันที่เลือก
   Object.keys(stock).forEach(function (w) { q[w] = Object.assign({}, stock[w]); });
@@ -1957,7 +1960,7 @@ function stockSummary_(p) {
     });
     else items.push(Object.assign({}, base, { id: str_(r.product_id), name: str_(r.name), sku: str_(r.sku) }));
   });
-  const list = whs.filter(function (w) { return wantWh ? w.warehouse_id === wantWh : (w.active || Object.keys(q[w.warehouse_id] || {}).some(function (k) { return q[w.warehouse_id][k]; })); });
+  const list = whs.filter(function (w) { return wantAny ? !!wantSet[w.warehouse_id] : (w.active || Object.keys(q[w.warehouse_id] || {}).some(function (k) { return q[w.warehouse_id][k]; })); });
   const rows = items.map(function (it) {
     const by = {}; let tot = 0;
     list.forEach(function (w) { const n = Math.round(((q[w.warehouse_id] || {})[it.id] || 0) * 1000) / 1000; by[w.warehouse_id] = n; tot += n; });
@@ -1971,7 +1974,7 @@ function stockSummary_(p) {
     if (str_(t.created_at) > end) return;
     if (str_(t.status) === 'received' && str_(t.received_at) <= end) return;
     if (str_(t.status) === 'cancelled' && str_(t.cancelled_at) <= end) return;
-    if (wantWh && str_(t.from_wh) !== wantWh && str_(t.to_wh) !== wantWh) return;
+    if (wantAny && !wantSet[str_(t.from_wh)] && !wantSet[str_(t.to_wh)]) return;
     let its = []; try { its = JSON.parse(str_(t.items_json) || '[]'); } catch (e) {}
     transit.push({ transfer_id: str_(t.transfer_id), from: whName_(str_(t.from_wh)), to: whName_(str_(t.to_wh)), items: its.map(function (o) { return o.name + ' ×' + num_(o.qty_sent); }).join(', '), qty: its.reduce(function (a, o) { return a + num_(o.qty_sent); }, 0) });
   });

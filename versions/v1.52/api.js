@@ -313,7 +313,9 @@
       const d = f.contentWindow.document;
       d.open();
       d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>พิมพ์</title><style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:${w}mm;height:${h}mm;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>` +
-        canvases.map(c => `<img src="${c.toDataURL('image/jpeg', 0.92)}">`).join('') + '</body></html>');
+        canvases.map(c => {   // หน้าที่วางคนละแนวกับหน้าแรก (เช่น หน้าสรุปแนวนอน) → หมุน 90° ให้พิมพ์ลงกระดาษเดียวกันได้
+          if ((c.width > c.height) !== (c0.width > c0.height)) { const r = document.createElement('canvas'); r.width = c.height; r.height = c.width; const x = r.getContext('2d'); x.translate(r.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); c = r; }
+          return `<img src="${c.toDataURL('image/jpeg', 0.92)}">`; }).join('') + '</body></html>');
       d.close();
       const imgs = [...d.images];
       Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))).then(() => {
