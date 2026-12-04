@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.62">
+<link rel="stylesheet" href="styles.css?v=1.63">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -261,7 +261,6 @@ header.top{position:sticky;top:0;z-index:40}
   <div class="gl">ระบบ</div>
   <a class="mi" data-go="log"><span class="ic">🕘</span>ประวัติ</a>
   <a class="mi" data-go="set" id="sideSet"><span class="ic">⚙️</span>ตั้งค่า</a>
-  <a class="mi" id="sideLayout" href="index.html?layout=1"><span class="ic">✋</span>จัดเรียงหน้าร้าน (หน้าขาย)</a>
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
@@ -418,13 +417,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.62"></script>
+<script src="version.js?v=1.63"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.62"></script>
-<script src="api.js?v=1.62"></script>
-<script src="requisition.js?v=1.62"></script>
-<script src="stockcount.js?v=1.62"></script>
-<script src="receipt.js?v=1.62"></script>
+<script src="config.js?v=1.63"></script>
+<script src="api.js?v=1.63"></script>
+<script src="requisition.js?v=1.63"></script>
+<script src="stockcount.js?v=1.63"></script>
+<script src="receipt.js?v=1.63"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -451,7 +450,6 @@ function applyRole() {
   document.querySelectorAll('#tabs button[data-t]').forEach(b => b.style.display = canTab(b.dataset.t) ? '' : 'none');
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.style.display = canTab(a.dataset.go) ? '' : 'none');
   $('gWh').style.display = $('glProd').style.display = canTab('prod') ? '' : 'none';
-  $('sideLayout').style.display = isSeller() ? 'none' : '';
   $('stAdjBox').style.display = $('sysSet').style.display = isMaster() ? '' : 'none';
   document.querySelectorAll('.adm-only').forEach(x => x.style.display = isSeller() ? 'none' : '');
   if (!canTab(curTab())) go('home');

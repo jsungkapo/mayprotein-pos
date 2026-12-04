@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.59">
+<link rel="stylesheet" href="styles.css?v=1.62">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -314,8 +314,7 @@ header.top{position:sticky;top:0;z-index:40}
     <div class="box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🧾 รับสินค้าเข้าคลัง (ซื้อเข้า)</b><a onclick="loadGrs()">↻</a></div>
       <div class="hint" style="margin:4px 0 8px">สินค้าที่ซื้อเข้ามาใหม่: ซื้อจากใคร บิลเลขที่ไหน จำนวน ราคาทุน lot / วันหมดอายุ → เพิ่มสต็อกเข้าคลังที่เลือก</div>
-      <button class="btn" onclick="openGr()">+ สร้างใบรับสินค้าเข้า</button>
-      <div id="grList" style="margin-top:10px"></div>
+      <div class="row" style="gap:8px"><button class="btn" onclick="openGr()">+ สร้างใบรับสินค้าเข้า</button><button class="btn line" onclick="openGrHist()">📋 ประวัติรับเข้า <span id="grCnt"></span></button></div>
     </div>
     <div class="box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📤 ใบเบิกใช้ / ตัดจ่ายสินค้า</b><a onclick="loadIss()">↻</a></div>
@@ -323,10 +322,6 @@ header.top{position:sticky;top:0;z-index:40}
       <button class="btn" onclick="openIs()">+ สร้างใบเบิกใช้</button>
       <div id="isList" style="margin-top:10px"></div>
     </div>
-    <details class="box">
-      <summary style="font-weight:700;cursor:pointer" onclick="if(!REQS.length)loadReqs()">📋 ใบเบิกแบบเดิม (ดูย้อนหลัง)</summary>
-      <div id="rqList" style="margin-top:8px"><div class="empty">-</div></div>
-    </details>
     <details class="box" id="stAdjBox" style="display:none">
       <summary style="font-weight:700;cursor:pointer">🔒 ปรับสต็อกรายการเดียว (เพิ่ม / ลด ไม่ออกใบเบิก)</summary>
       <label>ชื่องาน / สถานที่</label><input id="stEv" placeholder="เช่น Bangkok Fit Expo">
@@ -400,6 +395,12 @@ header.top{position:sticky;top:0;z-index:40}
 </div>
 
 <div class="modal" id="mEdit"><div class="sheet" id="editSheet"></div></div>
+<div class="modal" id="mGrH"><div class="sheet" style="max-width:720px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">📋 ประวัติรับสินค้าเข้า</h3><span><a onclick="loadGrs()">↻ รีเฟรช</a></span></div>
+  <input id="grQ" placeholder="🔍 ค้นหา เลขใบ / ผู้ขาย / เลขบิล / สินค้า" style="margin:10px 0" oninput="renderGrs()">
+  <div id="grList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
+  <br><button class="btn g" onclick="closeM('mGrH')">ปิด</button>
+</div></div>
 <div class="modal" id="mDoc"><div class="sheet" style="max-width:820px">
   <h3 id="docTitle">ใบเบิก</h3>
   <div class="row" style="margin-bottom:10px"><button class="btn sm" id="docDl">⬇️ ดาวน์โหลด PDF</button><button class="btn sm line" id="docPrint">🖨️ พิมพ์</button><button class="btn sm line" id="docShare">📤 แชร์</button></div>
@@ -417,13 +418,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.59"></script>
+<script src="version.js?v=1.62"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.59"></script>
-<script src="api.js?v=1.59"></script>
-<script src="requisition.js?v=1.59"></script>
-<script src="stockcount.js?v=1.59"></script>
-<script src="receipt.js?v=1.59"></script>
+<script src="config.js?v=1.62"></script>
+<script src="api.js?v=1.62"></script>
+<script src="requisition.js?v=1.62"></script>
+<script src="stockcount.js?v=1.62"></script>
+<script src="receipt.js?v=1.62"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1424,7 +1425,9 @@ async function openMem(id) {
     el.innerHTML = `<div class="fhead"><h3>${id ? '👤 ' + esc(m.name) : '+ สมาชิกใหม่'}</h3><button class="fx" onclick="closeM('mSub')">✕</button></div>
       ${id ? `<div class="box" style="background:#fff6fa;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span>${esc(m.member_id)} · สมัคร ${mDmy(m.created_at)}</span>${tierPill(m.tier)}</div>
         <div class="mstat"><div><b>${m.points.toLocaleString()}</b><small>แต้ม</small></div><div><b>${money(m.total_spent)}</b><small>ยอดซื้อ ฿</small></div><div><b>${m.visits}</b><small>ครั้ง</small></div><div><b>${m.last_visit ? mDaysAgo(m.last_visit) : '-'}</b><small>วันที่แล้ว</small></div></div>
-        ${next ? `<div class="hint" style="margin:6px 0 0">อีก ${money(next.min - m.total_spent)}฿ เป็น ${esc(next.name)} (ลด ${next.discount}%)</div><div class="bar"><i style="width:${Math.min(100, (m.total_spent - tiers[ti].min) / (next.min - tiers[ti].min) * 100)}%"></i></div>` : ''}</div>` : ''}
+        ${next ? `<div class="hint" style="margin:6px 0 0">อีก ${money(next.min - m.total_spent)}฿ เป็น ${esc(next.name)} (ลด ${next.discount}%)</div><div class="bar"><i style="width:${Math.min(100, (m.total_spent - tiers[ti].min) / (next.min - tiers[ti].min) * 100)}%"></i></div>` : ''}
+        <div class="hint" style="margin:8px 0 0">${m.line_linked ? `🟢 เชื่อม LINE แล้ว${m.line_name ? ' (' + esc(m.line_name) + ')' : ''} · ลูกค้าดูแต้มเองได้${POS.isAdmin() ? ' · <a id="mfUnlink">ยกเลิกการเชื่อม</a>' : ''}` : '⚪ ยังไม่เชื่อม LINE'} · <a id="mfLink">🔗 ${m.line_linked ? 'เปลี่ยน LINE' : 'เชื่อม LINE ด้วยรหัส 6 หลัก'}</a></div>
+        <div id="mfLineBox" style="display:none;margin-top:8px"><div class="hint" style="margin:0 0 6px">ให้ลูกค้าเปิดหน้าสมาชิกใน LINE ของร้าน แล้วอ่านรหัส 6 หลักให้ฟัง</div><div class="row" style="gap:6px"><input id="mfCode" inputmode="numeric" maxlength="7" placeholder="รหัส 6 หลัก" style="font-size:20px;letter-spacing:4px"><button class="btn sm" id="mfCodeGo" style="flex:none;width:auto;padding:0 16px">ตรวจรหัส</button></div><div id="mfCodeRes"></div></div></div>` : ''}
       <label>ชื่อ *</label><input id="mf_name" value="${esc(m.name)}">
       <div class="row"><div><label>เบอร์โทร *</label><input id="mf_phone" type="tel" inputmode="tel" value="${esc(m.phone)}"></div><div><label>วันเกิด</label><input id="mf_birthday" type="date" value="${esc(m.birthday)}"></div></div>
       <label>LINE ID</label><input id="mf_line_id" value="${esc(m.line_id)}" autocapitalize="off">
@@ -1451,6 +1454,26 @@ async function openMem(id) {
         if (det) det.member = r.member; busy(b, false, 'บันทึกข้อมูล');
       } catch (e) { POS.toast(e.message, true); busy(b, false, id ? 'บันทึกข้อมูล' : 'เพิ่มสมาชิก'); }
     };
+    if ($('mfLink')) $('mfLink').onclick = () => { $('mfLineBox').style.display = ''; $('mfCode').focus(); };
+    if ($('mfCodeGo')) $('mfCodeGo').onclick = async () => {
+      const code = $('mfCode').value.replace(/\D/g, ''), b = $('mfCodeGo');
+      if (code.length !== 6) return POS.toast('ใส่รหัส 6 หลัก', true);
+      busy(b, true);
+      try {
+        const r = await POS.call('peekLineCode', { code });
+        busy(b, false, 'ตรวจรหัส');
+        $('mfCodeRes').innerHTML = `<div class="box" style="margin-top:8px">LINE: <b>${esc(r.line_name || '-')}</b>${r.already ? `<div class="hint" style="color:var(--warn)">⚠️ LINE นี้เชื่อมกับ ${esc(r.already.name)} (${esc(r.already.member_id)}) อยู่ — ถ้ายืนยันจะย้ายมาบัตรนี้</div>` : ''}<div class="hint">ถามลูกค้าว่าชื่อ LINE ตรงไหม แล้วกดยืนยัน</div><button class="btn sm" id="mfCodeOk" style="margin-top:6px">✓ ยืนยันเชื่อมกับ ${esc(m.name)}</button></div>`;
+        $('mfCodeOk').onclick = async () => {
+          busy($('mfCodeOk'), true);
+          try { const x = await POS.call('linkMemberLine', { code, member_id: m.member_id }); if (det) det.member = x.member; POS.toast('เชื่อม LINE แล้ว — หน้าของลูกค้าจะเปลี่ยนเป็นบัตรสมาชิกเอง'); render(); loadMems(); }
+          catch (e) { POS.toast(e.message, true); busy($('mfCodeOk'), false, 'ยืนยันเชื่อม'); }
+        };
+      } catch (e) { busy(b, false, 'ตรวจรหัส'); POS.toast(e.message, true); }
+    };
+    if ($('mfUnlink')) $('mfUnlink').onclick = async () => {
+      if (!await confirmBox('ยกเลิกการเชื่อม LINE', `ยกเลิกการเชื่อม LINE ของ ${m.name}? (แต้มยังอยู่ครบ ลูกค้าเชื่อมใหม่ได้)`, 'ยกเลิกการเชื่อม')) return;
+      try { const r = await POS.call('unlinkMemberLine', { member_id: m.member_id }); if (det) det.member = r.member; POS.toast('ยกเลิกการเชื่อม LINE แล้ว'); render(); loadMems(); } catch (e) { POS.toast(e.message, true); }
+    };
     if ($('apGo')) $('apGo').onclick = async () => {
       const b = $('apGo'); busy(b, true);
       try { const r = await POS.call('adjustPoints', { member_id: id, points: +$('apPts').value, reason: $('apWhy').value.trim() }); POS.toast('ปรับแต้มแล้ว คงเหลือ ' + r.member.points); det = await POS.call('getMember', { member_id: id }); const i = MEMS.findIndex(x => x.member_id === id); MEMS[i] = det.member; renderMems(); render(); }
@@ -1468,6 +1491,7 @@ function memCsv() {
   const blob = new Blob(['﻿' + [head.map(q).join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `สมาชิก-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
 }
+const memberUrl = () => new URL('member.html', location.href).href.replace(/\?.*$/, '');
 function renderCrmSet() {
   const box = $('crmSet');
   if (!box) return;
@@ -1481,6 +1505,10 @@ function renderCrmSet() {
       <label>ระดับสมาชิก</label>
       ${tiers.map((t, i) => `<div class="tierrow"><div><small>ชื่อระดับ</small><input data-k="name" value="${esc(t.name)}"></div><div><small>ยอดสะสมตั้งแต่ ฿</small><input data-k="min" type="number" inputmode="numeric" value="${t.min}" ${i === 0 ? 'disabled' : ''}></div><div style="flex:.6"><small>ส่วนลด %</small><input data-k="discount" type="number" inputmode="decimal" value="${t.discount}"></div>${i ? `<button class="x" data-rm="${i}" style="border:0;background:none;font-size:20px;color:var(--muted);padding:0 0 10px">✕</button>` : '<span></span>'}</div>`).join('')}
       <button class="btn sm line" id="cfAdd" style="margin-top:6px">+ เพิ่มระดับ</button>
+      <h4 style="margin:18px 0 4px">📱 หน้าสมาชิกบน LINE (ลูกค้าดูแต้มเอง)</h4>
+      <div class="hint">สร้าง LINE Login channel + LIFF app ที่ developers.line.biz · Endpoint URL ของ LIFF = <code style="word-break:break-all">${esc(memberUrl())}</code> · Scope: openid, profile</div>
+      <div class="row"><div><label>LIFF ID</label><input id="cf_liff" placeholder="เช่น 2001234567-AbCdEfGh" value="${esc(D.settings.liff_id || '')}"></div><div><label>Channel ID (LINE Login)</label><input id="cf_lch" inputmode="numeric" placeholder="เช่น 2001234567" value="${esc(D.settings.line_login_channel_id || '')}"></div></div>
+      <div class="hint">${D.settings.liff_id ? `ลิงก์ให้ลูกค้า (ใส่ใน Rich menu / ข้อความ LINE OA): <code style="word-break:break-all">https://liff.line.me/${esc(D.settings.liff_id)}</code>` : 'ใส่ LIFF ID แล้วจะได้ลิงก์สำหรับใส่ใน Rich menu ของ LINE OA'}</div>
       <br><br><button class="btn" id="cfSave">บันทึกตั้งค่าสมาชิก</button>`;
     const keep = () => $('crmBody').querySelectorAll('.tierrow').forEach((r, i) => r.querySelectorAll('[data-k]').forEach(x => tiers[i][x.dataset.k] = x.dataset.k === 'name' ? x.value.trim() : +x.value || 0));
     $('crmBody').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); tiers.splice(+b.dataset.rm, 1); draw(); });
@@ -1490,7 +1518,8 @@ function renderCrmSet() {
       if (tiers.some(t => !t.name)) return POS.toast('ใส่ชื่อระดับให้ครบ', true);
       const b = $('cfSave'); busy(b, true);
       try {
-        await POS.call('saveSettings', { crm_point_baht: String(+$('cf_pb').value || 100), crm_redeem_points: String(+$('cf_rp').value || 10), crm_redeem_baht: String(+$('cf_rb').value || 0), crm_tiers: JSON.stringify(tiers.sort((a, b) => a.min - b.min)) });
+        await POS.call('saveSettings', { crm_point_baht: String(+$('cf_pb').value || 100), crm_redeem_points: String(+$('cf_rp').value || 10), crm_redeem_baht: String(+$('cf_rb').value || 0), crm_tiers: JSON.stringify(tiers.sort((a, b) => a.min - b.min)), liff_id: $('cf_liff').value.trim(), line_login_channel_id: $('cf_lch').value.replace(/\D/g, '') });
+        D.settings.liff_id = $('cf_liff').value.trim(); D.settings.line_login_channel_id = $('cf_lch').value.replace(/\D/g, '');
         POS.toast('บันทึกตั้งค่าสมาชิกแล้ว'); await loadMems();
       } catch (e) { POS.toast(e.message, true); busy(b, false, 'บันทึกตั้งค่าสมาชิก'); }
     };
@@ -1708,13 +1737,18 @@ function openGr() {
   $('mSub').classList.add('on', 'card');
   el.scrollTop = 0;
 }
+function openGrHist() { $('mGrH').classList.add('on'); $('mGrH').querySelector('.sheet').scrollTop = 0; if (GRS) renderGrs(); loadGrs(); }
 async function loadGrs() {
   try { const r = await POS.call('listPurchases'); GRS = r.purchases; SUPS = r.suppliers; renderGrs(); }
   catch (e) { $('grList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 function renderGrs() {
   if (!GRS) return;
-  $('grList').innerHTML = GRS.slice(0, 15).map(g => `<div class="trow"><div class="t1"><b>${esc(g.gr_id)} · ${esc(g.supplier)}</b>${g.status === 'cancelled' ? '<span class="tag">✖ ยกเลิก</span>' : `<b>${m2(g.total)}฿</b>`}</div>
+  const act = GRS.filter(g => g.status !== 'cancelled').length;
+  $('grCnt').innerHTML = act ? `<span class="tag" style="margin:0">${act}</span>` : '';
+  const q = ($('grQ').value || '').trim().toLowerCase();
+  const list = !q ? GRS : GRS.filter(g => JSON.stringify(g).toLowerCase().includes(q));
+  $('grList').innerHTML = list.slice(0, 60).map(g => `<div class="trow"><div class="t1"><b>${esc(g.gr_id)} · ${esc(g.supplier)}</b>${g.status === 'cancelled' ? '<span class="tag">✖ ยกเลิก</span>' : `<b>${m2(g.total)}฿</b>`}</div>
     <div class="its">${g.bill_no ? 'บิล ' + esc(g.bill_no) + ' · ' : ''}เข้า ${whPill(g.warehouse_id)} · ${esc(g.doc_date.split('-').reverse().join('/'))}</div>
     <div class="its" style="color:#777">${g.items.map(i => `${esc(i.name)} ×${i.qty}`).join(' · ')}</div>
     <div class="acts"><button class="btn sm line" data-gdoc="${esc(g.gr_id)}">📄 PDF</button>${g.has_bill ? `<button class="btn sm line" data-gbill="${esc(g.gr_id)}">🧾 รูปบิล</button>` : ''}${g.status !== 'cancelled' ? `<button class="btn sm danger" style="flex:none;width:auto;padding:8px 12px" data-gcx="${esc(g.gr_id)}">ยกเลิก</button>` : ''}</div></div>`).join('') || '<div class="empty">ยังไม่มีใบรับสินค้า</div>';
