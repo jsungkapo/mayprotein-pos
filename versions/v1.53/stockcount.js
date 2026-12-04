@@ -430,7 +430,6 @@
     await K.fonts();
     const pages = [];
     let pg, P, y;
-    const L = 12, R = 198, BOTTOM = 282;
     const fill = (x1, y1, x2, y2, color) => { pg.ctx.fillStyle = color; pg.ctx.fillRect(x1 * K.MM, y1 * K.MM, (x2 - x1) * K.MM, (y2 - y1) * K.MM); };
     const m2 = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     const dmy = v => v ? v.split('-').reverse().join('/') : '';
@@ -439,33 +438,57 @@
     const whs = d.warehouses;
     const multi = whs.length > 1;
     const rows = d.rows.filter(r => !opt.hideZero || Math.abs(r.total) > 0.0001 || (opt.lot && (d.lots[r.id] || []).length && !opt.qty));
-    // คอลัมน์
+    // คอลัมน์ — คลังเยอะจนแนวตั้งไม่พอ → แนวนอน (A4 297×210) และหดคอลัมน์คลังให้พอดี
+    const nW = multi && opt.qty ? whs.length : 0, NAME_MIN = 52;
     const cols = [{ k: 'no', label: '#', w: 7 }, { k: 'name', label: 'สินค้า', w: 0 }];
-    if (opt.lot) cols.push({ k: 'lot', label: 'Lot / วันหมดอายุ', w: 40 });
+    if (opt.lot) cols.push({ k: 'lot', label: 'Lot / วันหมดอายุ', w: 38 });
     if (opt.qty) {
-      if (multi) whs.forEach(w => cols.push({ k: 'w:' + w.warehouse_id, label: w.name, w: 17, align: 'right' }));
-      cols.push({ k: 'total', label: multi ? 'รวม' : 'คงเหลือ', w: multi ? 16 : 22, align: 'right' });
+      if (multi) whs.forEach(w => cols.push({ k: 'w:' + w.warehouse_id, label: w.name, w: 17, align: 'right', wh: true }));
+      cols.push({ k: 'total', label: multi ? 'รวม' : 'คงเหลือ', w: multi ? 17 : 22, align: 'right' });
     }
     if (opt.value) cols.push({ k: 'value', label: 'มูลค่าทุน', w: 24, align: 'right' });
     if (opt.count) cols.push({ k: 'count', label: 'นับได้', w: 22, align: 'right' });
+    const need = cols.reduce((t, c) => t + c.w, 0) + NAME_MIN;
+    const land = need > 186;
+    const PW = land ? 297 : 210, PH = land ? 210 : 297, CX = PW / 2, L = 12, R = PW - 12, BOTTOM = PH - 15;
+    if (need > R - L && nW) {   // แนวนอนยังไม่พอ → หดคอลัมน์คลัง (ขั้นต่ำ 11 มม.) แล้วค่อยหด lot
+      const lotC = cols.find(c => c.k === 'lot'); if (lotC) lotC.w = 32;
+      const other = cols.reduce((t, c) => t + (c.wh ? 0 : c.w), 0) + NAME_MIN;
+      const ww = Math.max(11, Math.min(17, (R - L - other) / nW));
+      cols.forEach(c => { if (c.wh) c.w = ww; });
+    }
     const fixed = cols.reduce((t, c) => t + c.w, 0);
     cols[1].w = Math.max(40, R - L - fixed);
+    // ชื่อคลังยาว → หัวคอลัมน์ 2 บรรทัด
+    const split2 = (s, w, size) => {
+      if (P.fit(s, w, size) === s) return [s];
+      const sp = s.split(' '); let best = null;
+      for (let k = 1; k < sp.length; k++) { const a = sp.slice(0, k).join(' '), b = sp.slice(k).join(' '); if (P.fit(a, w, size) === a) best = [a, P.fit(b, w, size)]; }
+      if (best) return best;
+      const a = P.fit(s, w, size).replace(/…$/, ''); return [a, P.fit(s.slice(a.length), w, size)];
+    };
+    const HH = nW ? 11 : 8;
     const xs = [L]; cols.forEach(c => xs.push(xs[xs.length - 1] + c.w));
     const head = () => {
-      fill(L, y, R, y + 8, '#f1f2f5');
-      cols.forEach((c, i) => P.text(P.fit(c.label, c.w - 2, 8.5), c.align === 'right' ? xs[i + 1] - 1.5 : xs[i] + 1.5, y + 5.3, 8.5, { bold: true, align: c.align || 'left' }));
-      P.line(L, y, R, y, 0.3); P.line(L, y + 8, R, y + 8, 0.3);
-      y += 8;
+      fill(L, y, R, y + HH, '#f1f2f5');
+      cols.forEach((c, i) => {
+        const x = c.align === 'right' ? xs[i + 1] - 1.5 : xs[i] + 1.5, sz = c.wh ? 7.5 : 8.5;
+        const ln = c.wh ? split2(c.label, c.w - 2, sz) : [P.fit(c.label, c.w - 2, sz)];
+        ln.forEach((t, k) => P.text(t, x, y + (ln.length > 1 ? 4.4 + k * 3.6 : HH / 2 + 1.3), sz, { bold: true, align: c.align || 'left' }));
+      });
+      P.line(L, y, R, y, 0.3); P.line(L, y + HH, R, y + HH, 0.3);
+      y += HH;
     };
     const newPage = () => {
-      pg = K.newPage(); P = pg.P; pages.push(pg);
+      pg = K.newPage(PW, PH); P = pg.P; pages.push(pg);
       P.text(opt.shop || 'MayProtein', L, 13, 10, { color: '#888' });
-      P.text(opt.count ? 'ใบนับสต็อก' : 'สรุปสต็อกคงเหลือ', 105, 21, 17, { align: 'center', bold: true });
-      P.text(`ณ วันที่ ${K.thaiDate(d.date)}${d.date === today ? (opt.printedAt ? ' · ' + String(opt.printedAt).split(' ').slice(-1)[0] : ' (ปัจจุบัน)') : ' · สิ้นวัน'}`, 105, 27.5, 11, { align: 'center' });
-      P.text(P.fit('คลัง: ' + (multi ? 'ทุกคลัง (' + whs.map(w => w.name).join(', ') + ')' : (whs[0] || {}).name || '-'), 186, 10), 105, 33, 10, { align: 'center', color: '#555' });
-      y = 38;
+      P.text(opt.count ? 'ใบนับสต็อก' : 'สรุปสต็อกคงเหลือ', CX, 21, 17, { align: 'center', bold: true });
+      P.text(`ณ วันที่ ${K.thaiDate(d.date)}${d.date === today ? (opt.printedAt ? ' · ' + String(opt.printedAt).split(' ').slice(-1)[0] : ' (ปัจจุบัน)') : ' · สิ้นวัน'}`, CX, 27.5, 11, { align: 'center' });
+      if (multi) { P.text(P.fit(whs.length > 4 ? `สรุปรวม ${whs.length} คลัง` : 'สรุปรวมทุกคลัง (' + whs.map(w => w.name).join(', ') + ')', R - L, 11), CX, 34, 11, { align: 'center', bold: true, color: '#1a4f8a' }); y = 39; }
+      else { fill(L, 30.5, R, 39, '#e8f0fb'); P.text(P.fit('คลัง: ' + ((whs[0] || {}).name || '-') + (opt.whPart ? '   (' + opt.whPart + ')' : ''), R - L - 6, 13), CX, 36.6, 13, { align: 'center', bold: true, color: '#1a4f8a' }); y = 42; }
       head();
     };
+    P = K.newPage(10, 10).P;   // painter ชั่วคราวไว้วัดความกว้างหัวคอลัมน์
     newPage();
     let no = 0, cat = null, sumQty = 0, sumVal = 0;
     rows.forEach(r => {
@@ -487,13 +510,15 @@
         else if (c.k === 'value') P.text(m2(r.total * (r.cost || 0)), x, y + 5.6, 9, { align: 'right', color: '#333' });
         else if (c.k === 'count') { pg.ctx.strokeStyle = '#999'; pg.ctx.lineWidth = 0.25 * K.MM; pg.ctx.strokeRect((xs[i] + 2) * K.MM, (y + 1.2) * K.MM, (c.w - 4) * K.MM, (rh - 2.4) * K.MM); }
       });
+      cols.forEach(c => { if (c.wh) c.sum = (c.sum || 0) + (r.qty[c.k.slice(2)] || 0); });
       sumQty += r.total; sumVal += r.total * (r.cost || 0);
       y += rh; P.line(L, y, R, y, 0.1);
     });
     if (y + 12 > BOTTOM) newPage();
     y += 3;
     P.text(`รวม ${rows.length} รายการ`, L + 1, y + 5, 10, { bold: true });
-    if (opt.qty) P.text('รวม ' + m2(sumQty) + ' ชิ้น', xs[cols.findIndex(c => c.k === 'total') + 1] - 1.5, y + 5, 10, { align: 'right', bold: true });
+    cols.forEach((c, i) => { if (c.wh) P.text(m2(c.sum || 0), xs[i + 1] - 1.5, y + 5, 9.5, { align: 'right', bold: true, color: '#333' }); });
+    if (opt.qty) P.text((nW ? '' : 'รวม ') + m2(sumQty) + (nW ? '' : ' ชิ้น'), xs[cols.findIndex(c => c.k === 'total') + 1] - 1.5, y + 5, 10, { align: 'right', bold: true });
     if (opt.value) P.text(m2(sumVal) + ' ฿', R - 1.5, y + 5, 10, { align: 'right', bold: true });
     y += 9;
     if (d.transit && d.transit.length) {
@@ -501,13 +526,28 @@
       d.transit.forEach(t => { if (y + 5 > BOTTOM) { newPage(); } P.text(P.fit(`${t.transfer_id} · ${t.from} → ${t.to} · ${t.items}`, R - L - 4, 8.5), L + 3, y + 4, 8.5, { color: '#555' }); y += 5; });
       y += 3;
     }
-    if (opt.count) { if (y + 30 > BOTTOM) newPage(); y += 4; [[L, 'ผู้นับ'], [L + 64, 'ผู้ตรวจสอบ'], [L + 128, 'วันที่นับ']].forEach(([x, l]) => { P.text('................................................', x, y + 12, 10); P.text(l, x + 28, y + 18, 10, { align: 'center', color: '#555' }); }); y += 24; }
+    if (opt.count) { if (y + 30 > BOTTOM) newPage(); y += 4; [[L, 'ผู้นับ'], [L + (R - L) / 3, 'ผู้ตรวจสอบ'], [L + (R - L) * 2 / 3, 'วันที่นับ']].forEach(([x, l]) => { P.text('................................................', x, y + 12, 10); P.text(l, x + 28, y + 18, 10, { align: 'center', color: '#555' }); }); y += 24; }
     if (opt.lot) P.text('สี EXP: แดง = หมดอายุแล้ว / เหลือไม่ถึง 6 เดือน · ส้ม = ไม่ถึง 1 ปี · เขียว = เกิน 1 ปี · lot ที่แสดงเป็น lot ที่ใช้งานอยู่ตอนพิมพ์', L + 1, y + 3, 7.5, { color: '#777' });
-    pages.forEach((p, i) => p.P.text(`MayProtein POS · สรุปสต็อก ณ ${dmy(d.date)} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 291, 8, { align: 'center', color: '#999' }));
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · สรุปสต็อก ณ ${dmy(d.date)} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, CX, PH - 6, 8, { align: 'center', color: '#999' }));
     return pages.map(p => p.canvas);
   }
 
+  /** แยกหน้าทีละคลัง (หัวเอกสารบอกชื่อคลัง) + หน้าสรุปรวมทุกคลังท้ายเล่ม (opt.sumPage) */
+  async function renderStockByWh(d, opt) {
+    const whs = d.warehouses || [], out = [];
+    for (let i = 0; i < whs.length; i++) {
+      const w = whs[i], id = w.warehouse_id;
+      const sub = Object.assign({}, d, { warehouses: [w],
+        rows: d.rows.map(r => { const q = (r.qty || {})[id] || 0; return Object.assign({}, r, { qty: { [id]: q }, total: q }); }),
+        transit: (d.transit || []).filter(t => t.from === w.name || t.to === w.name) });
+      out.push(...await renderStockSummary(sub, Object.assign({}, opt, { whPart: whs.length > 1 ? `คลังที่ ${i + 1}/${whs.length}` : '' })));
+    }
+    if (opt.sumPage && whs.length > 1) out.push(...await renderStockSummary(d, Object.assign({}, opt, { count: false })));
+    return out;
+  }
+
   window.StockCountDoc = {
+    renderStockByWh,
     renderStockSummary,
     renderIssue,
     issueName: g => `ใบเบิกใช้-${g.issue_id}-${String(g.purpose || '').replace(/ \/ /g, '-')}.pdf`.replace(/[\\/:*?"<>|]/g, ''),

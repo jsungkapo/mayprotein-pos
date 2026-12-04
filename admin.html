@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.53">
+<link rel="stylesheet" href="styles.css?v=1.54">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -174,16 +174,108 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .trow .acts .btn{flex:1}
 .whsel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .whsel label{margin:0;white-space:nowrap}
-</style></head><body>
+
+/* ===== เมนูด้านซ้าย + หน้าค้นหา ===== */
+.tabs{display:none!important}
+header.top{position:sticky;top:0;z-index:40}
+.hamb{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid #b5d8f2;background:#fff;color:#0d4a7e;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#side{position:fixed;left:0;top:0;bottom:0;width:250px;background:#fff;border-right:1px solid #e3e8ef;z-index:60;overflow-y:auto;padding:12px 10px 24px;transform:translateX(-100%);transition:transform .2s;box-shadow:4px 0 20px rgba(0,0,0,.08)}
+#side.open{transform:none}
+#sideOv{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:55;display:none}
+#sideOv.on{display:block}
+#side .shead{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px;border-bottom:1px solid #eef1f5;margin-bottom:6px}
+#side .shead b{color:#0d4a7e;font-size:16px}
+#side .shead button{border:0;background:#f1f4f8;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer}
+#side .gl{font-size:11px;color:#8a94a3;letter-spacing:.3px;margin:14px 8px 4px;text-transform:uppercase}
+#side a.mi{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:#2b3440;font-size:14.5px;cursor:pointer;text-decoration:none;user-select:none}
+#side a.mi:hover{background:#f3f7fb}
+#side a.mi.on{background:#e3f1fc;color:#1f6fae;font-weight:700}
+#side a.mi .ic{width:22px;text-align:center;flex:none}
+#side a.mi .cnt{margin-left:auto}
+#side a.mi.sub{padding-left:42px;font-size:14px;color:#4a5563}
+#side a.mi.sub.on{color:#1f6fae}
+#side a.mi .car{margin-left:auto;color:#9aa3ad;font-size:12px;transition:transform .15s}
+#side .grp.closed .sub{display:none}
+#side .grp.closed .car{transform:rotate(-90deg)}
+@media (min-width:900px){
+  #side{transform:none;top:0;box-shadow:none;z-index:30}
+  #side .shead button{display:none}
+  body.adm{padding-left:250px}
+  .hamb{display:none}
+  #sideOv{display:none!important}
+  .wrap{max-width:980px}
+}
+.whseg{margin-bottom:12px}
+/* หน้าค้นหา */
+#p-home{padding-top:6vh}
+.home{max-width:640px;margin:0 auto;text-align:center}
+.home .bolt{width:64px;height:64px;border-radius:18px;background:#e3f1fc;display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 16px}
+.home h2{margin:0 0 6px;font-size:22px;color:#1d2733}
+.home .sub{color:#6b7684;font-size:14px;margin-bottom:22px}
+.home .sbox{position:relative}
+.home .sbox input{width:100%;box-sizing:border-box;padding:15px 16px 15px 46px;font-size:16px;border-radius:14px;border:1px solid #dde5ee;background:#fff;box-shadow:0 2px 10px rgba(20,60,100,.06)}
+.home .sbox input:focus{outline:2px solid #9fcdf0;border-color:#9fcdf0}
+.home .sbox .mag{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#8a94a3;font-size:17px;pointer-events:none}
+.home .kbd{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:11px;color:#9aa3ad;border:1px solid #dde3ea;border-radius:5px;padding:1px 6px}
+.hres{text-align:left;background:#fff;border:1px solid #e3e8ef;border-radius:14px;margin-top:8px;overflow:hidden;box-shadow:0 6px 24px rgba(20,60,100,.08)}
+.hres .hr{display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;border-top:1px solid #f1f4f7}
+.hres .hr:first-child{border-top:0}
+.hres .hr.sel,.hres .hr:hover{background:#f1f7fd}
+.hres .hr .ic{width:26px;text-align:center;font-size:17px;flex:none}
+.hres .hr .tt{flex:1;min-width:0}
+.hres .hr .tt b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1d2733}
+.hres .hr .tt small{color:#8a94a3;font-size:12px}
+.hres .hr .ty{font-size:11px;color:#6b7684;background:#f1f4f8;border-radius:6px;padding:2px 7px;flex:none}
+.hres .none{padding:16px;color:#8a94a3;text-align:center;font-size:14px}
+.recent{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.recent .rl{color:#6b7684;font-size:13px}
+.recent .chip{border:1px solid #dde5ee;background:#fff;border-radius:18px;padding:6px 13px;font-size:13px;color:#2b3440;cursor:pointer}
+.recent .chip:hover{border-color:#9fcdf0;background:#f6fbff}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:28px;text-align:left}
+.qgrid .qc{background:#fff;border:1px solid #e6ebf1;border-radius:12px;padding:12px;cursor:pointer;font-size:14px}
+.qgrid .qc:hover{border-color:#9fcdf0}
+.qgrid .qc .ic{font-size:20px;display:block;margin-bottom:4px}
+.qgrid .qc small{color:#8a94a3;display:block;font-size:12px}
+</style></head><body class="adm">
 <header class="top">
-  <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
+  <div class="lg"><button class="hamb" id="hamb" title="เมนู" aria-label="เมนู">☰</button><img id="logo" alt="" style="display:none"><div><div class="brand">หลังบ้าน</div><div style="font-size:12px;opacity:.9"><a href="index.html" class="back">← กลับหน้าขาย</a></div></div></div>
   <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button onclick="POS.logout()">ออก</button></div>
 </header>
+<div id="sideOv"></div>
+<nav id="side" aria-label="เมนูหลัก">
+  <div class="shead"><b>MayProtein</b><button onclick="sideOpen(false)" aria-label="ปิดเมนู">✕</button></div>
+  <div class="gl">เมนูหลัก</div>
+  <a class="mi" data-go="home"><span class="ic">🔍</span>หน้าค้นหา</a>
+  <a class="mi" href="index.html"><span class="ic">🛒</span>หน้าขาย (POS)</a>
+  <div class="gl">สินค้าและคลัง</div>
+  <a class="mi" data-go="prod"><span class="ic">🏷️</span>สินค้า / แพ็กเกจ</a>
+  <div class="grp" id="gWh">
+    <a class="mi" id="gWhHead"><span class="ic">🏬</span>คลังสินค้า <span class="cnt" id="trCnt2"></span><span class="car">▾</span></a>
+    <a class="mi sub" data-go="wh">คลัง &amp; ย้ายสินค้า</a>
+    <a class="mi sub" data-go="stock">สต็อก · รับเข้า · เบิกใช้</a>
+    <a class="mi sub" data-go="count">นับสต็อก</a>
+  </div>
+  <div class="gl">ลูกค้าและบุคลากร</div>
+  <a class="mi" data-go="mem"><span class="ic">👥</span>สมาชิก (CRM)</a>
+  <a class="mi" data-go="users"><span class="ic">🧑‍💼</span>พนักงาน <span class="cnt" id="pendCnt2"></span></a>
+  <div class="gl">ระบบ</div>
+  <a class="mi" data-go="log"><span class="ic">🕘</span>ประวัติ</a>
+  <a class="mi" data-go="set" id="sideSet" style="display:none"><span class="ic">⚙️</span>ตั้งค่า</a>
+</nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
-  <div class="page on" id="p-prod">
+  <div class="page on" id="p-home"><div class="home">
+    <div class="bolt">⚡</div>
+    <h2 id="homeHi">ยินดีต้อนรับกลับมา</h2>
+    <div class="sub">พิมพ์สิ่งที่ต้องการค้นหา — เมนู คำสั่ง สินค้า คลัง หรือสมาชิก</div>
+    <div class="sbox"><span class="mag">🔍</span><input id="hq" placeholder="ค้นหาเมนู, คำสั่ง หรือสินค้า..." autocomplete="off"><span class="kbd" id="hkbd">/</span></div>
+    <div id="hres"></div>
+    <div class="recent" id="hrecent"></div>
+    <div class="qgrid" id="hquick"></div>
+  </div></div>
+  <div class="page" id="p-prod">
     <div class="seg" id="prodSeg" style="margin-bottom:10px"><button type="button" data-v="prod" class="on">📦 สินค้า</button><button type="button" data-v="pkg">🎁 แพ็กเกจ / เซต <span id="pkgCnt"></span></button></div>
     <div id="prodView">
     <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="sortToggle" onclick="sortMode('prod')">↕ ลำดับ</button><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
@@ -317,13 +409,13 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.53"></script>
+<script src="version.js?v=1.54"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.53"></script>
-<script src="api.js?v=1.53"></script>
-<script src="requisition.js?v=1.53"></script>
-<script src="stockcount.js?v=1.53"></script>
-<script src="receipt.js?v=1.53"></script>
+<script src="config.js?v=1.54"></script>
+<script src="api.js?v=1.54"></script>
+<script src="requisition.js?v=1.54"></script>
+<script src="stockcount.js?v=1.54"></script>
+<script src="receipt.js?v=1.54"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -339,12 +431,12 @@ function opts(arr, cur) { const a = arr.includes(cur) || !cur ? arr : [cur, ...a
 
 // เริ่มหลังสคริปต์ทั้งไฟล์โหลดเสร็จ (ตัวแปรที่ประกาศด้านล่างจะพร้อมใช้)
 window.addEventListener('DOMContentLoaded', () => POS.logoFromCache && POS.logoFromCache());
-window.addEventListener('DOMContentLoaded', () => POS.requireLogin(u => { me = u; $('whoName').textContent = u.display_name; applyRole(); load(); }, { adminOnly: true }));
+window.addEventListener('DOMContentLoaded', () => POS.requireLogin(u => { me = u; $('whoName').textContent = u.display_name; applyRole(); load(); renderHome(); }, { adminOnly: true }));
 
 /** มาสเตอร์เท่านั้น: แท็บตั้งค่า + ปรับสต็อกรายการเดียว (แอดมินมองไม่เห็น) */
 const isMaster = () => !!me && me.role === 'master';
 function applyRole() {
-  $('tabSet').style.display = isMaster() ? '' : 'none';
+  $('tabSet').style.display = $('sideSet').style.display = isMaster() ? '' : 'none';
   $('stAdjBox').style.display = isMaster() ? '' : 'none';
   if (!isMaster() && $('p-set').classList.contains('on')) document.querySelector('#tabs button[data-t=prod]').click();
 }
@@ -357,6 +449,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'count') { renderCount(); load().then(renderCount); loadCounts(); }
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
+  if (b.dataset.t === 'home') renderHome();
+  navSync(b.dataset.t);
   if (b.dataset.t === 'mem') loadMems();
   if (b.dataset.t === 'set') { loadBugs(); loadWhCode(); loadLine(); } else clearInterval(whCodeTimer);
 });
@@ -378,7 +472,7 @@ async function load() {
 }
 let prodViewSet = false;
 function renderAll() {
-  if (!prodViewSet) { prodViewSet = true; if (POS.pref('prod_view') === 'pkg') prodView('pkg'); } POS.showLogo && POS.showLogo(headLogo()); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); }
+  if (!prodViewSet) { prodViewSet = true; if (POS.pref('prod_view') === 'pkg') prodView('pkg'); } POS.showLogo && POS.showLogo(headLogo()); renderProducts(); renderPackages(); renderUsers(); renderSettings(); whSelects(); if ($('p-wh').classList.contains('on')) renderBoard(); if ($('p-home').classList.contains('on') && !$('hq').value) renderHome(); }
 
 /* ---------- image picking ---------- */
 // รูปจะขึ้นตัวอย่างทันที แล้วอัปโหลดไป Google Drive เบื้องหลัง ปุ่มบันทึกจะรอให้อัปโหลดเสร็จก่อน
@@ -2058,4 +2152,119 @@ function renderSettings() {
   };
   render();
 }
+
+/* ===== เมนูด้านซ้าย (hamburger บนมือถือ) + หน้าค้นหา + ใช้ล่าสุด ===== */
+const sideOpen = on => { $('side').classList.toggle('open', on); $('sideOv').classList.toggle('on', on); };
+$('hamb').onclick = () => sideOpen(!$('side').classList.contains('open'));
+$('sideOv').onclick = () => sideOpen(false);
+const curTab = () => (document.querySelector('#tabs button.on') || {}).dataset?.t || 'home';
+/** ไปหน้า (ใช้ปุ่มแท็บเดิมที่ซ่อนไว้ — โค้ดเดิมทั้งหมดยังทำงานเหมือนเดิม) */
+function go(t) {
+  const b = document.querySelector(`#tabs button[data-t="${t}"]`);
+  if (b && b.style.display !== 'none') b.click();
+  sideOpen(false); window.scrollTo(0, 0);
+}
+const WH_TABS = ['wh', 'stock', 'count'];
+function navSync(t) {
+  document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.classList.toggle('on', a.dataset.go === t));
+  $('gWhHead').classList.toggle('on', WH_TABS.includes(t));
+  if (WH_TABS.includes(t)) $('gWh').classList.remove('closed');
+  document.querySelectorAll('.whseg button').forEach(x => x.classList.toggle('on', x.dataset.go === t));
+  if (t !== 'home') recentAdd('t:' + t);
+}
+document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.onclick = () => go(a.dataset.go));
+$('gWhHead').onclick = () => { if (!WH_TABS.includes(curTab())) go('wh'); else $('gWh').classList.toggle('closed'); };
+// แถบสลับ คลัง / สต็อก / นับสต็อก ด้านบนของ 3 หน้า (อยู่ในเมนูเดียวกัน)
+WH_TABS.forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['wh', '🏬 คลัง & ย้าย'], ['stock', '📊 สต็อก'], ['count', '📝 นับสต็อก']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
+document.querySelectorAll('.whseg button').forEach(b => b.onclick = () => go(b.dataset.go));
+// ตัวเลขแจ้งเตือน (รออนุมัติ / ใบย้ายค้าง) แสดงในเมนูด้วย
+[['pendCnt', 'pendCnt2'], ['trCnt', 'trCnt2']].forEach(([a, b]) => new MutationObserver(() => { $(b).innerHTML = $(a).innerHTML; }).observe($(a), { childList: true, subtree: true, characterData: true }));
+
+const REC_KEY = 'pos_admin_recent';
+const recentGet = () => { try { return JSON.parse(localStorage.getItem(REC_KEY) || '[]'); } catch (e) { return []; } };
+function recentAdd(k) { try { localStorage.setItem(REC_KEY, JSON.stringify([k, ...recentGet().filter(x => x !== k)].slice(0, 8))); } catch (e) {} }
+const after = (t, fn) => () => { go(t); setTimeout(fn, 60); };
+const scrollTo_ = id => () => { const e = $(id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+/** รายการที่ค้นได้: เมนู + คำสั่ง + ข้อมูล (สินค้า/คลัง/พนักงาน) */
+function searchIdx() {
+  const M = [
+    ['t:prod', '🏷️', 'สินค้า', 'รายการสินค้า ราคา รูป', 'เมนู', 'product sku ราคา', () => go('prod')],
+    ['t:wh', '🏬', 'คลัง & ย้ายสินค้า', 'คลังทั้งหมด · ใบย้าย', 'เมนู', 'warehouse transfer โอน', () => go('wh')],
+    ['t:stock', '📊', 'สต็อกคงเหลือ', 'สต็อก · รับเข้า · เบิกใช้', 'เมนู', 'stock คงเหลือ', () => go('stock')],
+    ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
+    ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
+    ['t:users', '🧑‍💼', 'พนักงาน', 'ผู้ใช้ สิทธิ์ อนุมัติ', 'เมนู', 'user staff พนักงาน', () => go('users')],
+    ['t:log', '🕘', 'ประวัติ', 'บันทึกการใช้งาน บิล', 'เมนู', 'log history บิล', () => go('log')],
+    ['c:pos', '🛒', 'ไปหน้าขาย (POS)', '', 'เมนู', 'pos ขาย หน้าร้าน', () => { location.href = 'index.html'; }],
+    ['c:addProd', '➕', 'เพิ่มสินค้าใหม่', 'สินค้า', 'คำสั่ง', 'new product', after('prod', () => editProduct())],
+    ['c:pkg', '🎁', 'แพ็กเกจ / เซต', 'สินค้า', 'คำสั่ง', 'package set โปร', after('prod', () => { const b = document.querySelector('#prodSeg button[data-v=pkg]'); b && b.click(); })],
+    ['c:tr', '🚚', 'สร้างใบย้ายสินค้า', 'คลัง', 'คำสั่ง', 'transfer ย้าย', after('wh', scrollTo_('trForm'))],
+    ['c:addWh', '🏬', 'เพิ่มคลังใหม่', 'คลัง', 'คำสั่ง', 'warehouse', after('wh', () => editWh())],
+    ['c:gr', '📥', 'รับสินค้าเข้า (ใบรับเข้า)', 'สต็อก', 'คำสั่ง', 'gr รับเข้า ซื้อ purchase', after('stock', () => openGr())],
+    ['c:is', '📤', 'เบิกใช้ (ใบเบิกใช้)', 'สต็อก', 'คำสั่ง', 'issue เบิก การตลาด marketing', after('stock', () => openIs())],
+    ['c:print', '🖨️', 'พิมพ์สต็อก / ใบนับสต็อก', 'เลือกคลัง · วันที่', 'คำสั่ง', 'print stock สรุป', () => { recentAdd('c:print'); openStockSum(); }],
+    ['c:addMem', '➕', 'เพิ่มสมาชิกใหม่', 'สมาชิก', 'คำสั่ง', 'member', after('mem', () => openMem(''))],
+  ];
+  if (isMaster()) M.push(
+    ['t:set', '⚙️', 'ตั้งค่า', 'บริษัท ใบเสร็จ ระบบ', 'เมนู', 'setting', () => go('set')],
+    ['c:shop', '🏢', 'บริษัท / ใบเสร็จ / โลโก้ / QR', 'ตั้งค่า', 'คำสั่ง', 'shop company receipt logo qr a5', after('set', scrollTo_('setBox'))],
+    ['c:whcode', '🔑', 'รหัสอนุญาตเปลี่ยนคลัง', 'ตั้งค่า', 'คำสั่ง', 'code รหัส', after('set', scrollTo_('whCodeBox'))],
+    ['c:line', '🟢', 'เชื่อมต่อ LINE Shopping', 'ตั้งค่า', 'คำสั่ง', 'line shopping api', after('set', scrollTo_('lineBox'))]);
+  M.push(['c:update', '🔄', 'อัปเดตระบบเป็นเวอร์ชันล่าสุด', 'v' + ((window.APP_VERSION || {}).version || ''), 'คำสั่ง', 'update version', () => POS.updateSystem()]);
+  const items = M.map(([key, ic, t, sub, ty, kw, run]) => ({ key, ic, t, sub, ty, kw, run }));
+  (D.products || []).forEach(p => items.push({ key: 'p:' + p.product_id, ic: '📦', t: p.name, sub: [p.sku, p.category, p.active ? '' : 'ปิดขาย'].filter(Boolean).join(' · '), ty: 'สินค้า', kw: [p.sku, p.category, p.subcategory].join(' '), run: after('prod', () => editProduct(p.product_id)) }));
+  WHS().forEach(w => items.push({ key: 'w:' + w.warehouse_id, ic: WH_ICON[w.type] || '📦', t: w.name, sub: 'ดูสต็อกคลังนี้' + (w.active ? '' : ' · ปิดแล้ว'), ty: 'คลัง', kw: 'คลัง ' + w.warehouse_id, run: after('stock', () => { if ($('stWh')) { $('stWh').value = w.warehouse_id; $('stWh').onchange(); } }) }));
+  (D.users || []).forEach(u => items.push({ key: 'u:' + u.username, ic: '🧑', t: u.display_name || u.username, sub: u.username + ' · ' + (u.role || ''), ty: 'พนักงาน', kw: u.username, run: () => go('users') }));
+  return items;
+}
+const norm = x => String(x || '').toLowerCase();
+function homeSearch(q) {
+  q = norm(q).trim();
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  return searchIdx().map(it => {
+    const t = norm(it.t), all = t + ' ' + norm(it.sub) + ' ' + norm(it.kw);
+    if (!words.every(w => all.includes(w))) return null;
+    const score = (t.startsWith(q) ? 0 : t.includes(q) ? 1 : 2) + (it.ty === 'เมนู' ? 0 : it.ty === 'คำสั่ง' ? 0.3 : 0.6);
+    return Object.assign({ score }, it);
+  }).filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 12);
+}
+let hSel = 0, hList = [];
+function runItem(it) { if (!it) return; if (!it.key.startsWith('t:')) recentAdd(it.key); $('hq').value = ''; drawRes(); it.run(); }
+function drawRes() {
+  const q = $('hq').value;
+  hList = homeSearch(q); hSel = Math.min(hSel, Math.max(0, hList.length - 1));
+  const mem = q.trim() ? `<div class="hr" data-mem="1"><span class="ic">👥</span><span class="tt"><b>ค้นหาสมาชิก “${esc(q.trim())}”</b><small>ชื่อ / เบอร์ / LINE</small></span><span class="ty">สมาชิก</span></div>` : '';
+  $('hres').innerHTML = q.trim() ? `<div class="hres">${hList.map((it, i) => `<div class="hr ${i === hSel ? 'sel' : ''}" data-i="${i}"><span class="ic">${it.ic}</span><span class="tt"><b>${esc(it.t)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span><span class="ty">${esc(it.ty)}</span></div>`).join('')}${mem}${hList.length ? '' : '<div class="none">ไม่พบในเมนู/สินค้า — ลองค้นในสมาชิกด้านบน</div>'}</div>` : '';
+  $('hres').querySelectorAll('.hr[data-i]').forEach(r => r.onclick = () => runItem(hList[+r.dataset.i]));
+  const m = $('hres').querySelector('[data-mem]');
+  if (m) m.onclick = () => { $('mQ').value = q.trim(); $('hq').value = ''; drawRes(); go('mem'); };
+  $('hrecent').style.display = $('hquick').style.display = q.trim() ? 'none' : '';
+}
+function renderHome() {
+  if (!$('p-home')) return;
+  if (me) $('homeHi').textContent = `ยินดีต้อนรับกลับมา คุณ${me.display_name || me.username || ''}`;
+  const idx = {}; searchIdx().forEach(it => idx[it.key] = it);
+  const rec = recentGet().map(k => idx[k]).filter(Boolean).slice(0, 6);
+  $('hrecent').innerHTML = rec.length ? '<span class="rl">ใช้ล่าสุด:</span>' + rec.map(it => `<span class="chip" data-k="${esc(it.key)}">${it.ic} ${esc(it.t)}</span>`).join('') : '';
+  $('hrecent').querySelectorAll('.chip').forEach(c => c.onclick = () => runItem(idx[c.dataset.k]));
+  const Q = [['c:pos', 'ขายหน้าร้าน'], ['t:stock', 'ดู/รับเข้า/เบิก'], ['c:print', 'เลือกคลังได้'], ['t:count', 'นับของจริง'], ['c:tr', 'ระหว่างคลัง'], ['t:mem', 'ลูกค้า แต้ม']];
+  $('hquick').innerHTML = Q.map(([k, d]) => idx[k] ? `<div class="qc" data-k="${k}"><span class="ic">${idx[k].ic}</span>${esc(idx[k].t)}<small>${esc(d)}</small></div>` : '').join('');
+  $('hquick').querySelectorAll('.qc').forEach(c => c.onclick = () => runItem(idx[c.dataset.k]));
+  drawRes();
+}
+$('hq').oninput = () => { hSel = 0; drawRes(); };
+$('hq').onkeydown = e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); hSel = Math.min(hSel + 1, hList.length - 1); drawRes(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); hSel = Math.max(hSel - 1, 0); drawRes(); }
+  else if (e.key === 'Enter') { e.preventDefault(); runItem(hList[hSel]); }
+  else if (e.key === 'Escape') { $('hq').value = ''; drawRes(); }
+};
+// กด "/" ที่ไหนก็ได้ = ไปหน้าค้นหา
+document.addEventListener('keydown', e => {
+  if (e.key !== '/' || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') || document.querySelector('.modal.on')) return;
+  e.preventDefault(); go('home'); setTimeout(() => $('hq').focus(), 30);
+});
+if (matchMedia('(hover:none)').matches) $('hkbd').style.display = 'none';
+navSync('home');
 </script></body></html>
