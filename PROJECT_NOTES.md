@@ -257,3 +257,10 @@
 - ทดสอบ: localhost/member.html?dev=<uid> + mock ตอบ verify (ของจริงตรวจกับ LINE เสมอ)
 - เฟสต่อไป: ข่าว/โปรโมชั่น, รางวัล, แลกออนไลน์/ที่ร้าน (QR หมุน + สแกนที่หน้าขาย), แจ้งเตือน LINE
 - (v1.64) เบอร์โทร/เลขภาษีที่ Sheets แปลงเป็นตัวเลข (0 หน้าหาย): normPhone_ เติม 0 (มือถือ 9 หลักขึ้นต้น 6/8/9, บ้าน 8 หลักขึ้นต้น 2–7) · normTax_ เติม 0 ให้ 12 หลัก · ใช้ตอนอ่าน (cleanMember_, cleanSale_) ไม่ได้แก้ข้อมูลเดิมในชีต · ensureSetup_ ตั้งคอลัมน์ phone/tax_id/national_id ทุกชีตเป็นข้อความ '@' (setup_ok_n15)
+
+## สำรองฐานข้อมูล — v1.64 (2026-12-04)
+- ตั้งค่า (master) → "💾 สำรองฐานข้อมูล": สำรองตอนนี้ (หมายเหตุ) · ตั้งค่าอัตโนมัติ · รายการไฟล์สำรอง (เปิด ↗) · เตือนถ้าไม่ได้สำรองเกิน 30 ชม. / ตัวตั้งเวลา (cron) ยังไม่ทำงาน → ปุ่มเปิด (installCron_)
+- makeBackup_: DriveApp makeCopy ทั้งไฟล์ลงโฟลเดอร์ "MayProtein POS Backups" · ชีต Backups (BK#####: kind daily/monthly/manual, file_id, status ok/removed)
+- อัตโนมัติ: cron (ทุก 10 นาที) → autoBackup_ วันละครั้งหลัง backup_hour (ค่าเริ่มต้น 02:00) · ครั้งแรกของเดือน = monthly · เก็บ daily 14 / monthly 12 / manual 30 (Settings backup_keep_*) เกินแล้ว setTrashed (กู้ได้ 30 วันในถังขยะ Drive) · error → Settings backup_last_error
+- กู้คืน: เปิดไฟล์สำรอง หรือให้ Claude คัดลอกข้อมูลกลับ (ไม่มีปุ่มกู้คืนในแอป กันกดพลาด)
+
