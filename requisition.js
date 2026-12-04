@@ -193,7 +193,7 @@
   // ใช้ร่วมกับรายงานยอดขาย (report.js)
   window.PdfKit = {
     W, H, MM, PT, FONT, painter, buildPdf, thaiDate: shortThai,
-    newPage(wmm, hmm) { const c = document.createElement('canvas'); c.width = wmm ? Math.round(wmm * MM) : W; c.height = hmm ? Math.round(hmm * MM) : H; const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); return { canvas: c, P: painter(ctx), ctx }; },
+    newPage(wmm, hmm) { const c = document.createElement('canvas'); c.width = wmm ? Math.round(wmm * MM) : W; c.height = hmm ? Math.round(hmm * MM) : H; const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); return { canvas: c, P: painter(ctx), ctx }; },
     async fonts() { try { if (document.fonts) await Promise.race([document.fonts.load(`700 ${20 * PT}px Sarabun`).then(() => document.fonts.load(`400 ${13 * PT}px Sarabun`)), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} }
   };
 
