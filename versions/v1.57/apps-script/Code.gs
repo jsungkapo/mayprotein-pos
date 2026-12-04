@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.54'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.57'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -39,7 +39,8 @@ const SCHEMA = {
   PointsLog: ['pt_id', 'datetime', 'member_id', 'bill_id', 'type', 'points', 'balance', 'note', 'staff'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
   Settings: ['key', 'value'],
-  Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at'],
+  Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at',
+    'email', 'title_th', 'title_en', 'first_th', 'last_th', 'first_en', 'last_en', 'phone', 'license_no', 'birth_date', 'gender', 'national_id', 'profile_updated_at'],
   Sessions: ['token', 'user_id', 'expires_at'],
   Logs: ['datetime', 'user', 'action', 'target_type', 'target_id', 'target_name', 'details'],
   Requisitions: ['req_id', 'created_at', 'doc_date', 'department', 'activity', 'requester', 'items_json', 'note', 'created_by', 'warehouse_id']
@@ -96,20 +97,20 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_ };
 const ADMIN_ACTIONS = {
   stockSummary: stockSummary_,
   saveOrder: saveOrder_,
   getAdminData: getAdminData_, updateUser: updateUser_,
   saveProduct: saveProduct_, saveVariant: saveVariant_, savePackage: savePackage_,
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
-  uploadImage: uploadImage_, stockCount: stockCount_, getLogs: getLogs_,
+  uploadImage: uploadImage_, stockCount: stockCount_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
   setProductsActive: setProductsActive_, listStockCounts: listStockCounts_,
-  saveLot: saveLot_, listMembers: listMembers_, getMember: getMember_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
+  saveLot: saveLot_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
-const MASTER_ACTIONS = { lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
+const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
 
 /** สิทธิ์: master > admin > seller */
 function isAdmin_(u) { return !!u && (u.role === 'admin' || u.role === 'master'); }
@@ -176,7 +177,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n12')) return;
+  if (cache.get('setup_ok_n13')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -200,13 +201,13 @@ function ensureSetup_() {
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n12')) return;
+    if (cache.get('setup_ok_n13')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n12', '1', 21600);
+    cache.put('setup_ok_n13', '1', 21600);
   });
 }
 
@@ -408,6 +409,60 @@ function auth_(token) {
 }
 
 function me_(p, user) { return { user: publicUser_(user), server_version: SERVER_VERSION }; }
+
+/* ---------- โปรไฟล์ของตัวเอง + เปลี่ยน PIN (ทุกสิทธิ์) ---------- */
+const PROFILE_FIELDS = ['email', 'title_th', 'title_en', 'first_th', 'last_th', 'first_en', 'last_en', 'phone', 'license_no', 'birth_date', 'gender', 'national_id'];
+function myRow_(user) {
+  const u = readTable_('Users').filter(function (x) { return x.user_id === user.user_id; })[0];
+  if (!u) throw new Error('ไม่พบผู้ใช้');
+  return u;
+}
+function profileOut_(u) {
+  const o = { user_id: u.user_id, username: str_(u.username), display_name: str_(u.display_name), role: str_(u.role), profile_updated_at: str_(u.profile_updated_at) };
+  PROFILE_FIELDS.forEach(function (k) { o[k] = k === 'birth_date' ? (dateStr_(u[k]) || str_(u[k])) : str_(u[k]); });
+  return o;
+}
+function getMyProfile_(p, user) { return { profile: profileOut_(myRow_(user)) }; }
+function saveMyProfile_(p, user) {
+  const patch = {};
+  PROFILE_FIELDS.forEach(function (k) { if (p[k] !== undefined) patch[k] = str_(p[k]).slice(0, 120); });
+  const display = str_(p.display_name);
+  if (p.display_name !== undefined) { if (!display) throw new Error('กรุณาใส่ชื่อที่แสดง'); patch.display_name = display.slice(0, 60); }
+  if (patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) throw new Error('อีเมลไม่ถูกต้อง');
+  if (patch.phone !== undefined) { patch.phone = patch.phone.replace(/[^\d+]/g, ''); if (patch.phone && !/^\+?\d{9,12}$/.test(patch.phone)) throw new Error('เบอร์โทรไม่ถูกต้อง'); }
+  if (patch.national_id !== undefined) {
+    patch.national_id = patch.national_id.replace(/\D/g, '');
+    if (patch.national_id && !/^\d{13}$/.test(patch.national_id)) throw new Error('เลขบัตรประชาชนต้องมี 13 หลัก');
+  }
+  if (patch.birth_date) { patch.birth_date = dateStr_(patch.birth_date); if (!/^\d{4}-\d{2}-\d{2}$/.test(patch.birth_date) || patch.birth_date > today_()) throw new Error('วันเกิดไม่ถูกต้อง'); }
+  return withLock_(function () {
+    const u = myRow_(user);
+    patch.profile_updated_at = now_();
+    updateRow_('Users', u._row, patch);
+    CacheService.getScriptCache().remove('usr_' + u.user_id);
+    log_(user, 'แก้ไข', 'พนักงาน', u.user_id, patch.display_name || u.display_name, 'แก้โปรไฟล์ตัวเอง');
+    const nu = Object.assign({}, u, patch);
+    return { profile: profileOut_(nu), user: publicUser_(nu) };
+  });
+}
+function changeMyPin_(p, user) {
+  const oldPin = str_(p.old_pin), pin = str_(p.new_pin);
+  if (!/^\d{4,6}$/.test(pin)) throw new Error('PIN ใหม่ต้องเป็นตัวเลข 4–6 หลัก');
+  if (pin === oldPin) throw new Error('PIN ใหม่ต้องไม่ซ้ำกับ PIN เดิม');
+  const cache = CacheService.getScriptCache(), failKey = 'pinchg_' + user.user_id;
+  const fails = num_(cache.get(failKey));
+  if (fails >= MAX_LOGIN_FAILS) throw new Error('ใส่ PIN เดิมผิดหลายครั้ง กรุณารอ ' + LOCK_MINUTES + ' นาที');
+  return withLock_(function () {
+    const u = myRow_(user);
+    if (hash_(oldPin, str_(u.salt)) !== str_(u.pin_hash)) { cache.put(failKey, String(fails + 1), LOCK_MINUTES * 60); throw new Error('PIN เดิมไม่ถูกต้อง'); }
+    cache.remove(failKey);
+    const salt = Utilities.getUuid();
+    updateRow_('Users', u._row, { salt: salt, pin_hash: hash_(pin, salt) });
+    cache.remove('usr_' + u.user_id);
+    log_(user, 'แก้ไข', 'พนักงาน', u.user_id, u.display_name, 'เปลี่ยน PIN ตัวเอง');
+    return {};
+  });
+}
 
 function logout_(p, user, token) {
   CacheService.getScriptCache().remove('tok_' + token);
@@ -2719,7 +2774,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n12');
+  CacheService.getScriptCache().remove('setup_ok_n13');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
