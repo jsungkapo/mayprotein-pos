@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.47">
+<link rel="stylesheet" href="styles.css?v=1.48">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -315,12 +315,12 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.47"></script>
-<script src="config.js?v=1.47"></script>
-<script src="api.js?v=1.47"></script>
-<script src="requisition.js?v=1.47"></script>
-<script src="stockcount.js?v=1.47"></script>
-<script src="receipt.js?v=1.47"></script>
+<script src="version.js?v=1.48"></script>
+<script src="config.js?v=1.48"></script>
+<script src="api.js?v=1.48"></script>
+<script src="requisition.js?v=1.48"></script>
+<script src="stockcount.js?v=1.48"></script>
+<script src="receipt.js?v=1.48"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -964,7 +964,7 @@ function renderBoard() {   // ชื่อเดิม: เรียกจาก
     const ids = Object.keys(st).filter(id => st[id]);
     const tot = ids.reduce((t, id) => t + st[id], 0);
     return `<div class="whcard whacc-${esc(w.type)} ${w.warehouse_id === TF.from ? 'on' : ''}" data-wh="${esc(w.warehouse_id)}"><button class="ed" title="แก้ไขคลัง" data-ed="${esc(w.warehouse_id)}">⋯</button>
-      <b>${WH_ICON[w.type] || '📦'} ${esc(w.name)}</b><small>${ids.length} รายการ · ${money(tot)} ชิ้น${w.warehouse_id === D.default_warehouse ? '<br>⭐ คลังเริ่มต้นของ POS' : ''}</small></div>`;
+      <b>${WH_ICON[w.type] || '📦'} ${esc(w.name)}</b><small>${ids.length} รายการ · ${money(tot)} ชิ้น<br>${w.pos_sell === false ? '🚫 หน้าขายเลือกไม่ได้' : '🛒 หน้าขายเลือกได้'}${w.warehouse_id === D.default_warehouse ? ' · ⭐ เริ่มต้น' : ''}</small></div>`;
   }).join('') + `<div class="whcard add" onclick="editWh()">＋ เพิ่มคลัง</div>`;
   $('whCards').querySelectorAll('[data-wh]').forEach(c => c.onclick = e => {
     if (e.target.dataset.ed) return editWh(e.target.dataset.ed);
@@ -1145,7 +1145,9 @@ function editWh(id) {
     <label>ประเภท</label><div class="seg" id="whT">${Object.keys(WH_TYPE).map(k => `<button type="button" data-k="${k}" class="${w.type === k ? 'on' : ''}">${WH_ICON[k]} ${WH_TYPE[k]}</button>`).join('')}</div>
     <label>หมายเหตุ</label><input id="whNote" value="${esc(w.note || '')}" placeholder="(ถ้ามี) เช่น ที่อยู่ ผู้ดูแล">
 
-    <label class="chk" style="margin-top:10px"><input type="checkbox" id="whDef" ${id && id === D.default_warehouse ? 'checked disabled' : ''}> ⭐ ตั้งเป็นคลังเริ่มต้นของ POS (เครื่องที่ยังไม่ได้เลือกคลัง)</label>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="whPos" ${(id ? w.pos_sell !== false : w.type !== 'main') ? 'checked' : ''}> 🛒 ให้หน้าขาย (POS) เลือกขายจากคลังนี้ได้</label>
+    <div class="hint" style="margin:-2px 0 4px 28px">ไม่ติ๊ก = คลังนี้ไม่ขึ้นให้เลือกที่หน้าขาย ใช้กับคลังเก็บของ / คลังหลัก กันคนเลือกผิด</div>
+    <label class="chk"><input type="checkbox" id="whDef" ${id && id === D.default_warehouse ? 'checked disabled' : ''}> ⭐ ตั้งเป็นคลังเริ่มต้นของ POS (เครื่องที่ยังไม่ได้เลือกคลัง)</label>
     ${id ? `<label class="chk"><input type="checkbox" id="whAct" ${w.active ? 'checked' : ''}> เปิดใช้งาน${n ? ` <small style="color:var(--muted)">(ปิดได้เมื่อย้ายสินค้าออกหมด — ตอนนี้มี ${n} รายการ)</small>` : ''}</label>` : ''}
     <br><button class="btn" id="whOk">บันทึก</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
   let type = w.type;
@@ -1154,7 +1156,7 @@ function editWh(id) {
     const name = $('whN').value.trim(); if (!name) return POS.toast('ใส่ชื่อคลัง', true);
     const b = $('whOk'); busy(b, true);
     try {
-      const r = await POS.call('saveWarehouse', { warehouse_id: id || '', name, type, note: $('whNote').value.trim(), active: id ? $('whAct').checked : true, make_default: $('whDef').checked && !$('whDef').disabled });
+      const r = await POS.call('saveWarehouse', { warehouse_id: id || '', name, type, note: $('whNote').value.trim(), active: id ? $('whAct').checked : true, pos_sell: $('whPos').checked, make_default: $('whDef').checked && !$('whDef').disabled });
       D.warehouses = r.warehouses; D.default_warehouse = r.default_warehouse;
       closeM('mSub'); POS.toast('บันทึกคลังแล้ว'); renderBoard(); whSelects();
       load().then(renderBoard);

@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.47">
+<link rel="stylesheet" href="styles.css?v=1.48">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -255,13 +255,13 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.47"></script>
-<script src="config.js?v=1.47"></script>
-<script src="api.js?v=1.47"></script>
-<script src="requisition.js?v=1.47"></script>
-<script src="report.js?v=1.47"></script>
-<script src="receipt.js?v=1.47"></script>
-<script src="offline.js?v=1.47"></script>
+<script src="version.js?v=1.48"></script>
+<script src="config.js?v=1.48"></script>
+<script src="api.js?v=1.48"></script>
+<script src="requisition.js?v=1.48"></script>
+<script src="report.js?v=1.48"></script>
+<script src="receipt.js?v=1.48"></script>
+<script src="offline.js?v=1.48"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -307,10 +307,13 @@ function boot() {
 const CAT_CACHE = 'pos_catalog_cache';
 /* ---------- คลังที่ขาย (เลือกต่อเครื่อง) ---------- */
 const WH_ICON = { main: '🏭', store: '🏪', event: '🎪', other: '📦' };
+/** คลังที่หน้าขายเลือกได้ (แอดมินตั้งในหลังบ้าน → แก้ไขคลัง) */
+function posWhs() { return (cat.warehouses || []).filter(w => w.pos_sell !== false); }
 function sellWh() {
-  const ws = cat.warehouses || [], pref = POS.pref('sell_wh');
+  const ws = posWhs(), pref = POS.pref('sell_wh');
   if (pref && ws.some(w => w.warehouse_id === pref)) return pref;
-  return cat.default_warehouse || (ws[0] || {}).warehouse_id || '';
+  if (ws.some(w => w.warehouse_id === cat.default_warehouse)) return cat.default_warehouse;
+  return (ws[0] || {}).warehouse_id || '';
 }
 const whRec = id => (cat.warehouses || []).find(w => w.warehouse_id === id);
 /** สต็อกบนจอ = สต็อกของคลังที่เครื่องนี้ขาย */
@@ -344,8 +347,8 @@ function requestWh() {
   $('whCode').oninput = () => { if ($('whCode').value.replace(/\D/g, '').length === 6) go(); };
 }
 function pickWh(first) {
-  const ws = cat.warehouses || [], shops = (cat.shops || []).filter(x => x.active !== false);
-  if (!ws.length) return POS.toast('ยังไม่มีคลัง — รอโหลดข้อมูลสักครู่', true);
+  const ws = posWhs(), shops = (cat.shops || []).filter(x => x.active !== false);
+  if (!ws.length) return POS.toast('ยังไม่มีคลังที่เปิดให้หน้าขายเลือก — ตั้งที่หลังบ้าน → คลัง → แก้ไขคลัง', true);
   const curWh = sellWh(), curSh = sellShop();
   let selWh = curWh, selSh = curSh;
   const draw = () => {
@@ -430,7 +433,10 @@ async function loadCatalog() {
     saveCatalogCache();
     applyCatalog();
     // มีหลายคลังแต่เครื่องนี้ยังไม่เคยเลือก → ถามก่อนเริ่มขาย
-    if ((cat.warehouses || []).length > 1 && !POS.pref('sell_wh_set')) {
+    // คลังที่เครื่องนี้เคยเลือก ถูกปิดไม่ให้หน้าขายเลือกแล้ว → แจ้ง (sellWh() ย้ายไปคลังที่เลือกได้ให้เอง)
+    const prefWh = POS.pref('sell_wh');
+    if (prefWh && prefWh !== sellWh() && POS.pref('sell_wh_set')) { POS.pref('sell_wh', sellWh()); POS.toast('คลังเดิมของเครื่องนี้ถูกปิดจากหน้าขาย → ตอนนี้ขายจาก ' + ((whRec(sellWh()) || {}).name || '-'), true); }
+    if (posWhs().length > 1 && !POS.pref('sell_wh_set')) {
       // เครื่องใหม่: master เลือกเองได้ · คนอื่นเริ่มที่คลังหลัก เปลี่ยนต้องขอรหัส
       if (POS.isMaster()) pickWh(true);
       else { POS.pref('sell_wh_set', '1'); POS.toast('เครื่องนี้ขายจาก ' + ((whRec(sellWh()) || {}).name || '') + ' · เปลี่ยนคลังต้องขอรหัสจาก master'); }
