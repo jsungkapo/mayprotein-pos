@@ -111,11 +111,11 @@
             </form>
             <div class="login-msg ${isErr ? 'err' : 'ok'}" id="lfMsg">${POS.esc(msg)}</div>
             ${mode === 'register' ? '<div class="login-foot">สมัครแล้วต้องรอแอดมินอนุมัติก่อนใช้งาน<br>(คนแรกที่สมัครจะเป็นแอดมินอัตโนมัติ)</div>' : ''}
-            <div class="login-foot"><a id="lfApi">${url ? 'ตั้งค่าเซิร์ฟเวอร์' : '⚠️ ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์ — แตะเพื่อตั้งค่า'}</a></div>
+            ${url ? '' : '<div class="login-foot"><a id="lfApi">⚠️ ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์ — แตะเพื่อตั้งค่า</a></div>'}
           </div>`;
           el.classList.add('on');
           el.querySelectorAll('.seg button').forEach(b => b.onclick = () => { mode = b.dataset.m; msg = ''; render(); });
-          el.querySelector('#lfApi').onclick = () => {
+          if (el.querySelector('#lfApi')) el.querySelector('#lfApi').onclick = () => {
             const v = prompt('วาง URL ของ Apps Script Web App (ลงท้ายด้วย /exec)', POS.apiUrl());
             if (v !== null) { if (v.trim()) LS.set('pos_api_url', v.trim()); else LS.del('pos_api_url'); render(); }
           };
@@ -366,6 +366,93 @@
     },
 
     /** ฟอร์มแจ้งปัญหา (ทุกสิทธิ์) หัวข้อ + รายละเอียด + รูปได้ 3 รูป · ชื่อผู้ส่ง = บัญชีที่ล็อกอิน · ทวนก่อนส่ง */
+    /** โปรไฟล์ของฉัน + เปลี่ยน PIN — ใช้ได้ทุกสิทธิ์ ทั้งหน้าขายและหลังบ้าน */
+    async openProfile() {
+      const E = POS.esc;
+      if (!document.getElementById('posProfCss')) document.head.insertAdjacentHTML('beforeend', `<style id="posProfCss">
+        #posProf{align-items:center;z-index:70}#posProf .sheet{max-width:720px;border-radius:16px;max-height:92vh;display:flex;flex-direction:column;padding:0;overflow:hidden}
+        #posProf .ph{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #eef1f5}
+        #posProf .ph h3{margin:0;color:#1f4f9a;font-size:19px}#posProf .ph button{border:0;background:#f1f4f8;border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer}
+        #posProf .pb{overflow-y:auto;padding:14px 18px;flex:1}
+        #posProf .pcard{border:1px solid #e3e8ef;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+        #posProf .pt{display:flex;gap:12px;align-items:center;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #eef1f5}
+        #posProf .pt .n{width:30px;height:30px;border-radius:50%;background:#1f4f9a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;font-size:14px}
+        #posProf .pt b{display:block;font-size:15px}#posProf .pt small{color:#7a8594;font-size:12.5px}
+        #posProf .pg{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+        #posProf .pg label{font-size:13px;font-weight:700;color:#3b4552;margin:0 0 4px;display:block}
+        #posProf .pg input,#posProf .pg select{width:100%;box-sizing:border-box}
+        #posProf input[readonly]{background:#e8ebef;color:#555}
+        #posProf .pf{display:flex;gap:10px;padding:12px 18px;border-top:1px solid #eef1f5;background:#fff}
+        #posProf .pf .btn{flex:1}
+        @media (max-width:560px){#posProf .pg{grid-template-columns:1fr}#posProf .sheet{border-radius:16px 16px 0 0;align-self:flex-end}#posProf{align-items:flex-end}}
+      </style>`);
+      let el = document.getElementById('posProf');
+      if (!el) { el = document.createElement('div'); el.id = 'posProf'; el.className = 'modal'; document.body.appendChild(el); }
+      const close = () => el.classList.remove('on');
+      el.innerHTML = '<div class="sheet"><div class="pb"><div class="loading"><span class="spin dark"></span> กำลังโหลด</div></div></div>';
+      el.classList.add('on');
+      el.onclick = e => { if (e.target === el) close(); };
+      let p;
+      try { p = (await POS.call('getMyProfile')).profile; } catch (e) { close(); return POS.toast(e.message, true); }
+      const opt = (list, v) => list.map(x => `<option ${x === v ? 'selected' : ''}>${E(x)}</option>`).join('') + (v && !list.includes(v) ? `<option selected>${E(v)}</option>` : '');
+      const f = (id, label, html) => `<div><label for="pf_${id}">${label}</label>${html}</div>`;
+      const inp = (id, label, type, extra) => f(id, label, `<input id="pf_${id}" type="${type || 'text'}" value="${E(p[id] || '')}" ${extra || ''}>`);
+      el.innerHTML = `<div class="sheet">
+        <div class="ph"><h3>แก้ไขโปรไฟล์: ${E(p.username)}</h3><button type="button" data-x>✕</button></div>
+        <div class="pb">
+          <div class="pcard"><div class="pt"><span class="n">1</span><div><b>ข้อมูลส่วนตัว</b><small>ชื่อ-นามสกุล ข้อมูลยืนยันตัวตน และการติดต่อ</small></div></div>
+            <div class="pg">
+              ${f('username', 'ชื่อผู้ใช้', `<input id="pf_username" value="${E(p.username)}" readonly>`)}
+              ${inp('email', 'อีเมล', 'email', 'autocomplete="email"')}
+              ${inp('display_name', 'ชื่อที่แสดงในระบบ', 'text', 'maxlength="60"')}
+              <div></div>
+              ${f('title_th', 'คำนำหน้า (ไทย)', `<select id="pf_title_th"><option value="">-</option>${opt(['นาย', 'นาง', 'นางสาว', 'ดร.', 'นพ.', 'พญ.'], p.title_th)}</select>`)}
+              ${f('title_en', 'Title (English)', `<select id="pf_title_en"><option value="">-</option>${opt(['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.'], p.title_en)}</select>`)}
+              ${inp('first_th', 'ชื่อ (ไทย)')}${inp('last_th', 'นามสกุล (ไทย)')}
+              ${inp('first_en', 'ชื่อ (อังกฤษ)')}${inp('last_en', 'นามสกุล (อังกฤษ)')}
+              ${inp('phone', 'เบอร์โทรศัพท์', 'tel', 'inputmode="tel" autocomplete="tel"')}${inp('license_no', 'เลขที่ใบอนุญาต')}
+              ${inp('birth_date', 'วันเกิด', 'date', `max="${new Date().toISOString().slice(0, 10)}"`)}
+              ${f('gender', 'เพศ', `<select id="pf_gender"><option value="">-</option>${opt(['ชาย', 'หญิง', 'อื่นๆ', 'ไม่ระบุ'], p.gender)}</select>`)}
+              ${inp('national_id', 'เลขบัตรประชาชน', 'text', 'inputmode="numeric" maxlength="17"')}
+            </div></div>
+          <div class="pcard"><div class="pt"><span class="n">2</span><div><b>เปลี่ยนรหัส (PIN)</b><small>ตัวเลข 4–6 หลัก · ใช้เข้าสู่ระบบครั้งต่อไป</small></div></div>
+            <div class="pg">
+              ${f('old_pin', 'PIN เดิม', '<input id="pf_old_pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">')}<div></div>
+              ${f('new_pin', 'PIN ใหม่', '<input id="pf_new_pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">')}
+              ${f('new_pin2', 'ยืนยัน PIN ใหม่', '<input id="pf_new_pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">')}
+            </div>
+            <button type="button" class="btn line" id="pf_pinBtn" style="margin-top:12px">🔑 เปลี่ยน PIN</button></div>
+        </div>
+        <div class="pf"><button type="button" class="btn g" data-x>ปิด</button><button type="button" class="btn" id="pf_save">บันทึกโปรไฟล์</button></div></div>`;
+      el.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
+      const $p = id => el.querySelector('#pf_' + id);
+      $p('national_id').oninput = e => { const d = e.target.value.replace(/\D/g, '').slice(0, 13); e.target.value = [d.slice(0, 1), d.slice(1, 5), d.slice(5, 10), d.slice(10, 12), d.slice(12)].filter(Boolean).join('-'); };
+      $p('national_id').oninput({ target: $p('national_id') });
+      const busy = (b, on, t) => { b.disabled = on; if (on) { b.dataset.t = b.textContent; b.innerHTML = '<span class="spin"></span>'; } else b.textContent = t || b.dataset.t; };
+      $p('save').onclick = async () => {
+        const d = {}; ['email', 'display_name', 'title_th', 'title_en', 'first_th', 'last_th', 'first_en', 'last_en', 'phone', 'license_no', 'birth_date', 'gender', 'national_id'].forEach(k => d[k] = $p(k).value.trim());
+        if (!d.display_name) return POS.toast('กรุณาใส่ชื่อที่แสดง', true);
+        const nid = d.national_id.replace(/\D/g, '');
+        if (nid && nid.length !== 13) return POS.toast('เลขบัตรประชาชนต้องมี 13 หลัก', true);
+        const b = $p('save'); busy(b, true);
+        try {
+          const r = await POS.call('saveMyProfile', d);
+          const u = POS.user(); if (u && r.user) { u.display_name = r.user.display_name; LS.set('pos_user', JSON.stringify(u)); }
+          ['whoName'].forEach(id => { const x = document.getElementById(id); if (x && r.user) x.textContent = r.user.display_name; });
+          busy(b, false); POS.toast('บันทึกโปรไฟล์แล้ว'); close();
+        } catch (e) { busy(b, false); POS.toast(e.message, true); }
+      };
+      $p('pinBtn').onclick = async () => {
+        const o = $p('old_pin').value, n = $p('new_pin').value, n2 = $p('new_pin2').value;
+        if (!/^\d{4,6}$/.test(o)) return POS.toast('ใส่ PIN เดิม', true);
+        if (!/^\d{4,6}$/.test(n)) return POS.toast('PIN ใหม่ต้องเป็นตัวเลข 4–6 หลัก', true);
+        if (n !== n2) return POS.toast('PIN ใหม่ทั้ง 2 ช่องไม่ตรงกัน', true);
+        const b = $p('pinBtn'); busy(b, true);
+        try { await POS.call('changeMyPin', { old_pin: o, new_pin: n }); ['old_pin', 'new_pin', 'new_pin2'].forEach(k => $p(k).value = ''); busy(b, false); POS.toast('เปลี่ยน PIN แล้ว — ใช้ PIN ใหม่ตอนเข้าสู่ระบบครั้งต่อไป'); }
+        catch (e) { busy(b, false); POS.toast(e.message, true); }
+      };
+    },
+
     bugReport() {
       const me = POS.user() || {};
       let m = document.getElementById('mBug');

@@ -236,3 +236,9 @@
 - USER_ACTIONS: getMyProfile, saveMyProfile (แก้ display_name ได้ด้วย), changeMyPin (ต้องใส่ PIN เดิม, ผิด 5 ครั้งล็อก 5 นาที)
 - หน้าต่าง POS.openProfile() ใน api.js (ใช้ได้ทั้งสองหน้า): หน้าขาย → เมนู "👤 โปรไฟล์ของฉัน" · หลังบ้าน → เมนูซ้าย / กดชื่อมุมขวาบน / ค้นหา "โปรไฟล์"
 - ข้อมูลโปรไฟล์ยังไม่ส่งไปให้แอดมินดู (getAdminData ใช้ publicUser_)
+
+### สิทธิ์เมนู (v1.57)
+- admin.html เปิดได้ทุกสิทธิ์ (ไม่ใช้ adminOnly แล้ว) · `canTab(t)`: seller = home + mem · admin = ทุกหน้า ยกเว้น log/set · master = ทั้งหมด · seller ไม่เรียก getAdminData
+- Code.gs: listMembers/getMember ย้ายเป็น USER_ACTIONS · getLogs ย้ายเป็น MASTER_ACTIONS · adjustPoints ยังเป็นแอดมิน
+- seller ในหน้าสมาชิก: ไม่มี CSV / ปรับแต้ม / ปิดใช้งาน (`.adm-only`)
+- เมนูหน้าขายเหลือ: หลังบ้าน (seller = "สมาชิก (CRM)"), อัปเดตระบบ (แอดมิน), ออกจากระบบ · เปลี่ยนคลัง = แตะชื่อคลังบนหัว · จัดเรียงหน้าร้าน = เมนูหลังบ้าน → index.html?layout=1 · แจ้งปัญหา + โปรไฟล์ อยู่เมนูหลังบ้าน
