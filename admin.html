@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.67">
+<link rel="stylesheet" href="styles.css?v=1.68">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -427,13 +427,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.67"></script>
+<script src="version.js?v=1.68"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.67"></script>
-<script src="api.js?v=1.67"></script>
-<script src="requisition.js?v=1.67"></script>
-<script src="stockcount.js?v=1.67"></script>
-<script src="receipt.js?v=1.67"></script>
+<script src="config.js?v=1.68"></script>
+<script src="api.js?v=1.68"></script>
+<script src="requisition.js?v=1.68"></script>
+<script src="stockcount.js?v=1.68"></script>
+<script src="receipt.js?v=1.68"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1400,14 +1400,22 @@ async function loadBackup() {
 }
 function renderBackup() {
   const B = BK, C = B.config;
-  const ago = B.last_auto ? Math.round((Date.now() - new Date(B.last_auto.replace(' ', 'T') + '+07:00')) / 3600000) : null;
-  const late = C.enabled && (ago === null || ago > 30);
+  const hrs = t => t ? Math.round((Date.now() - new Date(t.replace(' ', 'T') + '+07:00')) / 3600000) : null;
+  const agoTxt = h => h === null ? '' : ` (${h < 1 ? 'ไม่ถึงชั่วโมง' : h < 48 ? h + ' ชม.' : Math.floor(h / 24) + ' วัน'}ที่แล้ว)`;
+  const ago = hrs(B.last_auto), agoAny = hrs(B.last_any);
+  const noCron = B.cron !== true;
+  // อัตโนมัติ "ไม่ทำงาน" = มีตัวตั้งเวลาแล้วแต่ไม่ได้สำรองอัตโนมัติเกิน 30 ชม. (นับเฉพาะอัตโนมัติ)
+  const late = C.enabled && !noCron && (ago === null ? false : ago > 30);
+  const stale = agoAny === null || agoAny > 30;
   const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === C.hour ? 'selected' : ''}>${String(h).padStart(2, '0')}:00 น.</option>`).join('');
   $('bkShow').innerHTML = `
-    <div class="lrow"><span>สำรองอัตโนมัติ</span><b style="color:${!C.enabled ? '#b06000' : late ? 'var(--bad)' : '#137333'}">${!C.enabled ? '⏸ ปิดอยู่' : B.cron === false ? '⚠️ ยังไม่ได้ตั้งเวลาทำงาน' : late ? '⚠️ ไม่ได้สำรองเกิน 30 ชม.' : '● ทำงานอยู่'}</b></div>
-    <div class="lrow"><span>สำรองอัตโนมัติล่าสุด</span><small>${B.last_auto ? esc(B.last_auto.slice(0, 16)) + (ago !== null ? ` (${ago < 1 ? 'ไม่ถึงชั่วโมง' : ago + ' ชม.'}ที่แล้ว)` : '') : 'ยังไม่มี'}</small></div>
+    <div class="lrow"><span>สำรองล่าสุด</span><b style="color:${stale ? 'var(--bad)' : '#137333'}">${B.last_any ? esc(B.last_any.slice(0, 16)) + agoTxt(agoAny) : '⚠️ ยังไม่เคยสำรอง'}</b></div>
+    <div class="lrow"><span>สำรองอัตโนมัติ</span><b style="color:${!C.enabled ? '#b06000' : noCron || late ? 'var(--bad)' : '#137333'}">${!C.enabled ? '⏸ ปิดอยู่' : noCron ? '⚠️ ยังไม่ทำงาน' : late ? '⚠️ ไม่ได้สำรองอัตโนมัติเกิน 30 ชม.' : '● ทำงานอยู่ · ทุกวันหลัง ' + String(C.hour).padStart(2, '0') + ':00 น.'}</b></div>
+    <div class="lrow"><span>สำรองอัตโนมัติล่าสุด</span><small>${B.last_auto ? esc(B.last_auto.slice(0, 16)) + agoTxt(ago) : 'ยังไม่มี'}</small></div>
     ${C.last_error ? `<div class="hint" style="color:var(--bad)">ผิดพลาดล่าสุด: ${esc(C.last_error)}</div>` : ''}
-    ${B.cron === false ? `<div class="hint" style="color:var(--bad)">ระบบตั้งเวลายังไม่ทำงาน การสำรองอัตโนมัติจะไม่เกิดขึ้น</div><button class="btn sm" id="bkCron" style="margin:6px 0">⏱️ เปิดระบบตั้งเวลา</button>` : ''}
+    ${C.enabled && noCron ? `<div class="hint" style="color:var(--bad);margin-top:6px">การสำรองอัตโนมัติต้องใช้ “ระบบตั้งเวลา” ของ Google ซึ่งยังไม่ได้เปิด (สำรองเองยังใช้ได้ปกติ)</div>
+      <button class="btn sm" id="bkCron" style="margin:6px 0">⏱️ เปิดระบบตั้งเวลา</button>
+      ${B.install_result && B.cron !== true ? `<div class="hint" style="background:#fff6e5;border-radius:8px;padding:8px 10px;color:#6b4a00">เปิดจากแอปไม่ได้ เพราะเซิร์ฟเวอร์ยังไม่ได้รับสิทธิ์ตั้งเวลา ต้องทำในหน้า Apps Script หนึ่งครั้ง:<br>1. เปิดชีต → ส่วนขยาย → Apps Script<br>2. ไฟล์ Loader.gs → ลบของเดิม แล้ววางโค้ดใหม่จาก <a href="https://github.com/jsungkapo/mayprotein-pos/blob/main/apps-script/Loader.gs" target="_blank">Loader.gs ↗</a> → บันทึก<br>3. เลือกฟังก์ชัน <b>setup</b> → กด ▶ Run → อนุญาตสิทธิ์ทั้งหมด<br>4. ทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่ → ทำให้ใช้งานได้<br><small>รายละเอียด: ${esc(B.install_result)}</small></div>` : ''}` : ''}
     <div class="sec" style="margin-top:10px"><h4>สำรองตอนนี้</h4>
       <div class="row"><input id="bkNote" maxlength="80" placeholder="หมายเหตุ เช่น ก่อนนับสต็อกสิ้นเดือน"><button class="btn sm" id="bkNow" style="flex:none;width:auto;padding:10px 14px">💾 สำรอง</button></div>
       <div class="hint">ใช้เวลาประมาณ 5–20 วินาที · แนะนำให้กดก่อนงานใหญ่ เช่น ล้าง/ปรับสต็อกจำนวนมาก นำเข้าข้อมูล ปิดงานออกบูธ</div></div>
@@ -1423,7 +1431,7 @@ function renderBackup() {
   const act = async (id, fn) => { const b = $(id), t = b.innerHTML; busy(b, true); try { await fn(); } catch (e) { POS.toast(e.message, true); } if (document.body.contains(b)) busy(b, false, t); };
   $('bkNow').onclick = () => act('bkNow', async () => { BK = await POS.call('backupNow', { note: $('bkNote').value.trim() }, { timeout: 120000 }); POS.toast('สำรองข้อมูลแล้ว'); renderBackup(); });
   $('bkSave').onclick = () => act('bkSave', async () => { BK = await POS.call('backupSaveConfig', { enabled: $('bkOn').checked, hour: $('bkHour').value, keep_daily: $('bkKd').value, keep_monthly: $('bkKm').value, keep_manual: $('bkKu').value }); POS.toast('บันทึกแล้ว'); renderBackup(); });
-  if ($('bkCron')) $('bkCron').onclick = () => act('bkCron', async () => { BK = await POS.call('backupInstallCron'); POS.toast(BK.cron ? 'เปิดระบบตั้งเวลาแล้ว' : 'เปิดไม่สำเร็จ', !BK.cron); renderBackup(); });
+  if ($('bkCron')) $('bkCron').onclick = () => act('bkCron', async () => { BK = await POS.call('backupInstallCron'); POS.toast(BK.cron === true ? 'เปิดระบบตั้งเวลาแล้ว' : 'เปิดจากแอปไม่ได้ ดูวิธีแก้ด้านล่าง', BK.cron !== true); renderBackup(); });
 }
 
 /* ---------- รหัสอนุญาตเปลี่ยนคลัง (master) ---------- */
