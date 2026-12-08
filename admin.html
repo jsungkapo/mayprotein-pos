@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.65">
+<link rel="stylesheet" href="styles.css?v=1.66">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -229,6 +229,11 @@ header.top{position:sticky;top:0;z-index:40}
 .hres .none{padding:16px;color:#8a94a3;text-align:center;font-size:14px}
 .recent{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 .recent .rl{color:#6b7684;font-size:13px}
+.pfil{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.pfil::-webkit-scrollbar{display:none}
+.pfil button{flex:none;border:1px solid #d5dfea;background:#fff;border-radius:18px;padding:6px 12px;font-size:13px;color:#2b3440;white-space:nowrap}
+.pfil button.on{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+.pfil button small{opacity:.7;margin-left:3px}
+.pfil.sub button{padding:4px 10px;font-size:12px}.pfil.sub button.on{background:#e3f0fb;color:var(--pink);border-color:var(--pink)}
 .recent .chip{border:1px solid #dde5ee;background:#fff;border-radius:18px;padding:6px 13px;font-size:13px;color:#2b3440;cursor:pointer}
 .recent .chip:hover{border-color:#9fcdf0;background:#f6fbff}
 .qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:28px;text-align:left}
@@ -280,6 +285,7 @@ header.top{position:sticky;top:0;z-index:40}
     <div class="seg" id="prodSeg" style="margin-bottom:10px"><button type="button" data-v="prod" class="on">📦 สินค้า</button><button type="button" data-v="pkg">🎁 แพ็กเกจ / เซต <span id="pkgCnt"></span></button></div>
     <div id="prodView">
     <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="sortToggle" onclick="sortMode('prod')">↕ ลำดับ</button><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
+    <div id="prodFil"></div>
     <div class="list" id="prodList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
     <div id="bulkBar"><div class="row1"><b id="bulkCnt">เลือก 0 รายการ</b><span><a onclick="bulkAll()" id="bulkAllBtn">เลือกทั้งหมด</a> · <a onclick="bulkMode(false)">ยกเลิก</a></span></div>
       <div class="row2"><button class="btn" id="bulkOn" onclick="bulkSet(true)">✅ เปิดขาย</button><button class="btn danger" id="bulkOff" onclick="bulkSet(false)">⛔ ปิดขาย</button></div></div>
@@ -421,13 +427,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.65"></script>
+<script src="version.js?v=1.66"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.65"></script>
-<script src="api.js?v=1.65"></script>
-<script src="requisition.js?v=1.65"></script>
-<script src="stockcount.js?v=1.65"></script>
-<script src="receipt.js?v=1.65"></script>
+<script src="config.js?v=1.66"></script>
+<script src="api.js?v=1.66"></script>
+<script src="requisition.js?v=1.66"></script>
+<script src="stockcount.js?v=1.66"></script>
+<script src="receipt.js?v=1.66"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -582,8 +588,34 @@ async function saveOrderList(kind, ids) {
   catch (e) { POS.toast(e.message, true); load(); }
 }
 const sortBar = k => `<div class="sortbar"><span>↕ ลากที่ <b>⠿</b> เพื่อเรียงลำดับ · หน้าร้านจะแสดงตามนี้ (บันทึกทันที)</span><a onclick="sortMode('${k}')"><b>เสร็จ</b></a></div>`;
+/* ตัวกรองหมวด / หมวดย่อย (ปุ่มลัดเหนือรายการสินค้า · จำไว้ในเครื่อง) */
+let PFIL = (() => { try { return JSON.parse(localStorage.getItem('pos_pref_prodfil')) || { cat: '', sub: '' }; } catch (e) { return { cat: '', sub: '' }; } })();
+function setProdFil(cat, sub) {
+  PFIL = { cat, sub };
+  try { localStorage.setItem('pos_pref_prodfil', JSON.stringify(PFIL)); } catch (e) {}
+  renderProducts();
+}
+function prodFilter() {
+  const all = D.products;
+  const cats = [...new Set(all.map(p => p.category).filter(Boolean))];
+  if (PFIL.cat && !cats.includes(PFIL.cat)) PFIL = { cat: '', sub: '' };
+  const inCat = all.filter(p => !PFIL.cat || p.category === PFIL.cat);
+  const subs = [...new Set(inCat.map(p => p.subcategory).filter(Boolean))];
+  if (PFIL.sub && !subs.includes(PFIL.sub)) PFIL.sub = '';
+  const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return a => b => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
+  const st = D.settings || {};
+  cats.sort((a, b) => order(st.categories)(a)(b)); subs.sort((a, b) => order(st.subcategories)(a)(b));
+  const cnt = (f) => all.filter(f).length;
+  const chip = (on, label, n, fn) => `<button type="button" class="${on ? 'on' : ''}" onclick="${fn}">${esc(label)}<small>${n}</small></button>`;
+  const js = (c, sb) => `setProdFil(${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})`;
+  $('prodFil').innerHTML = cats.length < 2 && subs.length < 2 ? '' :
+    `<div class="pfil">${chip(!PFIL.cat, 'ทั้งหมด', all.length, js('', ''))}${cats.map(c => chip(PFIL.cat === c, c, cnt(p => p.category === c), js(c, ''))).join('')}</div>` +
+    (subs.length > 1 ? `<div class="pfil sub">${chip(!PFIL.sub, 'ทุกหมวดย่อย', inCat.length, js(PFIL.cat, ''))}${subs.map(sb => chip(PFIL.sub === sb, sb, cnt(p => (!PFIL.cat || p.category === PFIL.cat) && p.subcategory === sb), js(PFIL.cat, sb))).join('')}</div>` : '');
+  return PFIL;
+}
 function renderProducts() {
   if (sorting === 'prod') {
+    $('prodFil').innerHTML = '';
     $('qProd').disabled = true; $('sortToggle').textContent = '✓ เสร็จ';
     $('prodList').innerHTML = sortBar('prod') + D.products.map(p => `<div class="it ${p.active ? '' : 'off'}" data-id="${esc(p.product_id)}"><div class="hd">⠿</div><div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" onerror="POS.imgFix(this)">` : '📦'}</div>
       <div class="t"><b>${esc(p.name)}</b><small>${esc([p.category, p.subcategory].filter(Boolean).join(' › ') || '-')}</small></div><div class="r"><b>${money(p.price)}฿</b></div></div>`).join('');
@@ -593,7 +625,8 @@ function renderProducts() {
   }
   $('qProd').disabled = false; $('sortToggle').textContent = '↕ ลำดับ';
   const q = $('qProd').value.trim().toLowerCase();
-  const rows = D.products.filter(p => !q || [p.name, p.sku, p.category, p.subcategory, ...varsOf(p.product_id).map(v => v.sku)].some(x => String(x || '').toLowerCase().includes(q)));
+  const fil = prodFilter();
+  const rows = D.products.filter(p => (!fil.cat || p.category === fil.cat) && (!fil.sub || p.subcategory === fil.sub)).filter(p => !q || [p.name, p.sku, p.category, p.subcategory, ...varsOf(p.product_id).map(v => v.sku)].some(x => String(x || '').toLowerCase().includes(q)));
   $('prodList').innerHTML = rows.map(p => {
     const vs = varsOf(p.product_id);
     const st = p.has_variants ? vs.reduce((a, v) => a + v.stock_qty, 0) : p.stock_qty;
@@ -601,7 +634,7 @@ function renderProducts() {
     return `<div class="it ${p.active ? '' : 'off'} ${sel ? 'sel' : ''}" onclick="${bulk.on ? `bulkPick('${p.product_id}')` : `editProduct('${p.product_id}')`}">${bulk.on ? `<div class="ck">${sel ? '✓' : ''}</div>` : ''}<div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" onerror="POS.imgFix(this)">` : '📦'}</div>
       <div class="t"><b>${esc(p.name)}${p.active ? '' : `<span class="tag ${st <= 0 ? 'bad' : ''}">${st <= 0 ? 'หมด · ปิดขาย' : 'ปิดขาย'}</span>`}</b><small>${esc(p.sku || '-')} · ${esc([p.category, p.subcategory].filter(Boolean).join(' › '))}${p.has_variants ? ` · ${vs.length} ตัวเลือก` : ''}</small>${(() => { const l = nearestLot(prodIds(p)); return l ? `<div>${expBadge(l)}</div>` : ''; })()}</div>
       <div class="r"><b>${money(p.price)}฿</b><br><small style="color:${st <= 0 ? 'var(--bad)' : 'var(--muted)'}">สต็อก ${st}</small></div></div>`;
-  }).join('') || '<div class="empty">ยังไม่มีสินค้า</div>';
+  }).join('') || `<div class="empty">${D.products.length ? 'ไม่มีสินค้าที่ตรงกับตัวกรอง' + ((fil.cat || fil.sub) ? ' · <a onclick="setProdFil(&quot;&quot;,&quot;&quot;)">ดูทั้งหมด</a>' : '') : 'ยังไม่มีสินค้า'}</div>`;
   bulk.shown = rows.map(p => p.product_id);
   bulkBar();
 }

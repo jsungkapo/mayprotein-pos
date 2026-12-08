@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.62'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.65'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -38,6 +38,7 @@ const SCHEMA = {
   WhCodes: ['code_id', 'code', 'created_at', 'expires_ms', 'issued_by', 'status', 'used_at', 'used_by', 'from_wh', 'to_wh'],
   PointsLog: ['pt_id', 'datetime', 'member_id', 'bill_id', 'type', 'points', 'balance', 'note', 'staff'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
+  Backups: ['backup_id', 'created_at', 'kind', 'file_id', 'name', 'by', 'note', 'status'],
   Settings: ['key', 'value'],
   Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at',
     'email', 'title_th', 'title_en', 'first_th', 'last_th', 'first_en', 'last_en', 'phone', 'license_no', 'birth_date', 'gender', 'national_id', 'profile_updated_at'],
@@ -113,7 +114,7 @@ const ADMIN_ACTIONS = {
   saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
-const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
+const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
 
 /** สิทธิ์: master > admin > seller */
 function isAdmin_(u) { return !!u && (u.role === 'admin' || u.role === 'master'); }
@@ -180,7 +181,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n14')) return;
+  if (cache.get('setup_ok_n16')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -202,15 +203,21 @@ function ensureSetup_() {
   // คอลัมน์ค่าเป็นข้อความ (เบอร์โทร / เลขภาษี ไม่ให้เลข 0 หน้าหาย)
   const st = sh_('Settings');
   st.getRange(1, 2, st.getMaxRows(), 1).setNumberFormat('@');
+  // คอลัมน์เบอร์โทร / เลขภาษี / เลขบัตร ทุกชีต = ข้อความ (กันเลข 0 หน้าหายตอนบันทึกใหม่)
+  Object.keys(SCHEMA).forEach(function (n) {
+    if (!SCHEMA[n].some(function (h) { return /phone|tax_id|national_id/.test(h); })) return;
+    const s = sh_(n), hdr = s.getRange(1, 1, 1, Math.max(s.getLastColumn(), 1)).getValues()[0].map(key_);
+    hdr.forEach(function (h, i) { if (/phone|tax_id|national_id/.test(h)) s.getRange(1, i + 1, s.getMaxRows(), 1).setNumberFormat('@'); });
+  });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n14')) return;
+    if (cache.get('setup_ok_n16')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n14', '1', 21600);
+    cache.put('setup_ok_n16', '1', 21600);
   });
 }
 
@@ -985,7 +992,7 @@ function cleanSale_(r) {
     total: num_(r.total), payment_method: str_(r.payment_method), note: str_(r.note), staff: str_(r.staff),
     slip_url: str_(r.slip_url), status: str_(r.status) || 'paid', cancelled_at: str_(r.cancelled_at),
     cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), warehouse_id: str_(r.warehouse_id), shop_id: str_(r.shop_id),
-    customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: str_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
+    customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: normTax_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
     member_id: str_(r.member_id), member_name: str_(r.member_name), member_discount_pct: num_(r.member_discount_pct), member_discount_amount: num_(r.member_discount_amount),
     points_redeemed: num_(r.points_redeemed), points_discount: num_(r.points_discount), points_earned: num_(r.points_earned),
     channel: str_(r.channel), ext_order_no: str_(r.ext_order_no)
@@ -1910,6 +1917,7 @@ function installCron_() {
 /** ทำงานทุก 10 นาที (Loader.gs → cron) */
 function cron() {
   ensureSetup_();
+  try { autoBackup_(); } catch (e) { withLock_(function () { setSettingsRaw_({ backup_last_error: now_() + ' · ' + (e && e.message ? e.message : e) }); }); }
   const st = lineSettings_();
   if (st.enabled && lineKey_()) {
     try { lineSync_({}, LINE_USER); }
@@ -2089,13 +2097,15 @@ function tierOf_(spent, cfg) {
   cfg.tiers.forEach(function (x) { if (spent >= x.min) t = x; });
   return t;
 }
-const normPhone_ = function (v) { return str_(v).replace(/\D/g, ''); };
+/* เบอร์โทร / เลขภาษีที่ Sheets เคยแปลงเป็นตัวเลขจนเลข 0 หน้าหาย → เติมกลับตอนอ่าน */
+const normPhone_ = function (v) { const d = str_(v).replace(/\D/g, ''); return (d.length === 9 && /^[689]/.test(d)) || (d.length === 8 && /^[2-7]/.test(d)) ? '0' + d : d; };
+const normTax_ = function (v) { const d = str_(v).replace(/[\s-]/g, ''); return /^\d{12}$/.test(d) ? '0' + d : str_(v); };
 function cleanMember_(r, cfg) {
   const spent = num_(r.total_spent);
   const t = tierOf_(spent, cfg || crmCfg_());
   return {
-    member_id: str_(r.member_id), created_at: str_(r.created_at), name: str_(r.name), phone: str_(r.phone), birthday: dateStr_(r.birthday) || str_(r.birthday),
-    line_id: str_(r.line_id), address: str_(r.address), tax_id: str_(r.tax_id), branch: str_(r.branch), tags: str_(r.tags), note: str_(r.note),
+    member_id: str_(r.member_id), created_at: str_(r.created_at), name: str_(r.name), phone: normPhone_(r.phone), birthday: dateStr_(r.birthday) || str_(r.birthday),
+    line_id: str_(r.line_id), address: str_(r.address), tax_id: normTax_(r.tax_id), branch: str_(r.branch), tags: str_(r.tags), note: str_(r.note),
     points: num_(r.points), total_spent: spent, visits: num_(r.visits), last_visit: str_(r.last_visit), tier: t.name, discount: t.discount,
     active: r.active === '' || r.active === undefined ? true : bool_(r.active), created_by: str_(r.created_by), updated_at: str_(r.updated_at),
     line_linked: !!str_(r.line_uid), line_name: str_(r.line_name), line_linked_at: str_(r.line_linked_at)
@@ -2909,10 +2919,103 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n14');
+  CacheService.getScriptCache().remove('setup_ok_n16');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
   try { Logger.log('ตั้งเวลาดึงออเดอร์ LINE ทุก 10 นาที: ' + installCron_()); } catch (e) { Logger.log('ตั้งเวลาไม่ได้: ' + e); }
   Logger.log('Setup done. Users so far: ' + readTable_('Users').length);
 }
+
+/* ---------------- สำรองฐานข้อมูล (คัดลอกไฟล์ชีตทั้งไฟล์ลงโฟลเดอร์ใน Drive) ----------------
+ * อัตโนมัติ: cron ทุก 10 นาที → วันละครั้งหลัง backup_hour (เวลาไทย) · ครั้งแรกของเดือนเป็น "รายเดือน"
+ * เก็บ: รายวัน backup_keep_daily (14) · รายเดือน backup_keep_monthly (12) · สำรองเอง backup_keep_manual (30)
+ * ที่เกินจะย้ายไปถังขยะ Drive (กู้คืนได้ภายใน 30 วัน) · ไฟล์สำรองเปิดดูได้ทันที ไม่ต้องกู้ */
+const BACKUP_FOLDER = 'MayProtein POS Backups';
+const BACKUP_KIND = { daily: 'รายวัน', monthly: 'รายเดือน', manual: 'สำรองเอง' };
+function backupCfg_() {
+  const st = settingsMap_();
+  const n = function (k, d) { const v = parseInt(st[k], 10); return isFinite(v) && v > 0 ? v : d; };
+  return { enabled: st.backup_auto !== 'off', hour: Math.min(23, Math.max(0, st.backup_hour === undefined || st.backup_hour === '' ? 2 : parseInt(st.backup_hour, 10) || 0)),
+    keep_daily: n('backup_keep_daily', 14), keep_monthly: n('backup_keep_monthly', 12), keep_manual: n('backup_keep_manual', 30),
+    last_error: str_(st.backup_last_error) };
+}
+function backupFolder_() {
+  const it = DriveApp.getFoldersByName(BACKUP_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+}
+function makeBackup_(kind, by, note) {
+  const file = DriveApp.getFileById(ss_().getId());
+  const when = now_();
+  const name = 'สำรอง MayProtein POS — ' + BACKUP_KIND[kind] + ' ' + when.slice(0, 16) + (note ? ' — ' + note : '');
+  const copy = file.makeCopy(name, backupFolder_());
+  copy.setDescription('สำรองจาก "' + file.getName() + '" (' + file.getId() + ') · ' + BACKUP_KIND[kind] + ' · ' + when + ' · โดย ' + by);
+  let rec;
+  withLock_(function () {
+    const rows = readTable_('Backups');
+    rec = { backup_id: nextId_(rows, 'backup_id', 'BK', 5), created_at: when, kind: kind, file_id: copy.getId(), name: name, by: by, note: note || '', status: 'ok' };
+    appendRow_('Backups', rec);
+    if (kind !== 'manual') setSettingsRaw_({ backup_last_error: '' });
+  });
+  pruneBackups_();
+  return rec;
+}
+function pruneBackups_() {
+  const cfg = backupCfg_();
+  const keep = { daily: cfg.keep_daily, monthly: cfg.keep_monthly, manual: cfg.keep_manual };
+  const rows = readTable_('Backups').filter(function (r) { return str_(r.status) === 'ok'; });
+  Object.keys(keep).forEach(function (k) {
+    const list = rows.filter(function (r) { return str_(r.kind) === k; }).sort(function (a, b) { return str_(b.created_at) < str_(a.created_at) ? -1 : 1; });
+    list.slice(keep[k]).forEach(function (r) {
+      try { DriveApp.getFileById(str_(r.file_id)).setTrashed(true); } catch (e) {}
+      updateRow_('Backups', r._row, { status: 'removed' });
+    });
+  });
+}
+/** เรียกจาก cron: ถ้าวันนี้ยังไม่ได้สำรองอัตโนมัติ และเลยเวลาที่ตั้งแล้ว → สำรอง */
+function autoBackup_() {
+  const cfg = backupCfg_();
+  if (!cfg.enabled) return null;
+  const tz = tz_(), d = new Date();
+  if (parseInt(Utilities.formatDate(d, tz, 'H'), 10) < cfg.hour) return null;
+  const today = Utilities.formatDate(d, tz, 'yyyy-MM-dd'), month = today.slice(0, 7);
+  const auto = readTable_('Backups').filter(function (r) { return str_(r.status) === 'ok' && (str_(r.kind) === 'daily' || str_(r.kind) === 'monthly'); });
+  if (auto.some(function (r) { return str_(r.created_at).slice(0, 10) === today; })) return null;
+  const hasMonth = auto.some(function (r) { return str_(r.kind) === 'monthly' && str_(r.created_at).slice(0, 7) === month; });
+  return makeBackup_(hasMonth ? 'daily' : 'monthly', 'ระบบ (อัตโนมัติ)', '');
+}
+function cronInstalled_() {
+  try { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'cron'; }); } catch (e) { return null; }
+}
+function backupStatus_() {
+  const cfg = backupCfg_();
+  const rows = readTable_('Backups').filter(function (r) { return str_(r.status) === 'ok'; })
+    .sort(function (a, b) { return str_(b.created_at) < str_(a.created_at) ? -1 : 1; });
+  const lastAuto = rows.filter(function (r) { return str_(r.kind) !== 'manual'; })[0];
+  let folderUrl = '';
+  try { const it = DriveApp.getFoldersByName(BACKUP_FOLDER); if (it.hasNext()) folderUrl = it.next().getUrl(); } catch (e) {}
+  return { config: cfg, cron: cronInstalled_(), folder_url: folderUrl, last_auto: lastAuto ? str_(lastAuto.created_at) : '',
+    backups: rows.slice(0, 60).map(function (r) { return { id: str_(r.backup_id), at: str_(r.created_at), kind: str_(r.kind), name: str_(r.name), by: str_(r.by), note: str_(r.note), url: 'https://docs.google.com/spreadsheets/d/' + str_(r.file_id) + '/edit' }; }) };
+}
+function backupNow_(p, user) {
+  const note = str_(p.note).slice(0, 80);
+  const rec = makeBackup_('manual', user.display_name, note);
+  log_(user, 'สำรองข้อมูล', 'ฐานข้อมูล', rec.backup_id, rec.name, 'สำรองเอง' + (note ? ' · ' + note : ''));
+  return backupStatus_();
+}
+function backupSaveConfig_(p, user) {
+  const o = {};
+  if ('enabled' in p) o.backup_auto = p.enabled ? 'on' : 'off';
+  if ('hour' in p) o.backup_hour = String(Math.min(23, Math.max(0, parseInt(p.hour, 10) || 0)));
+  ['keep_daily', 'keep_monthly', 'keep_manual'].forEach(function (k) { if (k in p) o['backup_' + k] = String(Math.min(365, Math.max(1, parseInt(p[k], 10) || 1))); });
+  withLock_(function () { setSettingsRaw_(o); });
+  log_(user, 'แก้ไข', 'ตั้งค่า', '', 'สำรองข้อมูล', JSON.stringify(o));
+  pruneBackups_();
+  return backupStatus_();
+}
+function backupInstallCron_(p, user) {
+  const r = installCron_();
+  log_(user, 'ตั้งค่า', 'ตั้งค่า', '', 'ตั้งเวลาทำงานอัตโนมัติ', r);
+  return backupStatus_();
+}
+
