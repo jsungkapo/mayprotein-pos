@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.66">
+<link rel="stylesheet" href="styles.css?v=1.67">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -427,13 +427,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.66"></script>
+<script src="version.js?v=1.67"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.66"></script>
-<script src="api.js?v=1.66"></script>
-<script src="requisition.js?v=1.66"></script>
-<script src="stockcount.js?v=1.66"></script>
-<script src="receipt.js?v=1.66"></script>
+<script src="config.js?v=1.67"></script>
+<script src="api.js?v=1.67"></script>
+<script src="requisition.js?v=1.67"></script>
+<script src="stockcount.js?v=1.67"></script>
+<script src="receipt.js?v=1.67"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -705,7 +705,7 @@ function editProduct(id, copy) {
       <label class="chk"><input type="checkbox" id="fAct" ${p.active ? 'checked' : ''}> เปิดขาย (แสดงในหน้าขาย)</label>
       ${id && !p.has_variants ? `<div class="hint">สต็อกปัจจุบัน ${p.stock_qty} — เพิ่ม/ลดสต็อกได้ที่แท็บ "สต็อก" (ใบเบิก) หรือ "นับสต็อก"</div>` : ''}
       ${id ? `<div class="sec"><h4><span>ไซซ์ / สี (variation)</span><button class="btn sm line" onclick="editVariant('${id}')">+ เพิ่ม</button></h4>
-        ${vs.map(v => `<div class="vrow" onclick="editVariant('${id}','${v.variant_id}')"><span>${esc(vLabel(v))} <small style="color:#888">${esc(v.sku)}</small>${v.active ? '' : '<span class="tag">ปิด</span>'}</span><span>${money(v.price == null ? p.price : v.price)}฿ · สต็อก ${v.stock_qty}</span></div>`).join('') || '<div class="hint">ไม่มี — ถ้าสินค้ามีไซซ์หรือสีให้เลือก (เช่น ถุงเท้า) ให้กดเพิ่ม แต่ละตัวเลือกจะมี SKU และสต็อกแยกกัน</div>'}
+        ${vs.map(v => `<div class="vrow" onclick="editVariant('${id}','${v.variant_id}')"><span style="display:flex;align-items:center;gap:8px">${v.image_url ? `<img src="${esc(v.image_url)}" alt="" style="width:32px;height:32px;border-radius:6px;object-fit:cover;flex:none" loading="lazy" onerror="POS.imgFix(this)">` : ''}<span>${esc(vLabel(v))} <small style="color:#888">${esc(v.sku)}</small>${v.active ? '' : '<span class="tag">ปิด</span>'}</span></span><span>${money(v.price == null ? p.price : v.price)}฿ · สต็อก ${v.stock_qty}</span></div>`).join('') || '<div class="hint">ไม่มี — ถ้าสินค้ามีไซซ์หรือสีให้เลือก (เช่น ถุงเท้า) ให้กดเพิ่ม แต่ละตัวเลือกจะมี SKU และสต็อกแยกกัน</div>'}
       </div>` : copyVars.length ? '' : '<div class="hint" style="margin-top:12px">บันทึกสินค้าก่อน แล้วจึงเพิ่มไซซ์/สีได้</div>'}
       ${id ? `<div class="sec" id="lotSec">${lotSecHtml(id)}</div>` : ''}
       <br><button class="btn" id="fSave">บันทึก</button>
@@ -779,9 +779,16 @@ function editVariant(pid, vid) {
     <div class="row"><div><label>ไซซ์</label><input id="vSize" value="${esc(v.size)}" placeholder="เช่น M"></div><div><label>สี</label><input id="vColor" value="${esc(v.color)}" placeholder="เช่น ดำ"></div></div>
     <label>SKU</label><input id="vSku" value="${esc(v.sku)}" autocapitalize="characters" placeholder="เช่น ${esc((p.sku || 'SKU') + '-M-BLK')}">
     <div class="row"><div><label>ราคา (เว้นว่าง = ${money(p.price)})</label><input id="vPrice" type="number" inputmode="decimal" value="${v.price ?? ''}"></div><div><label>ต้นทุน (เว้นว่าง = ตามสินค้าหลัก)</label><input id="vCost" type="number" inputmode="decimal" value="${v.cost ?? ''}"></div></div>
+    <label>รูปตัวเลือกนี้ (ไม่ใส่ = ใช้รูปสินค้าหลัก)</label><div id="vImgBox"></div>
     <label class="chk"><input type="checkbox" id="vAct" ${v.active ? 'checked' : ''}> เปิดขาย</label>
     ${vid ? `<div class="hint">สต็อกปัจจุบัน ${v.stock_qty}</div>` : ''}
     <br><button class="btn" id="vSave">บันทึก</button>${vid ? '<br><br><button class="btn danger" id="vDel">🗑 ลบตัวเลือกนี้</button>' : ''}<br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
+  const drawImg = () => {
+    const box = $('vImgBox');
+    box.innerHTML = imgBlock(v.image_url, p.image_url ? `<img src="${esc(p.image_url)}" alt="" style="opacity:.35" onerror="POS.imgFix(this)">` : '📦', '', v.image_url ? 'ระบบจะครอปเป็นสี่เหลี่ยมจัตุรัสให้' : 'ตอนนี้ใช้รูปสินค้าหลัก (จาง) · อัปโหลดรูปของตัวเลือกนี้ เช่น สีจริง');
+    bindImg(box, () => v.image_url, (u, re) => { v.image_url = u; if (re !== false) drawImg(); }, 'sq');
+  };
+  drawImg();
   if (vid) $('vDel').onclick = async () => {
     const used = pkgsUsing([vid]);
     const ok = await confirmBox('ลบ ' + p.name + ' ' + vLabel(v) + '?', [used.length ? 'จะถูกเอาออกจากแพ็กเกจ: ' + used.join(', ') : '', 'ลบแล้วกู้คืนไม่ได้'].filter(Boolean).join('\n'), 'ลบ', true);
@@ -793,6 +800,8 @@ function editVariant(pid, vid) {
   $('vSave').onclick = async () => {
     const b = $('vSave'); busy(b, true);
     try {
+      await waitUploads(b);
+      if (isTemp(v.image_url)) throw new Error('อัปโหลดรูปไม่สำเร็จ ลองเลือกรูปใหม่');
       await POS.call('saveVariant', { product_id: pid, variant_id: vid || '', size: $('vSize').value.trim(), color: $('vColor').value.trim(), sku: $('vSku').value.trim(), price: $('vPrice').value === '' ? '' : +$('vPrice').value, cost: $('vCost').value === '' ? '' : +$('vCost').value, image_url: v.image_url, active: $('vAct').checked });
       POS.toast('บันทึกแล้ว'); closeM('mSub'); await load(); editProduct(pid);
     } catch (e) { POS.toast(e.message, true); busy(b, false); }
