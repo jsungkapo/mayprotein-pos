@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.74">
+<link rel="stylesheet" href="styles.css?v=1.75">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -118,6 +118,8 @@ main{flex:1;overflow-y:auto;min-height:0}
 .shipbtn{float:right;border:1px solid var(--pink);background:#fff;color:var(--pink);border-radius:14px;padding:2px 10px;font-size:12px;font-weight:700;margin-top:-3px}
 .shipcard{display:flex;gap:8px;align-items:flex-start;background:#f6f9ff;border:1px solid #d7e4ff;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px;line-height:1.45}
 .shipcard button{border:1px solid #ccd;background:#fff;border-radius:8px;padding:3px 8px;font-size:12px}
+#shipSheet .btn{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+#shipSheet .btn.sm{display:inline-flex}
 .shipok{background:#eefaf2;border:1px solid #bfe6cc;border-radius:10px;padding:10px;text-align:center;line-height:1.6;margin-bottom:6px}
 .shipq2{margin-top:8px;font-size:15px}
 .rcship{background:#f6f9ff;border-radius:8px;padding:6px 8px;margin-top:6px;font-size:12px;line-height:1.5}
@@ -275,14 +277,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.74"></script>
-<script src="config.js?v=1.74"></script>
-<script src="api.js?v=1.74"></script>
-<script src="requisition.js?v=1.74"></script>
-<script src="report.js?v=1.74"></script>
-<script src="receipt.js?v=1.74"></script>
-<script src="offline.js?v=1.74"></script>
-<script src="ship.js?v=1.74"></script>
+<script src="version.js?v=1.75"></script>
+<script src="config.js?v=1.75"></script>
+<script src="api.js?v=1.75"></script>
+<script src="requisition.js?v=1.75"></script>
+<script src="report.js?v=1.75"></script>
+<script src="receipt.js?v=1.75"></script>
+<script src="offline.js?v=1.75"></script>
+<script src="ship.js?v=1.75"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
