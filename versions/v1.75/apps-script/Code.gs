@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.72'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.75'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -241,10 +241,15 @@ function readTable_(name) {
   });
 }
 
+/** ข้อความที่เป็นตัวเลขขึ้นต้นด้วย 0 (เบอร์โทร) หรือตัวเลขยาว (เลขภาษี/เลขบัญชี) → ใส่ ' นำหน้า ให้ชีตเก็บเป็นข้อความ ไม่ตัด 0 / ไม่เป็นเลขยกกำลัง */
+function keepText_(v) {
+  if (typeof v !== 'string') return v;
+  return /^0\d+$/.test(v) || /^\d{12,}$/.test(v) || /^\+\d+$/.test(v) ? "'" + v : v;
+}
 function rowFrom_(hs, obj, base) {
   return hs.map(function (h, j) {
-    if (h && Object.prototype.hasOwnProperty.call(obj, h)) return obj[h];
-    return base ? base[j] : '';
+    if (h && Object.prototype.hasOwnProperty.call(obj, h)) return keepText_(obj[h]);
+    return base ? keepText_(base[j]) : '';
   });
 }
 
@@ -430,7 +435,7 @@ function myRow_(user) {
 }
 function profileOut_(u) {
   const o = { user_id: u.user_id, username: str_(u.username), display_name: str_(u.display_name), role: str_(u.role), profile_updated_at: str_(u.profile_updated_at) };
-  PROFILE_FIELDS.forEach(function (k) { o[k] = k === 'birth_date' ? (dateStr_(u[k]) || str_(u[k])) : str_(u[k]); });
+  PROFILE_FIELDS.forEach(function (k) { o[k] = k === 'birth_date' ? (dateStr_(u[k]) || str_(u[k])) : k === 'phone' ? normPhone_(u[k]) : str_(u[k]); });
   return o;
 }
 function getMyProfile_(p, user) { return { profile: profileOut_(myRow_(user)) }; }
@@ -3094,6 +3099,7 @@ function shipPublic_(r) {
   const o = {};
   SCHEMA.Shipments.forEach(function (k) { o[k] = str_(r[k]); });
   ['weight_kg', 'width', 'length', 'height', 'quote_price'].forEach(function (k) { o[k] = r[k] === '' || r[k] === undefined ? '' : num_(r[k]); });
+  o.dst_phone = normPhone_(r.dst_phone);
   delete o.created_by;
   return o;
 }
@@ -3129,7 +3135,7 @@ function needShipFields_(s) {
     .filter(function (k) { return !str_(s[k[0]]); }).map(function (k) { return k[1]; });
   if (miss.length) throw new Error('กรอกข้อมูลจัดส่งให้ครบ: ' + miss.join(', '));
   if (!/^\d{5}$/.test(str_(s.dst_zipcode))) throw new Error('รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก');
-  if (!/^0\d{8,9}$/.test(str_(s.dst_phone))) throw new Error('เบอร์ผู้รับไม่ถูกต้อง');
+  if (!/^0\d{8,9}$/.test(normPhone_(s.dst_phone))) throw new Error('เบอร์ผู้รับไม่ถูกต้อง');
   if (!(num_(s.weight_kg) > 0)) throw new Error('ยังไม่มีน้ำหนักพัสดุ — ใส่น้ำหนักสินค้าในหลังบ้าน หรือกรอกน้ำหนักเอง');
 }
 /** เช็กราคาค่าส่ง: { from_id, dst_*, weight_kg, width, length, height, courier_code } → { price, total_price, remote_area } */
@@ -3185,7 +3191,7 @@ function shipSend_(p, user) {
   const body = {
     platform_name: 'MayProtein POS', courier_code: str_(r.courier_code) || cfg.courier, custom_order_id: billId,
     src_name: f.name, src_phone: str_(f.phone).replace(/[^\d]/g, ''), src_address: f.address, src_district: f.district, src_amphure: f.amphure, src_province: f.province, src_zipcode: f.zipcode,
-    dst_name: str_(r.dst_name), dst_phone: str_(r.dst_phone), dst_address: str_(r.dst_address), dst_district: str_(r.dst_district), dst_amphure: str_(r.dst_amphure), dst_province: str_(r.dst_province), dst_zipcode: str_(r.dst_zipcode),
+    dst_name: str_(r.dst_name), dst_phone: normPhone_(r.dst_phone), dst_address: str_(r.dst_address), dst_district: str_(r.dst_district), dst_amphure: str_(r.dst_amphure), dst_province: str_(r.dst_province), dst_zipcode: str_(r.dst_zipcode),
     weight: num_(r.weight_kg), width: num_(r.width) || cfg.box.width, length: num_(r.length) || cfg.box.length, height: num_(r.height) || cfg.box.height,
     cod_amount: 0, category_id: cfg.category_id, remark: str_(r.remark) || ('บิล ' + billId),
     products: items.map(function (it) { return { product_name: str_(it.item_name), product_qty: num_(it.qty), product_price: num_(it.qty) ? Math.round(num_(it.line_total) / num_(it.qty) * 100) / 100 : 0 }; })
@@ -3293,7 +3299,7 @@ function shipCouriers_(p, user) {
       if (!list.length) throw new Error('ไม่ได้รายชื่อขนส่งกลับมา');
       if (modes[i] !== cur) props.setProperty('ISHIP_AUTH', modes[i]);
       if (user) log_(user, 'ทดสอบ', 'ตั้งค่า', '', 'จัดส่ง iShip', 'เชื่อมต่อได้ (' + modes[i] + ') · ขนส่ง ' + list.length + ' เจ้า');
-      return list;
+      return { couriers: list, auth: modes[i] };
     } catch (e) {
       tried.push(modes[i] + ': ' + e.message + (ISHIP_LAST_ ? ' [' + ISHIP_LAST_.code + ' ' + (ISHIP_LAST_.type || '') + ' ' + ISHIP_LAST_.body.slice(0, 160) + (ISHIP_LAST_.location ? ' → ' + ISHIP_LAST_.location : '') + ']' : ''));
       if (/ยังไม่ได้เชื่อมต่อ|ต่อเซิร์ฟเวอร์/.test(e.message)) break;

@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.75'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.76'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -3194,7 +3194,7 @@ function shipSend_(p, user) {
     dst_name: str_(r.dst_name), dst_phone: normPhone_(r.dst_phone), dst_address: str_(r.dst_address), dst_district: str_(r.dst_district), dst_amphure: str_(r.dst_amphure), dst_province: str_(r.dst_province), dst_zipcode: str_(r.dst_zipcode),
     weight: num_(r.weight_kg), width: num_(r.width) || cfg.box.width, length: num_(r.length) || cfg.box.length, height: num_(r.height) || cfg.box.height,
     cod_amount: 0, category_id: cfg.category_id, remark: str_(r.remark) || ('บิล ' + billId),
-    products: items.map(function (it) { return { product_name: str_(it.item_name), product_qty: num_(it.qty), product_price: num_(it.qty) ? Math.round(num_(it.line_total) / num_(it.qty) * 100) / 100 : 0 }; })
+    products: shipProducts_(items, r, cfg)
   };
   let j;
   try { j = iship_('post', '/create_order', body); }
@@ -3317,5 +3317,20 @@ function shipList_() {
     o.bill_total = b ? num_(b.total) : ''; o.shipping_fee = b ? num_(b.shipping_fee) : 0;
     return o;
   }) };
+}
+/** รายการสินค้าในพัสดุ: iShip บังคับขนาด (ซม.) และน้ำหนัก (กก.) ต่อชิ้น — ใช้ขนาดกล่องของพัสดุ และน้ำหนักจากสินค้า (ไม่มี → เฉลี่ยจากน้ำหนักพัสดุ) */
+function shipProducts_(items, r, cfg) {
+  const wt = {};
+  readTable_('Products').forEach(function (p) { wt[str_(p.product_id)] = { g: num_(p.weight_g), of: str_(p.pack_of), n: num_(p.pack_qty) }; });
+  readTable_('Variants').forEach(function (v) { wt[str_(v.variant_id)] = wt[str_(v.product_id)] || { g: 0 }; });
+  const grams = function (id) { const w = wt[id]; if (!w) return 0; if (w.g) return w.g; if (w.of && wt[w.of] && wt[w.of].g) return wt[w.of].g * (w.n || 0); return 0; };
+  const totalQty = items.reduce(function (t, it) { return t + (num_(it.qty) || 0); }, 0) || 1;
+  const avg = Math.max(0.01, Math.round(num_(r.weight_kg) / totalQty * 1000) / 1000);
+  const L = String(num_(r.length) || cfg.box.length), W = String(num_(r.width) || cfg.box.width), H = String(num_(r.height) || cfg.box.height);
+  return items.map(function (it) {
+    const q = num_(it.qty) || 1, g = grams(str_(it.item_id));
+    return { product_name: str_(it.item_name).slice(0, 100), product_length: L, product_width: W, product_height: H,
+      product_weight: g ? Math.max(0.01, Math.round(g / 10) / 100) : avg, product_qty: q, product_color: '-', product_price: Math.round(num_(it.line_total) / q * 100) / 100 };
+  });
 }
 
