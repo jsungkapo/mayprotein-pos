@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.88'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.89'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1818,7 +1818,18 @@ function lineProducts_() {
     });
     if (list.length < 100) break;
   }
-  return { products: out, map: channelMap_('LINE') };
+  // สินค้าในออเดอร์ที่ค้าง "รอจับคู่" → ให้หน้าจับคู่ขึ้นสีแดงไว้บนสุด (รวมสินค้าที่ถูกลบออกจาก LINE แล้ว)
+  const pending = {};
+  readTable_('ChannelOrders').forEach(function (r) {
+    if (str_(r.channel) !== 'LINE' || str_(r.status) !== 'wait_map') return;
+    let its = []; try { its = JSON.parse(str_(r.items_json) || '[]'); } catch (e) {}
+    its.forEach(function (it) {
+      const k = str_(it.ext_id) || ('sku:' + str_(it.sku));
+      const x = pending[k] || (pending[k] = { ext_id: str_(it.ext_id), sku: str_(it.sku), name: str_(it.name), orders: [] });
+      if (x.orders.indexOf(str_(r.order_no)) < 0) x.orders.push(str_(r.order_no));
+    });
+  });
+  return { products: out, map: channelMap_('LINE'), pending: Object.keys(pending).map(function (k) { return pending[k]; }) };
 }
 function channelMap_(ch) {
   return readTable_('ChannelMap').filter(function (r) { return str_(r.channel) === ch; }).map(function (r) {
