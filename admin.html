@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.72">
+<link rel="stylesheet" href="styles.css?v=1.73">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -439,13 +439,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.72"></script>
+<script src="version.js?v=1.73"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.72"></script>
-<script src="api.js?v=1.72"></script>
-<script src="requisition.js?v=1.72"></script>
-<script src="stockcount.js?v=1.72"></script>
-<script src="receipt.js?v=1.72"></script>
+<script src="config.js?v=1.73"></script>
+<script src="api.js?v=1.73"></script>
+<script src="requisition.js?v=1.73"></script>
+<script src="stockcount.js?v=1.73"></script>
+<script src="receipt.js?v=1.73"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1482,7 +1482,7 @@ function renderShip() {
   $('shKeySave').onclick = () => act('shKeySave', async () => { const k = $('shKey').value.trim(); if (!k) throw new Error('วางกุญแจก่อน'); reload(await POS.call('shipSaveConfig', { token: k })); POS.toast('บันทึกกุญแจแล้ว · กำลังทดสอบ'); setTimeout(() => $('shTest') && $('shTest').click(), 300); });
   $('shLogin').onclick = () => act('shLogin', async () => { if (!$('shPhone').value || !$('shPass').value) throw new Error('ใส่เบอร์และรหัสผ่าน'); reload(await POS.call('shipSaveConfig', { phone: $('shPhone').value, password: $('shPass').value })); POS.toast('เข้าสู่ระบบ iShip แล้ว · กำลังทดสอบ'); setTimeout(() => $('shTest') && $('shTest').click(), 300); });
   if ($('shKeyDel')) $('shKeyDel').onclick = () => act('shKeyDel', async () => { if (!await confirmBox('ตัดการเชื่อมต่อ iShip?', 'หน้าขายจะคิดค่าส่งและสร้างพัสดุไม่ได้จนกว่าจะเชื่อมต่อใหม่', 'ตัดการเชื่อมต่อ', true)) return; reload(await POS.call('shipSaveConfig', { remove_key: true })); });
-  if ($('shTest')) $('shTest').onclick = () => act('shTest', async () => { keepFrom(); try { SHP_COURIERS = await POS.call('shipCouriers', null, { timeout: 60000 }); } catch (e) { $('shTestRes').innerHTML = `<span style="color:var(--bad)">❌ ${esc(e.message)}</span>`; throw e; } renderShip(); $('shTestRes').textContent = `✅ เชื่อมต่อได้ · ขนส่ง ${SHP_COURIERS.length} เจ้า`; });
+  if ($('shTest')) $('shTest').onclick = () => act('shTest', async () => { keepFrom(); try { const r = await POS.call('shipCouriers', null, { timeout: 60000 }); SHP_COURIERS = Array.isArray(r.couriers) ? r.couriers : Object.keys(r).filter(k => /^\d+$/.test(k)).map(k => r[k]); } catch (e) { $('shTestRes').innerHTML = `<span style="color:var(--bad)">❌ ${esc(e.message)}</span>`; throw e; } renderShip(); $('shTestRes').textContent = `✅ เชื่อมต่อได้ · ขนส่ง ${SHP_COURIERS.length} เจ้า`; });
   $('shAdd').onclick = () => { keepFrom(); C.from.push({ id: '', name: '', phone: '', address: '', district: '', amphure: '', province: '', zipcode: '', default: !C.from.length }); renderShip(); };
   $('shFrom').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { keepFrom(); C.from.splice(+b.dataset.del, 1); if (C.from.length && !C.from.some(f => f.default)) C.from[0].default = true; renderShip(); });
   $('shSave').onclick = () => act('shSave', async () => { keepFrom(); reload(await POS.call('shipSaveConfig', { from: C.from, courier: C.courier, box: C.box, pack_g: C.pack_g, category_id: C.category_id })); POS.toast('บันทึกการตั้งค่าจัดส่งแล้ว'); });

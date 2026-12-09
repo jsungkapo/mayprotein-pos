@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.72'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.73'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -3293,7 +3293,7 @@ function shipCouriers_(p, user) {
       if (!list.length) throw new Error('ไม่ได้รายชื่อขนส่งกลับมา');
       if (modes[i] !== cur) props.setProperty('ISHIP_AUTH', modes[i]);
       if (user) log_(user, 'ทดสอบ', 'ตั้งค่า', '', 'จัดส่ง iShip', 'เชื่อมต่อได้ (' + modes[i] + ') · ขนส่ง ' + list.length + ' เจ้า');
-      return list;
+      return { couriers: list, auth: modes[i] };
     } catch (e) {
       tried.push(modes[i] + ': ' + e.message + (ISHIP_LAST_ ? ' [' + ISHIP_LAST_.code + ' ' + (ISHIP_LAST_.type || '') + ' ' + ISHIP_LAST_.body.slice(0, 160) + (ISHIP_LAST_.location ? ' → ' + ISHIP_LAST_.location : '') + ']' : ''));
       if (/ยังไม่ได้เชื่อมต่อ|ต่อเซิร์ฟเวอร์/.test(e.message)) break;

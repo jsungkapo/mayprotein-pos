@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.69">
+<link rel="stylesheet" href="styles.css?v=1.72">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -115,6 +115,12 @@ main{flex:1;overflow-y:auto;min-height:0}
 .npk button{height:58px;border:0;border-radius:12px;background:#f1f1f4;font-size:26px;font-weight:600}
 .npk button:active{background:#ddd}
 .npk button.fn{font-size:17px;color:#666}
+.shipbtn{float:right;border:1px solid var(--pink);background:#fff;color:var(--pink);border-radius:14px;padding:2px 10px;font-size:12px;font-weight:700;margin-top:-3px}
+.shipcard{display:flex;gap:8px;align-items:flex-start;background:#f6f9ff;border:1px solid #d7e4ff;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px;line-height:1.45}
+.shipcard button{border:1px solid #ccd;background:#fff;border-radius:8px;padding:3px 8px;font-size:12px}
+.shipok{background:#eefaf2;border:1px solid #bfe6cc;border-radius:10px;padding:10px;text-align:center;line-height:1.6;margin-bottom:6px}
+.shipq2{margin-top:8px;font-size:15px}
+.rcship{background:#f6f9ff;border-radius:8px;padding:6px 8px;margin-top:6px;font-size:12px;line-height:1.5}
 .shipq button{border:1px solid #ddd;background:#fff;border-radius:8px;padding:0 10px;font-size:13px;color:#555}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
 .vcard{position:relative;border:1px solid #e4e4e4;border-radius:12px;background:#fff;padding:6px 6px 8px;text-align:center;font:inherit;color:inherit}
@@ -144,7 +150,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.69 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.72 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><button id="menuBtn">☰</button></div>
@@ -217,8 +223,9 @@ tr.low td{color:var(--bad)}
   <div id="memBox"></div>
   <label>ส่วนลดท้ายบิล</label>
   <div class="row"><input type="number" inputmode="decimal" id="disc" value="0" oninput="calc()"><select id="dtype" onchange="calc()" style="flex:none;width:90px"><option value="baht">บาท</option><option value="percent">%</option></select></div>
-  <label>ค่าจัดส่ง (บาท) <small style="color:#999">ไม่มีเว้นว่าง</small></label>
+  <label>ค่าจัดส่ง (บาท) <small style="color:#999">ไม่มีเว้นว่าง</small> <button type="button" class="shipbtn" onclick="openShip('cart')">🚚 จัดส่ง iShip</button></label>
   <div class="row"><input type="number" inputmode="decimal" id="ship" min="0" placeholder="0" oninput="calc()"><div class="shipq" style="flex:none;display:flex;gap:4px"><button type="button" onclick="setShip(0)">ไม่มี</button><button type="button" onclick="setShip(50)">50</button><button type="button" onclick="setShip(100)">100</button></div></div>
+  <div id="shipSum"></div>
   <label>หมายเหตุ</label><textarea id="note" rows="2" placeholder="พิมพ์เพิ่มเติม..."></textarea>
   <label>วิธีชำระเงิน</label>
   <div class="pay" id="pay"><button class="on" data-m="cash">💵 เงินสด</button><button data-m="transfer">🏦 โอน / QR</button></div>
@@ -229,6 +236,7 @@ tr.low td{color:var(--bad)}
   <button class="btn" id="payBtn" onclick="pay()">✅ ยืนยันการขาย</button><br><br>
   <button class="btn g" onclick="closeM('mPay')">ยกเลิก</button>
 </div></div>
+ <div class="modal" id="mShip"><div class="sheet" id="shipSheet"></div></div>
 <div class="qrfull" id="qrFull" onclick="this.classList.remove('on')"></div>
 <div class="modal" id="mAsk"><div class="sheet">
   <h3>ออกรายงานสรุปยอดขาย</h3>
@@ -267,13 +275,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.69"></script>
-<script src="config.js?v=1.69"></script>
-<script src="api.js?v=1.69"></script>
-<script src="requisition.js?v=1.69"></script>
-<script src="report.js?v=1.69"></script>
-<script src="receipt.js?v=1.69"></script>
-<script src="offline.js?v=1.69"></script>
+<script src="version.js?v=1.72"></script>
+<script src="config.js?v=1.72"></script>
+<script src="api.js?v=1.72"></script>
+<script src="requisition.js?v=1.72"></script>
+<script src="report.js?v=1.72"></script>
+<script src="receipt.js?v=1.72"></script>
+<script src="offline.js?v=1.72"></script>
+<script src="ship.js?v=1.72"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -712,7 +721,7 @@ function renderCart() {
 function closeM(m) { $(m).classList.remove('on'); }
 
 /* ---------- checkout ---------- */
-function openCheckout() { if (!cart.length) return; clientId = POS.uuid(); $('mPay').classList.add('on'); calc(); renderQr(); renderSlip(); }
+function openCheckout() { if (!cart.length) return; clientId = POS.uuid(); $('mPay').classList.add('on'); calc(); renderQr(); renderSlip(); renderShipSum(); }
 
 /* ---------- รูปสลิป (โอน / พร้อมเพย์) ---------- */
 let slip = null;
@@ -776,6 +785,7 @@ async function pay() {
   const payload = {
     client_id: clientId, warehouse_id: sellWh(), shop_id: sellShop(), event_name: POS.pref('event') || '', payment_method: method,
     discount_type: $('dtype').value, discount_value: +$('disc').value || 0, shipping_fee: shipFee(), note: $('note').value.trim(),
+    shipping: shipDraft ? Object.fromEntries(Object.entries(shipDraft).filter(([k]) => k[0] !== '_')) : null,
     slip_data: needsSlip() && slip ? slip.data : '',
     member_id: memSel ? memSel.member_id : '', member_discount: !!(memSel && memDisc), redeem_points: memSel ? calc().mc.pts : 0,
     lines: cart.map(c => ({ type: c.type, id: c.id, qty: c.qty, selections: c.selections }))
@@ -793,7 +803,7 @@ async function pay() {
     if (Math.abs(b.total - net) > 0.01) POS.toast('ยอดสุทธิจากเซิร์ฟเวอร์: ' + money(b.total) + ' บาท');
     if (r.auto_hidden && r.auto_hidden.length) setTimeout(() => POS.toast('สินค้าหมด ปิดขายอัตโนมัติ: ' + r.auto_hidden.join(', '), true), 600);
     cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
-    $('disc').value = 0; $('ship').value = ''; $('note').value = ''; clientId = null; slip = null;
+    $('disc').value = 0; $('ship').value = ''; shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
     if (memSel && b.member_id) { memUpsert({ member_id: b.member_id, points: b.points_balance }); loadMembers(); }
     memReset();
     $('okSheet').innerHTML = `<div class="ic">✅</div><div>ขายสำเร็จ</div><div class="bn">${esc(b.bill_id)}</div><small style="color:#888">${esc(b.datetime)}</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
@@ -857,7 +867,7 @@ async function saveOffline(payload) {
   applyDeductions(payload, -1);
   saveCatalogCache();
   cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
-  $('disc').value = 0; $('ship').value = ''; $('note').value = ''; clientId = null; slip = null;
+  $('disc').value = 0; $('ship').value = ''; shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
   memReset();
   $('okSheet').innerHTML = `<div class="ic">📴</div><div>ขายสำเร็จ (ไม่มีอินเทอร์เน็ต)</div><div class="bn" style="color:#8a5a00">รอส่ง #${no}</div><small style="color:#888">${esc(when)} · บันทึกไว้ในเครื่องนี้ จะส่งขึ้นระบบเองเมื่อมีเน็ต</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
   $('mOk').classList.add('on');
@@ -921,7 +931,9 @@ function receiptHtml(b) {
   ${b.note ? `<div class="r"><small>หมายเหตุ: ${esc(b.note)}</small></div>` : ''}
   ${b.member_id ? `<div class="r"><small>👤 ${esc(b.member_name || b.member_id)} · +${b.points_earned || 0} แต้ม${b.points_balance !== undefined && b.points_balance !== '' ? ` · คงเหลือ ${Number(b.points_balance).toLocaleString()}` : ''}</small></div>` : ''}
   ${b.status === 'cancelled' ? `<div class="cxl">❌ ยกเลิกแล้ว โดย ${esc(b.cancelled_by)} · ${esc(String(b.cancelled_at).slice(11, 16))} น.<br>สาเหตุ: ${esc(b.cancel_reason)}<br><small>คืนสินค้าเข้าสต็อกแล้ว</small></div>` : ''}
+  ${b.ship ? `<div class="rcship">🚚 ${esc(b.ship.dst_name)} · ${esc(b.ship.dst_province)} ${esc(b.ship.dst_zipcode)} · ${b.ship.status === 'created' ? '✅ ' + esc(b.ship.tracking) : '⏳ ยังไม่ส่งเข้า iShip'}</div>` : ''}
   <button class="btn sm line" style="margin-top:8px" onclick="event.stopPropagation();openReceipt('${esc(b.bill_id)}')">🧾 ใบเสร็จ (แชร์ / พิมพ์)</button>
+  ${(b.ship || +b.shipping_fee > 0) && b.status !== 'cancelled' && !/^รอส่ง/.test(b.bill_id) ? `<button class="btn sm${b.ship && b.ship.status === 'created' ? ' line' : ''}" style="margin-top:8px" onclick="event.stopPropagation();openShip('bill','${esc(b.bill_id)}')">🚚 ${b.ship && b.ship.status === 'created' ? 'พัสดุ / ใบปะหน้า' : 'จัดส่ง / ส่งเข้า iShip'}</button>` : ''}
   ${String(b.bill_id).startsWith('รอส่ง') ? '' : `<button class="btn sm line" style="margin-top:6px" onclick="event.stopPropagation();openA5('${esc(b.bill_id)}')">📄 ใบเสร็จเต็มรูป A5 (ใส่ชื่อลูกค้า)</button>`}
   ${b.slip_url ? `<div class="r">${POS.isAdmin() ? `<button class="btn sm line" style="margin-top:6px" onclick="event.stopPropagation();viewSlip('${esc(b.bill_id)}')">📎 ดูรูปสลิป</button>` : '<small>📎 เก็บรูปสลิปแล้ว</small>'}</div>` : ''}</div>`;
 }
