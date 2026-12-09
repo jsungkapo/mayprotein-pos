@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.87'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.90'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1730,8 +1730,24 @@ function lineList_(r) {
 }
 const pick_ = function (o, keys) { for (let i = 0; i < keys.length; i++) { const v = o && o[keys[i]]; if (v !== undefined && v !== null && v !== '') return v; } return ''; };
 /** แปลงออเดอร์ของ LINE เป็นรูปแบบกลาง */
+/** หา array รายการสินค้าในออเดอร์ (ชื่อ key ไม่แน่นอน → ลองชื่อที่รู้จัก แล้วค้นหา array ที่มีจำนวนสินค้า ลึก 2 ชั้น) */
+function lineItemsRaw_(o, depth) {
+  const known = pick_(o, ['orderItems', 'items', 'products', 'orderProducts', 'lineItems', 'orderDetails', 'orderLines', 'skus']);
+  if (Array.isArray(known) && known.length) return known;
+  const isItem = function (x) { return x && typeof x === 'object' && ['quantity', 'qty', 'amount', 'count'].some(function (k) { return x[k] !== undefined; }) && ['name', 'productName', 'title', 'sku', 'productId', 'variantId', 'id'].some(function (k) { return x[k] !== undefined; }); };
+  const keys = Object.keys(o || {});
+  for (let i = 0; i < keys.length; i++) { const v = o[keys[i]]; if (Array.isArray(v) && v.length && isItem(v[0])) return v; }
+  if ((depth || 0) < 2) for (let i = 0; i < keys.length; i++) {
+    const v = o[keys[i]];
+    if (v && typeof v === 'object' && !Array.isArray(v)) { const r = lineItemsRaw_(v, (depth || 0) + 1); if (r.length) return r; }
+    if (Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object' && !isItem(v[0])) {   // เช่น shipments: [{ items: [...] }]
+      const all = []; v.forEach(function (x) { all.push.apply(all, lineItemsRaw_(x, (depth || 0) + 1)); }); if (all.length) return all;
+    }
+  }
+  return [];
+}
 function lineOrder_(o) {
-  const items = (pick_(o, ['orderItems', 'items', 'products', 'orderProducts', 'lineItems']) || []).map(function (it) {
+  const items = lineItemsRaw_(o).map(function (it) {
     const qty = num_(pick_(it, ['quantity', 'qty', 'amount', 'count'])) || 1;
     const price = num_(pick_(it, ['pricePerUnit', 'unitPrice', 'price', 'salePrice', 'discountedPrice']));
     const total = num_(pick_(it, ['totalPrice', 'total', 'subtotal', 'lineTotal'])) || price * qty;
@@ -1818,7 +1834,19 @@ function lineProducts_() {
     });
     if (list.length < 100) break;
   }
-  return { products: out, map: channelMap_('LINE') };
+  // สินค้าในออเดอร์ที่ค้าง "รอจับคู่" → ให้หน้าจับคู่ขึ้นสีแดงไว้บนสุด (รวมสินค้าที่ถูกลบออกจาก LINE แล้ว)
+  const pending = {}, noItems = [];
+  readTable_('ChannelOrders').forEach(function (r) {
+    if (str_(r.channel) !== 'LINE' || str_(r.status) !== 'wait_map') return;
+    let its = []; try { its = JSON.parse(str_(r.items_json) || '[]'); } catch (e) {}
+    if (!its.length) { noItems.push(str_(r.order_no)); return; }
+    its.forEach(function (it) {
+      const k = str_(it.ext_id) || ('sku:' + str_(it.sku));
+      const x = pending[k] || (pending[k] = { ext_id: str_(it.ext_id), sku: str_(it.sku), name: str_(it.name), orders: [] });
+      if (x.orders.indexOf(str_(r.order_no)) < 0) x.orders.push(str_(r.order_no));
+    });
+  });
+  return { products: out, map: channelMap_('LINE'), pending: Object.keys(pending).map(function (k) { return pending[k]; }), no_items: noItems };
 }
 function channelMap_(ch) {
   return readTable_('ChannelMap').filter(function (r) { return str_(r.channel) === ch; }).map(function (r) {
@@ -1893,10 +1921,14 @@ function lineSync_(p, user) {
           if (o.cancelled && !k) appendRow_('ChannelOrders', { channel: 'LINE', order_no: o.no, status: 'cancelled', order_date: when, total: o.total, note: 'ยกเลิกก่อนชำระเงิน', updated_at: now_() });
           res.skipped++; return;
         }
+        if (!o.items.length) {   // รายการย่อจากหน้า list ไม่มีสินค้า → ดึงรายละเอียดออเดอร์
+          try { const d = lineCall_('/orders/' + encodeURIComponent(o.no)); const dd = (d && !Array.isArray(d) && d.data && typeof d.data === 'object' && !Array.isArray(d.data)) ? d.data : d; o.items = lineOrder_(dd).items; if (!o.items.length) o.rawKeys = Object.keys(dd || {}).join(','); }
+          catch (e) { o.rawKeys = 'detail error: ' + (e.message || e); }
+        }
         const lines = [], miss = [];
         o.items.forEach(function (it) { const r = lineResolve_(it, map, skuIdx); if (r) lines.push({ it: it, item_id: r.skip ? '' : r.item_id, mult: r.mult, skip: !!r.skip }); else miss.push(it.name || it.sku || it.ext_id); });
         if (miss.length || !lines.length) {
-          const data = { channel: 'LINE', order_no: o.no, status: 'wait_map', order_date: when, total: o.total, note: 'ยังไม่ได้จับคู่: ' + miss.join(', '), items_json: JSON.stringify(o.items), updated_at: now_() };
+          const data = { channel: 'LINE', order_no: o.no, status: 'wait_map', order_date: when, total: o.total, note: o.items.length ? 'ยังไม่ได้จับคู่: ' + miss.join(', ') : 'อ่านรายการสินค้าจาก LINE ไม่ได้' + (o.rawKeys ? ' (' + String(o.rawKeys).slice(0, 300) + ')' : ''), items_json: JSON.stringify(o.items), updated_at: now_() };
           if (k) updateRow_('ChannelOrders', k._row, data); else appendRow_('ChannelOrders', data);
           res.waiting++; return;
         }

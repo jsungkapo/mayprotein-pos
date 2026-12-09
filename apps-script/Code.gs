@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.90'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.91'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1932,7 +1932,7 @@ function lineSync_(p, user) {
           if (k) updateRow_('ChannelOrders', k._row, data); else appendRow_('ChannelOrders', data);
           res.waiting++; return;
         }
-        const bill = createExternalSale_({ channel: 'LINE', order_no: o.no, when: when, wh: wh, lines: lines, shipping: o.shipping, discount: o.discount, customer: o.customer }, user);
+        const bill = createExternalSale_({ channel: 'LINE', order_no: o.no, when: when, wh: wh, lines: lines, shipping: o.shipping, discount: o.discount, order_total: o.total, customer: o.customer }, user);
         const data = { channel: 'LINE', order_no: o.no, status: 'created', bill_id: bill.bill_id, order_date: when, total: bill.total, note: '', items_json: JSON.stringify(o.items), updated_at: now_() };
         if (k) updateRow_('ChannelOrders', k._row, data); else appendRow_('ChannelOrders', data);
         res.created++;
@@ -1962,14 +1962,25 @@ function createExternalSale_(o, user) {
     sub += lineTotal;
     changeStock_(idx, l.item_id, -qty, o.wh);
   });
-  const autoHidden = flushStock_(idx, user);
   sub = Math.round(sub * 100) / 100;
+  // ราคาจาก LINE บางทีเป็นราคาเต็ม (ก่อนโปร) → ปรับให้ตรงยอดที่ลูกค้าจ่ายจริง (ยอดออเดอร์ − ค่าส่ง)
+  const ship = Math.max(0, Math.round(num_(o.shipping) * 100) / 100);
+  const goodsNet = num_(o.order_total) > 0 ? Math.round((num_(o.order_total) - ship) * 100) / 100 : 0;
+  if (goodsNet > 0 && !(o.discount > 0) && Math.abs(sub - goodsNet) > 0.01 && sub > 0) {
+    const f = goodsNet / sub; let acc = 0;
+    items.forEach(function (it, i) {
+      it.line_total = i === items.length - 1 ? Math.round((goodsNet - acc) * 100) / 100 : Math.round(it.line_total * f * 100) / 100;
+      acc += it.line_total; it.unit_price = it.qty ? Math.round(it.line_total / it.qty * 100) / 100 : 0;
+    });
+    sub = goodsNet;
+  }
+  const autoHidden = flushStock_(idx, user);
   const disc = Math.min(sub, Math.max(0, o.discount || 0));
-  const total = Math.round((sub - disc) * 100) / 100;
+  const total = Math.round((sub - disc + ship) * 100) / 100;
   const sales = readTable_('Sales');
   const billId = newBillId_(sales, o.when, 'LN');
   const bill = { bill_id: billId, datetime: o.when, event_name: '', subtotal: sub, discount_type: 'baht', discount_value: disc, discount_amount: disc, total: total, payment_method: 'transfer',
-    note: o.channel + ' #' + o.order_no + (o.shipping ? ' · ค่าส่ง ' + o.shipping + ' ฿ (ไม่รวมในยอด)' : ''), staff: user.display_name, client_id: o.channel + ':' + o.order_no, warehouse_id: o.wh,
+    note: o.channel + ' #' + o.order_no, shipping_fee: ship || '', staff: user.display_name, client_id: o.channel + ':' + o.order_no, warehouse_id: o.wh,
     shop_id: (loadWarehouses_().filter(function (w) { return w.warehouse_id === o.wh; })[0] || {}).shop_id || '', customer_name: o.customer || '', channel: o.channel, ext_order_no: o.order_no };
   appendRow_('Sales', bill);
   appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
