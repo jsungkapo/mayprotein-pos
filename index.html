@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.82">
+<link rel="stylesheet" href="styles.css?v=1.83">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -172,7 +172,7 @@ tr.low td{color:var(--bad)}
 
   <div class="page" id="p-bills">
     <div class="box" style="display:flex;justify-content:space-between;align-items:center">
-      <span>บิลวันนี้ <b id="bCnt">0</b> บิล<span id="bSumWrap"> · รวม <b id="bSum" style="color:var(--pink)">0</b> ฿</span></span>
+      <span>บิลวันนี้ <b id="bCnt">0</b> บิล<span id="bSumWrap"> · รวม <b id="bSum" style="color:var(--pink)">0</b> ฿</span><br><small id="bSplit" style="color:#777"></small></span>
       <button class="btn sm line" onclick="loadToday(true)">↻</button>
     </div>
     <div id="billList"></div>
@@ -278,14 +278,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.82"></script>
-<script src="config.js?v=1.82"></script>
-<script src="api.js?v=1.82"></script>
-<script src="requisition.js?v=1.82"></script>
-<script src="report.js?v=1.82"></script>
-<script src="receipt.js?v=1.82"></script>
-<script src="offline.js?v=1.82"></script>
-<script src="ship.js?v=1.82"></script>
+<script src="version.js?v=1.83"></script>
+<script src="config.js?v=1.83"></script>
+<script src="api.js?v=1.83"></script>
+<script src="requisition.js?v=1.83"></script>
+<script src="report.js?v=1.83"></script>
+<script src="receipt.js?v=1.83"></script>
+<script src="offline.js?v=1.83"></script>
+<script src="ship.js?v=1.83"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -1009,7 +1009,10 @@ function renderBills() {
   const live = bs.filter(b => b.status !== 'cancelled');
   $('bCnt').textContent = live.length + (live.length !== bs.length ? ` (ยกเลิก ${bs.length - live.length})` : '');
   $('bSum').textContent = money(live.reduce((a, b) => a + b.total, 0));
-  $('bSumWrap').style.display = POS.isAdmin() ? '' : 'none';
+  // ยอดขายวันนี้: ทุกคนเห็น (แยกเงินสด / โอน · ค่าส่ง)
+  const by = m => live.filter(b => (m === 'cash') === (b.payment_method === 'cash')).reduce((a, b) => a + b.total, 0);
+  const ship = live.reduce((a, b) => a + (+b.shipping_fee || 0), 0);
+  $('bSplit').textContent = live.length ? `💵 เงินสด ${money(by('cash'))} · 🏦 โอน ${money(by('transfer'))}${ship ? ` · 🚚 ค่าส่ง ${money(ship)}` : ''}` : '';
   const pend = Offline.items.filter(it => POS.isAdmin() || it.user === me.username).map(it => `<div class="bill"><div class="h" onclick="this.parentNode.classList.toggle('open')"><span><b style="color:#8a5a00">รอส่ง #${it.local_no}</b><span class="tag warn">${it.error ? 'ส่งไม่ผ่าน' : 'ยังไม่ขึ้นระบบ'}</span><span class="tag">${MLABEL[it.payload.payment_method] || ''}</span><br><small style="color:#888">${esc(it.bill.datetime.slice(11, 16))} น. · ${esc(it.bill.staff)}</small></span><b>${money(it.bill.total)}฿</b></div><div class="d">${receiptHtml(it.bill)}<small style="color:#888">ยกเลิกได้หลังส่งขึ้นระบบแล้ว</small></div></div>`).join('');
   $('billList').innerHTML = pend + bs.map(b => `<div class="bill ${b.status === 'cancelled' ? 'cancelled' : ''}"><div class="h" onclick="this.parentNode.classList.toggle('open')"><span><b>${esc(b.bill_id)}</b>${b.status === 'cancelled' ? '<span class="tag bad">ยกเลิก</span>' : ''}<span class="tag">${MLABEL[b.payment_method] || ''}</span>${b.slip_url ? `<button class="tag sliptag" onclick="event.stopPropagation();viewSlip('${esc(b.bill_id)}')">📎 ดูสลิป</button>` : ''}<br><small style="color:#888">${esc(b.datetime.slice(11, 16))} น. · ${b.items.filter(i => !i.slot).reduce((a, i) => a + i.qty, 0)} ชิ้น · ${esc(b.staff)}</small></span><b class="amt">${money(b.total)}฿</b></div><div class="d">${receiptHtml(b)}${b.status === 'cancelled' ? '' : `<button class="btn sm danger" style="margin-top:4px" onclick="event.stopPropagation();openCancel('${esc(b.bill_id)}')">ยกเลิกบิลนี้</button>`}</div></div>`).join('') || (pend ? '' : '<div class="empty">ยังไม่มีการขายวันนี้</div>');
 }
