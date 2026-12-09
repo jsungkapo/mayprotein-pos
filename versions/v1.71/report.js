@@ -6,7 +6,7 @@
 
   /** รวมยอดจากบิล: ทั้งช่วง + แยกวัน */
   function aggregate(bills) {
-    const blank = () => ({ bills: 0, cash: 0, transfer: 0, discount: 0, subtotal: 0, net: 0, items: {}, packages: {}, itemIds: {} });
+    const blank = () => ({ bills: 0, cash: 0, transfer: 0, discount: 0, shipping: 0, subtotal: 0, net: 0, items: {}, packages: {}, itemIds: {} });
     const all = blank(), days = {};
     all.cancelled = bills.filter(b => b.status === 'cancelled').length;
     bills.filter(b => b.status !== 'cancelled').forEach(b => {
@@ -14,7 +14,7 @@
       const day = days[d] || (days[d] = Object.assign(blank(), { date: d }));
       const m = normMethod(b.payment_method);
       [all, day].forEach(g => {
-        g.bills++; g.net += b.total; g.discount += b.discount_amount + (b.member_discount_amount || 0) + (b.points_discount || 0); g.subtotal += b.subtotal;
+        g.bills++; g.net += b.total; g.discount += b.discount_amount + (b.member_discount_amount || 0) + (b.points_discount || 0); g.subtotal += b.subtotal; g.shipping += +b.shipping_fee || 0;
         if (m === 'cash') g.cash += b.total; else g.transfer += b.total;
         b.items.forEach(i => {
           if (i.package_id && !i.slot) { g.packages[i.item_name] = (g.packages[i.item_name] || 0) + i.qty; return; }

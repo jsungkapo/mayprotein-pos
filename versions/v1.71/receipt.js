@@ -113,6 +113,7 @@
     if (Number(b.discount_amount)) pair('ส่วนลด' + (b.discount_type === 'percent' ? ' ' + b.discount_value + '%' : ''), '-' + money(b.discount_amount), 14);
     if (Number(b.member_discount_amount)) pair('ส่วนลดสมาชิก ' + b.member_discount_pct + '%', '-' + money(b.member_discount_amount), 14);
     if (Number(b.points_discount)) pair('แลก ' + b.points_redeemed + ' แต้ม', '-' + money(b.points_discount), 14);
+    if (Number(b.shipping_fee)) pair('ค่าจัดส่ง', '+' + money(b.shipping_fee), 14);
     gap(2);
     pair('ยอดสุทธิ', money(b.total) + ' บาท', 20, { bold: true });
     pair('ชำระโดย', MLABEL[b.payment_method] || String(b.payment_method || ''), 14, { color: '#444' });
@@ -320,6 +321,7 @@
       P.text('ส่วนลด (DISCOUNT)', cols[1] + 1.5, T2 - 2.2, 8);
       const allDisc = (+b.discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0);
       if (allDisc) P.text('-' + money(allDisc), cols[5] - 1.5, T2 - 2.2, 8.5, { align: 'right' });
+      if (+b.shipping_fee) P.text(money(b.shipping_fee), cols[5] - 1.5, T2 - 7, 8.5, { align: 'right' });
       // ---- การชำระเงิน + ยอดรวม
       P.text('รายการรับชำระเงิน', L, 156, 8);
       chk(L + 25, 156, b.payment_method === 'cash'); P.text('เงินสด', L + 29, 156, 8);
