@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.77'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.80'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -31,7 +31,7 @@ const SCHEMA = {
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee', 'pay_ref'],
   ChannelMap: ['channel', 'ext_key', 'ext_name', 'item_id', 'qty_mult', 'updated_at'],
   ChannelOrders: ['channel', 'order_no', 'status', 'bill_id', 'order_date', 'total', 'note', 'items_json', 'updated_at'],
   Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at', 'line_uid', 'line_name', 'line_linked_at'],
@@ -102,8 +102,9 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
+  shipConfig: shipConfig_, shipList: shipList_,
   stockSummary: stockSummary_,
   saveOrder: saveOrder_,
   getAdminData: getAdminData_, updateUser: updateUser_,
@@ -111,11 +112,11 @@ const ADMIN_ACTIONS = {
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
   uploadImage: uploadImage_, stockCount: stockCount_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
-  setProductsActive: setProductsActive_, listStockCounts: listStockCounts_,
+  setProductsActive: setProductsActive_, updateProducts: updateProducts_, listStockCounts: listStockCounts_,
   saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
-const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, shipConfig: shipConfig_, shipSaveConfig: shipSaveConfig_, shipCouriers: shipCouriers_, shipList: shipList_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
+const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, shipSaveConfig: shipSaveConfig_, shipCouriers: shipCouriers_, omiseConfig: omiseConfig_, omiseSaveConfig: omiseSaveConfig_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
 
 /** สิทธิ์: master > admin > seller */
 function isAdmin_(u) { return !!u && (u.role === 'admin' || u.role === 'master'); }
@@ -872,6 +873,16 @@ function createSale_(p, user) {
       if (short.length) throw new Error('สต็อกใน' + whName_(wh) + 'ไม่พอ: ' + short.map(function (id) { return (idx[id] ? idx[id].name : id) + ' (เหลือ ' + Math.max(0, whQty_(idx, wh, id)) + ' ต้องการ ' + need[id] + ')'; }).join(', '));
     }
 
+    // จ่ายด้วย QR ของ Omise: ต้องจ่ายสำเร็จ ยอดตรง และยังไม่เคยใช้กับบิลอื่น
+    let payRef = '';
+    if (str_(p.omise_charge_id)) {
+      const ch = omiseCharge_(str_(p.omise_charge_id));
+      if (ch.status !== 'successful') throw new Error('QR นี้ยังไม่ได้รับเงิน (' + ch.status + ')');
+      if (Math.round(total * 100) !== ch.amount) throw new Error('ยอดที่ลูกค้าจ่าย (' + (ch.amount / 100) + ' ฿) ไม่ตรงกับยอดบิล (' + total + ' ฿)');
+      if (sales.some(function (s) { return str_(s.pay_ref) === ch.id; })) throw new Error('QR นี้ถูกใช้กับบิลอื่นแล้ว');
+      payRef = ch.id;
+    }
+
     // รูปสลิป (ถ้ามี) — บันทึกก่อนตัดสต็อก ถ้าบันทึกรูปไม่ได้จะไม่ขาย
     let slipUrl = '';
     if (p.slip_data) {
@@ -887,7 +898,7 @@ function createSale_(p, user) {
     const bill = {
       bill_id: billId, datetime: soldAt, event_name: str_(p.event_name), subtotal: subtotal,
       discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total, shipping_fee: shipFee || '',
-      payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh,
+      payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh, pay_ref: payRef,
       // บริษัทที่ออกบิล: ที่เครื่องเลือก (ถ้าใช้ได้) ไม่งั้นใช้บริษัทเดิมของคลัง (เครื่องรุ่นเก่า)
       shop_id: (function () {
         const want = str_(p.shop_id), act = loadShops_().filter(function (x) { return x.active; });
@@ -905,7 +916,7 @@ function createSale_(p, user) {
     if (p.shipping && typeof p.shipping === 'object' && str_(p.shipping.dst_name)) bill.ship = shipPublic_(shipUpsert_(billId, p.shipping, user, null));
     appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
     log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)' })[method] +
-      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (shipFee ? ' · ค่าส่ง ' + shipFee + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
+      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (shipFee ? ' · ค่าส่ง ' + shipFee + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (payRef ? ' · QR Omise ' + payRef : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
       (mem.member ? ' · สมาชิก ' + mem.member.name + (mem.member_discount_amount ? ' ลด ' + mem.member_discount_pct + '%' : '') + (mem.points_redeemed ? ' แลก ' + mem.points_redeemed + ' แต้ม' : '') + ' +' + mem.points_earned + ' แต้ม' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
     delete bill.client_id;
     bill.items = items;
@@ -1006,7 +1017,7 @@ function cleanSale_(r) {
     customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: normTax_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
     member_id: str_(r.member_id), member_name: str_(r.member_name), member_discount_pct: num_(r.member_discount_pct), member_discount_amount: num_(r.member_discount_amount),
     points_redeemed: num_(r.points_redeemed), points_discount: num_(r.points_discount), points_earned: num_(r.points_earned),
-    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no), shipping_fee: num_(r.shipping_fee)
+    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no), shipping_fee: num_(r.shipping_fee), pay_ref: str_(r.pay_ref)
   };
 }
 
@@ -3332,5 +3343,113 @@ function shipProducts_(items, r, cfg) {
     return { product_name: str_(it.item_name).slice(0, 100), product_length: L, product_width: W, product_height: H,
       product_weight: g ? Math.max(0.01, Math.round(g / 10) / 100) : avg, product_qty: q, product_color: '-', product_price: Math.round(num_(it.line_total) / q * 100) / 100 };
   });
+}
+/** แก้สินค้าหลายรายการพร้อมกัน: { rows: [{ product_id, name?, sku?, price?, cost?, weight_g?, category?, subcategory?, unit?, active? }] } — แก้เฉพาะช่องที่ส่งมา */
+function updateProducts_(p, user) {
+  const list = Array.isArray(p.rows) ? p.rows : [];
+  if (!list.length) throw new Error('ไม่มีรายการที่แก้');
+  if (list.length > 300) throw new Error('แก้ได้ครั้งละไม่เกิน 300 รายการ');
+  const TEXT = ['name', 'sku', 'category', 'subcategory', 'unit'], NUM = ['price', 'cost'];
+  return withLock_(function () {
+    const rows = readTable_('Products');
+    const byId = {};
+    rows.forEach(function (r) { byId[str_(r.product_id)] = r; });
+    const skuOwner = {};
+    rows.forEach(function (r) { if (str_(r.sku)) skuOwner[str_(r.sku)] = str_(r.product_id); });
+    readTable_('Variants').forEach(function (v) { if (str_(v.sku)) skuOwner[str_(v.sku)] = str_(v.variant_id); });
+    const patches = [];
+    list.forEach(function (x) {
+      const id = str_(x.product_id), r = byId[id];
+      if (!r) throw new Error('ไม่พบสินค้า ' + id);
+      const o = {};
+      TEXT.forEach(function (k) { if (x[k] !== undefined) o[k] = str_(x[k]).trim(); });
+      NUM.forEach(function (k) { if (x[k] !== undefined && x[k] !== '') { const n = num_(x[k]); if (n < 0) throw new Error(str_(r.name) + ': ' + k + ' ติดลบไม่ได้'); o[k] = n; } });
+      if (x.weight_g !== undefined) o.weight_g = num_(x.weight_g) > 0 ? Math.round(num_(x.weight_g) * 10) / 10 : '';
+      if (x.active !== undefined) o.active = x.active === true || String(x.active) === 'true';
+      if (o.name !== undefined && !o.name) throw new Error('ชื่อสินค้าห้ามว่าง (' + id + ')');
+      if (o.sku) { if (skuOwner[o.sku] && skuOwner[o.sku] !== id) throw new Error('SKU ' + o.sku + ' ถูกใช้แล้ว'); skuOwner[o.sku] = id; }
+      const d = diff_(r, o);
+      if (d) patches.push({ r: r, o: o, d: d });
+    });
+    patches.forEach(function (x) { updateRow_('Products', x.r._row, x.o); });
+    if (patches.length) {
+      catalogChanged_();
+      log_(user, 'แก้ไข', 'สินค้า', patches.map(function (x) { return str_(x.r.product_id); }).join(','), patches.length + ' รายการ (แก้พร้อมกัน)',
+        patches.map(function (x) { return str_(x.r.name) + ': ' + x.d; }).join(' | ').slice(0, 2000));
+    }
+    return { changed: patches.length };
+  });
+}
+
+/* ---------------- QR พร้อมเพย์ใส่ยอด + ยืนยันรับเงินอัตโนมัติ ผ่าน Omise (Opn Payments) ----------------
+ * กุญแจลับ (skey_...) เก็บใน Script Properties: OMISE_SKEY · Settings.omise_on = 'on' เมื่อเชื่อมต่อแล้ว (หน้าขายใช้ดูว่าเปิดไหม)
+ * หน้าขาย: omiseQr (สร้าง charge source=promptpay → รูป QR) → omiseStatus ทุก 3 วิ → successful → createSale พร้อม omise_charge_id (เซิร์ฟเวอร์ตรวจซ้ำ) */
+const OMISE_API = 'https://api.omise.co';
+function omiseKey_() { return PropertiesService.getScriptProperties().getProperty('OMISE_SKEY') || ''; }
+function omise_(method, path, form) {
+  const k = omiseKey_();
+  if (!k) throw new Error('ยังไม่ได้เชื่อมต่อ Omise — มาสเตอร์ตั้งได้ที่ หลังบ้าน → ตั้งค่า → รับเงินผ่าน QR (Omise)');
+  const opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Basic ' + Utilities.base64Encode(k + ':') } };
+  if (form) opt.payload = form;
+  let res;
+  try { res = UrlFetchApp.fetch(OMISE_API + path, opt); } catch (e) { throw new Error('ต่อ Omise ไม่ได้: ' + (e && e.message ? e.message : e)); }
+  let j = null;
+  try { j = JSON.parse(res.getContentText()); } catch (e) {}
+  if (!j) throw new Error('Omise ตอบกลับไม่ถูกต้อง (' + res.getResponseCode() + ')');
+  if (j.object === 'error') throw new Error('Omise: ' + (j.message || j.code));
+  return j;
+}
+function omiseCharge_(id) {
+  if (!/^chrg_[\w]+$/.test(id)) throw new Error('รหัสรายการ Omise ไม่ถูกต้อง');
+  const c = omise_('get', '/charges/' + id);
+  return { id: c.id, status: str_(c.status), amount: num_(c.amount), paid: !!c.paid, expires_at: str_(c.expires_at), failure: str_(c.failure_message) };
+}
+/** สร้าง QR พร้อมเพย์ยอดตามบิล: { amount (บาท), client_id } */
+function omiseQr_(p, user) {
+  const amount = Math.round(num_(p.amount) * 100);
+  if (!(amount >= 2000)) throw new Error('ยอดขั้นต่ำของ QR Omise คือ 20 บาท');
+  const c = omise_('post', '/charges', { amount: String(amount), currency: 'thb', 'source[type]': 'promptpay',
+    description: 'MayProtein POS · ' + user.display_name, 'metadata[client_id]': str_(p.client_id), 'metadata[staff]': user.display_name });
+  const img = c.source && c.source.scannable_code && c.source.scannable_code.image;
+  const uri = img && img.download_uri;
+  if (!uri) throw new Error('Omise ไม่ส่งรูป QR กลับมา — ตรวจว่าเปิดรับ PromptPay ในบัญชี Omise แล้ว');
+  // ดึงรูปมาเอง (ใช้กุญแจ) แล้วส่งเป็นรูปในตัว
+  const res = UrlFetchApp.fetch(uri, { muteHttpExceptions: true, headers: { Authorization: 'Basic ' + Utilities.base64Encode(omiseKey_() + ':') } });
+  let qr = '';
+  if (res.getResponseCode() < 300) {
+    const ct = String(res.getHeaders()['Content-Type'] || res.getHeaders()['content-type'] || 'image/svg+xml').split(';')[0];
+    qr = 'data:' + ct + ';base64,' + Utilities.base64Encode(res.getContent());
+  }
+  return { charge_id: c.id, amount: c.amount / 100, qr: qr, qr_url: qr ? '' : uri, expires_at: str_(c.expires_at), status: str_(c.status) };
+}
+function omiseStatus_(p) {
+  const c = omiseCharge_(str_(p.charge_id));
+  return { status: c.status, paid: c.status === 'successful', amount: c.amount / 100, failure: c.failure };
+}
+function omiseConfig_() {
+  const k = omiseKey_();
+  return { connected: !!k, test: /^skey_test_/.test(k), key_hint: k ? k.slice(0, 10) + '••••' + k.slice(-4) : '' };
+}
+function omiseSaveConfig_(p, user) {
+  const props = PropertiesService.getScriptProperties();
+  if (p.remove_key) {
+    props.deleteProperty('OMISE_SKEY');
+    withLock_(function () { setSettingsRaw_({ omise_on: '' }); catalogChanged_(); });
+    log_(user, 'ตั้งค่า', 'ตั้งค่า', '', 'Omise', 'ตัดการเชื่อมต่อ');
+    return omiseConfig_();
+  }
+  const k = str_(p.secret_key).trim();
+  if (!/^skey_(test_)?[\w]+$/.test(k)) throw new Error('ต้องเป็น Secret key ที่ขึ้นต้นด้วย skey_ (ไม่ใช่ pkey_)');
+  // ทดสอบกุญแจก่อนบันทึก: ดูบัญชี + ช่องทางรับเงิน
+  const old = props.getProperty('OMISE_SKEY');
+  props.setProperty('OMISE_SKEY', k);
+  let acc, methods = [];
+  try {
+    acc = omise_('get', '/account');
+    try { const cap = omise_('get', '/capability'); methods = (cap.payment_methods || []).map(function (m) { return str_(m.name); }); } catch (e) {}
+  } catch (e) { if (old) props.setProperty('OMISE_SKEY', old); else props.deleteProperty('OMISE_SKEY'); throw e; }
+  withLock_(function () { setSettingsRaw_({ omise_on: 'on' }); catalogChanged_(); });
+  log_(user, 'ตั้งค่า', 'ตั้งค่า', '', 'Omise', 'เชื่อมต่อ ' + (/^skey_test_/.test(k) ? '(โหมดทดสอบ) ' : '') + str_(acc.email) + (methods.length ? ' · ' + methods.join(', ') : ''));
+  return Object.assign(omiseConfig_(), { email: str_(acc.email), promptpay: methods.indexOf('promptpay') >= 0, methods: methods });
 }
 

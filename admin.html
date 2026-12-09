@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.80">
+<link rel="stylesheet" href="styles.css?v=1.81">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -414,7 +414,8 @@ header.top{position:sticky;top:0;z-index:40}
       <div class="hint" style="margin:4px 0 8px">พนักงานที่จะเปลี่ยนคลังที่ขายต้องใส่รหัสนี้ · ใช้ได้ครั้งเดียว หมดอายุใน 5 นาที แล้วเปลี่ยนใหม่เอง</div>
       <div id="whCodeShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
-    <div class="box" id="omBox"><b>⚡ รับเงินผ่าน QR พร้อมเพย์ (Omise)</b>
+    <!-- ปิดไว้ก่อน (ยังไม่ใช้ Omise เพราะมีค่าธรรมเนียม) — เปิดใหม่: เอา style display:none ออก และเรียก loadOmise() -->
+    <div class="box" id="omBox" style="display:none"><b>⚡ รับเงินผ่าน QR พร้อมเพย์ (Omise)</b>
       <div class="hint" style="margin:4px 0 8px">หน้าขายสร้าง QR ตามยอดบิล ลูกค้าสแกนจ่าย แล้วระบบยืนยันรับเงินให้เองทันที (ไม่ต้องดูสลิป) · ค่าธรรมเนียมตามสัญญา Omise</div>
       <div id="omShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
@@ -456,13 +457,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.80"></script>
+<script src="version.js?v=1.81"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.80"></script>
-<script src="api.js?v=1.80"></script>
-<script src="requisition.js?v=1.80"></script>
-<script src="stockcount.js?v=1.80"></script>
-<script src="receipt.js?v=1.80"></script>
+<script src="config.js?v=1.81"></script>
+<script src="api.js?v=1.81"></script>
+<script src="requisition.js?v=1.81"></script>
+<script src="stockcount.js?v=1.81"></script>
+<script src="receipt.js?v=1.81"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -506,7 +507,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   navSync(b.dataset.t);
   if (b.dataset.t === 'mem') loadMems();
   if (b.dataset.t === 'ship') { loadShipments(); if (isMaster()) loadShip(); $('shipBox').style.display = isMaster() ? '' : 'none'; }
-  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); loadOmise(); } } else clearInterval(whCodeTimer);
+  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); } } else clearInterval(whCodeTimer);
 });
 $('qProd').oninput = renderProducts;
 
