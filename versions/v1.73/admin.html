@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.70">
+<link rel="stylesheet" href="styles.css?v=1.73">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -264,12 +264,13 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" data-go="mem"><span class="ic">👥</span>สมาชิก (CRM)</a>
   <a class="mi" data-go="users"><span class="ic">🧑‍💼</span>พนักงาน <span class="cnt" id="pendCnt2"></span></a>
   <div class="gl">ระบบ</div>
+  <a class="mi" data-go="ship"><span class="ic">🚚</span>จัดส่ง</a>
   <a class="mi" data-go="log"><span class="ic">🕘</span>ประวัติ</a>
   <a class="mi" data-go="set" id="sideSet"><span class="ic">⚙️</span>ตั้งค่า</a>
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -380,6 +381,17 @@ header.top{position:sticky;top:0;z-index:40}
     <div class="row" style="gap:6px;margin-bottom:10px"><input id="lQ" placeholder="🔍 ค้นหา ชื่อสินค้า / คน / บิล"><select id="lF" style="flex:none;width:130px"><option value="">ทั้งหมด</option><option>บิล</option><option value="@สลิป">บิลที่มีสลิป</option><option value="สต็อก">สต็อก</option><option>สินค้า</option><option>ไซซ์/สี</option><option>แพ็กเกจ</option><option>พนักงาน</option><option>ตั้งค่า</option><option value="@ลบ">เฉพาะที่ลบ</option></select></div>
     <div id="logList"></div>
   </div>
+  <div class="page" id="p-ship">
+    <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><b>📦 พัสดุ</b><button class="btn sm line" id="shpReload">🔄</button></div>
+      <div class="pfil" id="shpFil" style="margin-top:8px"></div>
+      <div id="shpList"><div class="loading"><span class="spin dark"></span></div></div>
+      <div class="hint">สร้างพัสดุ / แก้ที่อยู่ ได้จากหน้าขาย → รายการขาย (ปุ่ม 🚚 บนบิล)</div>
+    </div>
+    <div class="box" id="shipBox"><b>⚙️ ตั้งค่าการจัดส่ง iShip</b>
+      <div class="hint" style="margin:4px 0 8px">หน้าขายคิดค่าส่งจากน้ำหนักสินค้าอัตโนมัติ สร้างพัสดุใน iShip และพิมพ์ใบปะหน้าของ iShip ได้จากรายการขาย</div>
+      <div id="shipShow"><div class="loading"><span class="spin dark"></span></div></div>
+    </div>
+  </div>
   <div class="page" id="p-set">
     <div class="box" id="myBox"><b>👤 ข้อมูลส่วนตัว</b>
       <div class="hint" id="myInfo" style="margin:4px 0 10px"></div>
@@ -393,10 +405,6 @@ header.top{position:sticky;top:0;z-index:40}
     <div class="box" id="bkBox"><b>💾 สำรองฐานข้อมูล</b>
       <div class="hint" style="margin:4px 0 8px">คัดลอกไฟล์ชีตทั้งไฟล์ (สินค้า สต็อก บิล สมาชิก ประวัติ) เก็บในโฟลเดอร์ Google Drive “MayProtein POS Backups” · เปิดไฟล์สำรองดูได้ทันที</div>
       <div id="bkShow"><div class="loading"><span class="spin dark"></span></div></div>
-    </div>
-    <div class="box" id="shipBox"><b>🚚 จัดส่ง iShip</b>
-      <div class="hint" style="margin:4px 0 8px">หน้าขายคิดค่าส่งจากน้ำหนักสินค้าอัตโนมัติ สร้างพัสดุใน iShip และพิมพ์ใบปะหน้าของ iShip ได้จากรายการขาย</div>
-      <div id="shipShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
     <div class="box" id="lineBox"><b>🟢 เชื่อมต่อ LINE Shopping</b>
       <div class="hint" style="margin:4px 0 8px">ดึงออเดอร์ที่ชำระเงินแล้วจาก LINE MyShop มาเป็นบิล (เลขบิล LN…) และตัดสต็อกให้อัตโนมัติทุก 10 นาที</div>
@@ -431,13 +439,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.70"></script>
+<script src="version.js?v=1.73"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.70"></script>
-<script src="api.js?v=1.70"></script>
-<script src="requisition.js?v=1.70"></script>
-<script src="stockcount.js?v=1.70"></script>
-<script src="receipt.js?v=1.70"></script>
+<script src="config.js?v=1.73"></script>
+<script src="api.js?v=1.73"></script>
+<script src="requisition.js?v=1.73"></script>
+<script src="stockcount.js?v=1.73"></script>
+<script src="receipt.js?v=1.73"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -459,7 +467,7 @@ window.addEventListener('DOMContentLoaded', () => POS.requireLogin(u => { me = u
 const isMaster = () => !!me && me.role === 'master';
 const isSeller = () => !!me && !POS.isAdmin();
 /** หน้าที่แต่ละสิทธิ์เข้าได้: พนักงานขาย = สมาชิก · แอดมิน = ทุกหน้า ยกเว้น ประวัติ/ตั้งค่า · มาสเตอร์ = ทั้งหมด */
-const canTab = t => t === 'home' || t === 'set' || (isSeller() ? t === 'mem' : isMaster() || t !== 'log');
+const canTab = t => t === 'home' || t === 'set' || (t === 'ship' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
 function applyRole() {
   document.querySelectorAll('#tabs button[data-t]').forEach(b => b.style.display = canTab(b.dataset.t) ? '' : 'none');
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.style.display = canTab(a.dataset.go) ? '' : 'none');
@@ -480,7 +488,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'home') renderHome();
   navSync(b.dataset.t);
   if (b.dataset.t === 'mem') loadMems();
-  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); loadShip(); } } else clearInterval(whCodeTimer);
+  if (b.dataset.t === 'ship') { loadShipments(); if (isMaster()) loadShip(); $('shipBox').style.display = isMaster() ? '' : 'none'; }
+  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); } } else clearInterval(whCodeTimer);
 });
 $('qProd').oninput = renderProducts;
 
@@ -1397,6 +1406,33 @@ async function openLineMap() {
   };
 }
 
+/* ---------- จัดส่ง: รายการพัสดุ (แอดมิน) ---------- */
+let SHPL = null, SHPF = 'all';
+const SHPST = { draft: ['⏳ ยังไม่ส่ง', 'warn'], created: ['✅ สร้างพัสดุแล้ว', 'ok'], cancelled: ['ยกเลิก', ''] };
+async function loadShipments() {
+  $('shpReload').onclick = loadShipments;
+  try { SHPL = (await POS.call('shipList')).ships; renderShipments(); }
+  catch (e) { $('shpList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderShipments() {
+  const n = k => SHPL.filter(x => k === 'all' || x.status === k).length;
+  $('shpFil').innerHTML = [['all', 'ทั้งหมด'], ['draft', 'ยังไม่ส่ง'], ['created', 'สร้างพัสดุแล้ว'], ['cancelled', 'ยกเลิก']].map(([k, l]) => `<button type="button" class="${SHPF === k ? 'on' : ''}" data-k="${k}">${l}<small>${n(k)}</small></button>`).join('');
+  $('shpFil').querySelectorAll('button').forEach(b => b.onclick = () => { SHPF = b.dataset.k; renderShipments(); });
+  const rows = SHPL.filter(x => SHPF === 'all' || x.status === SHPF);
+  $('shpList').innerHTML = rows.map(x => `<div class="lrow" style="align-items:flex-start"><span style="min-width:0"><b>${esc(x.dst_name)}</b> <small>${esc(x.dst_phone)}</small><br><small>${esc([x.dst_amphure, x.dst_province, x.dst_zipcode].filter(Boolean).join(' '))} · ${x.weight_kg || '-'} กก. · บิล ${esc(x.bill_id)}${x.bill_total !== '' ? ' (' + money(x.bill_total) + '฿' + (x.shipping_fee ? ' ค่าส่ง ' + money(x.shipping_fee) : '') + ')' : ''}</small>
+      ${x.tracking ? `<br><small>เลขพัสดุ <b>${esc(x.tracking)}</b> · ${esc(String(x.sent_at).slice(0, 16))}</small>` : ''}${x.error && x.status === 'draft' ? `<br><small style="color:var(--bad)">${esc(x.error)}</small>` : ''}</span>
+      <span style="text-align:right;flex:none"><span class="tag ${(SHPST[x.status] || ['', ''])[1]}">${(SHPST[x.status] || [x.status])[0]}</span><br><small>${esc(String(x.created_at).slice(5, 16))}</small>${x.status === 'created' ? `<br><button class="btn sm line" data-lbl="${esc(x.bill_id)}" style="margin-top:4px">🖨️ ใบปะหน้า</button>` : ''}</span></div>`).join('') || '<div class="empty">ยังไม่มีพัสดุ</div>';
+  $('shpList').querySelectorAll('[data-lbl]').forEach(b => b.onclick = async () => {
+    const t = b.innerHTML; busy(b, true);
+    try {
+      const r = await POS.call('shipLabel', { bill_id: b.dataset.lbl }, { timeout: 45000 });
+      const bin = atob(r.pdf), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+      b.outerHTML = `<a class="btn sm" href="${url}" target="_blank" rel="noopener" download="ใบปะหน้า-${esc(r.tracking)}.pdf" style="margin-top:4px">📄 เปิดใบปะหน้า</a>`;
+    } catch (e) { POS.toast(e.message, true); busy(b, false, t); }
+  });
+}
+
 /* ---------- จัดส่ง iShip (master) ---------- */
 let SHP = null, SHP_COURIERS = null;
 const SHIP_CATS = [[0, 'เอกสาร'], [1, 'อาหารแห้ง'], [2, 'ของใช้'], [3, 'อุปกรณ์ไอที'], [4, 'เสื้อผ้า'], [5, 'สื่อบันเทิง'], [6, 'อะไหล่รถยนต์'], [7, 'รองเท้า/กระเป๋า'], [8, 'อุปกรณ์กีฬา'], [9, 'เครื่องสำอางค์'], [10, 'เฟอร์นิเจอร์'], [11, 'ผลไม้'], [99, 'อื่นๆ']];
@@ -1443,10 +1479,10 @@ function renderShip() {
   };
   const act = async (id, fn) => { const b = $(id), t = b.innerHTML; busy(b, true); try { await fn(); } catch (e) { POS.toast(e.message, true); } if (document.body.contains(b)) busy(b, false, t); };
   const reload = r => { const keepC = SHP; SHP = Object.assign(r, { from: (r.from || []).map(f => ({ ...f })) }); renderShip(); return keepC; };
-  $('shKeySave').onclick = () => act('shKeySave', async () => { const k = $('shKey').value.trim(); if (!k) throw new Error('วางกุญแจก่อน'); reload(await POS.call('shipSaveConfig', { token: k })); POS.toast('บันทึกกุญแจแล้ว'); });
-  $('shLogin').onclick = () => act('shLogin', async () => { if (!$('shPhone').value || !$('shPass').value) throw new Error('ใส่เบอร์และรหัสผ่าน'); reload(await POS.call('shipSaveConfig', { phone: $('shPhone').value, password: $('shPass').value })); POS.toast('เชื่อมต่อ iShip แล้ว'); });
+  $('shKeySave').onclick = () => act('shKeySave', async () => { const k = $('shKey').value.trim(); if (!k) throw new Error('วางกุญแจก่อน'); reload(await POS.call('shipSaveConfig', { token: k })); POS.toast('บันทึกกุญแจแล้ว · กำลังทดสอบ'); setTimeout(() => $('shTest') && $('shTest').click(), 300); });
+  $('shLogin').onclick = () => act('shLogin', async () => { if (!$('shPhone').value || !$('shPass').value) throw new Error('ใส่เบอร์และรหัสผ่าน'); reload(await POS.call('shipSaveConfig', { phone: $('shPhone').value, password: $('shPass').value })); POS.toast('เข้าสู่ระบบ iShip แล้ว · กำลังทดสอบ'); setTimeout(() => $('shTest') && $('shTest').click(), 300); });
   if ($('shKeyDel')) $('shKeyDel').onclick = () => act('shKeyDel', async () => { if (!await confirmBox('ตัดการเชื่อมต่อ iShip?', 'หน้าขายจะคิดค่าส่งและสร้างพัสดุไม่ได้จนกว่าจะเชื่อมต่อใหม่', 'ตัดการเชื่อมต่อ', true)) return; reload(await POS.call('shipSaveConfig', { remove_key: true })); });
-  if ($('shTest')) $('shTest').onclick = () => act('shTest', async () => { keepFrom(); SHP_COURIERS = await POS.call('shipCouriers'); renderShip(); $('shTestRes').textContent = `✅ เชื่อมต่อได้ · ขนส่ง ${SHP_COURIERS.length} เจ้า`; });
+  if ($('shTest')) $('shTest').onclick = () => act('shTest', async () => { keepFrom(); try { const r = await POS.call('shipCouriers', null, { timeout: 60000 }); SHP_COURIERS = Array.isArray(r.couriers) ? r.couriers : Object.keys(r).filter(k => /^\d+$/.test(k)).map(k => r[k]); } catch (e) { $('shTestRes').innerHTML = `<span style="color:var(--bad)">❌ ${esc(e.message)}</span>`; throw e; } renderShip(); $('shTestRes').textContent = `✅ เชื่อมต่อได้ · ขนส่ง ${SHP_COURIERS.length} เจ้า`; });
   $('shAdd').onclick = () => { keepFrom(); C.from.push({ id: '', name: '', phone: '', address: '', district: '', amphure: '', province: '', zipcode: '', default: !C.from.length }); renderShip(); };
   $('shFrom').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { keepFrom(); C.from.splice(+b.dataset.del, 1); if (C.from.length && !C.from.some(f => f.default)) C.from[0].default = true; renderShip(); });
   $('shSave').onclick = () => act('shSave', async () => { keepFrom(); reload(await POS.call('shipSaveConfig', { from: C.from, courier: C.courier, box: C.box, pack_g: C.pack_g, category_id: C.category_id })); POS.toast('บันทึกการตั้งค่าจัดส่งแล้ว'); });
@@ -2407,6 +2443,7 @@ function searchIdx() {
     ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
     ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
     ['t:users', '🧑‍💼', 'พนักงาน', 'ผู้ใช้ สิทธิ์ อนุมัติ', 'เมนู', 'user staff พนักงาน', () => go('users')],
+    ['t:ship', '📦', 'จัดส่ง', 'พัสดุ iShip · ตั้งค่าการจัดส่ง', 'เมนู', 'ship iship ขนส่ง พัสดุ tracking', () => go('ship')],
     ['t:log', '🕘', 'ประวัติ', 'บันทึกการใช้งาน บิล', 'เมนู', 'log history บิล', () => go('log')],
     ['c:pos', '🛒', 'ไปหน้าขาย (POS)', '', 'เมนู', 'pos ขาย หน้าร้าน', () => { location.href = 'index.html'; }],
     ['c:addProd', '➕', 'เพิ่มสินค้าใหม่', 'สินค้า', 'คำสั่ง', 'new product', after('prod', () => editProduct())],
@@ -2421,7 +2458,7 @@ function searchIdx() {
   if (isMaster()) M.push(
     ['c:shop', '🏢', 'บริษัท / ใบเสร็จ / โลโก้ / QR', 'ตั้งค่า', 'คำสั่ง', 'shop company receipt logo qr a5', after('set', scrollTo_('setBox'))],
     ['c:whcode', '🔑', 'รหัสอนุญาตเปลี่ยนคลัง', 'ตั้งค่า', 'คำสั่ง', 'code รหัส', after('set', scrollTo_('whCodeBox'))],
-    ['c:ship', '🚚', 'จัดส่ง iShip', 'ตั้งค่า', 'คำสั่ง', 'iship ขนส่ง ส่งของ ที่อยู่ผู้ส่ง shipping', after('set', scrollTo_('shipBox'))],
+    ['c:ship', '🚚', 'จัดส่ง iShip', 'ตั้งค่า', 'คำสั่ง', 'iship ขนส่ง ส่งของ ที่อยู่ผู้ส่ง shipping', after('ship', scrollTo_('shipBox'))],
     ['c:backup', '💾', 'สำรองฐานข้อมูล', 'ตั้งค่า', 'คำสั่ง', 'backup สำรอง database', after('set', scrollTo_('bkBox'))],
     ['c:line', '🟢', 'เชื่อมต่อ LINE Shopping', 'ตั้งค่า', 'คำสั่ง', 'line shopping api', after('set', scrollTo_('lineBox'))],
     ['c:srv', '🔌', 'ตั้งค่าเซิร์ฟเวอร์ (URL)', 'ตั้งค่า · เครื่องนี้', 'คำสั่ง', 'server api url exec', after('set', scrollTo_('srvSec'))]);
