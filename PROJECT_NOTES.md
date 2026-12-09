@@ -274,3 +274,10 @@
 - หน้าขาย `ship.js`: ชำระเงิน → 🚚 จัดส่ง iShip (ค้นสมาชิก/วางที่อยู่ทั้งก้อน/บันทึกเป็นสมาชิก, น้ำหนักอัตโนมัติ, คิดค่าส่ง → ใส่ช่องค่าจัดส่ง) · รายการขาย: ปุ่ม 🚚 บนบิลที่มีค่าส่ง → แก้/ส่งเข้า iShip/ใบปะหน้า/สถานะ/ยกเลิก
 - ยังไม่ได้ทดสอบกับ iShip จริง (เครื่องพัฒนาออกเน็ตไม่ได้) — โครงสร้าง response อิงจากตัวอย่างในเอกสาร
 
+## QR พร้อมเพย์ยืนยันอัตโนมัติ (Omise) — v1.80 (2026-12-09)
+- กุญแจ: Script Properties `OMISE_SKEY` (Secret key skey_… ตั้งจากหลังบ้าน → ตั้งค่า → ⚡ รับเงินผ่าน QR) · Settings `omise_on` = on เมื่อเชื่อมต่อ
+- API: omiseQr (POST /charges amount สตางค์, source[type]=promptpay → ดึงรูป scannable_code ด้วย Basic auth → data URL) · omiseStatus (GET /charges/{id}) · omiseConfig/omiseSaveConfig (master; ทดสอบ /account + /capability)
+- หน้าขาย: โอน/QR + omise_on → ปุ่ม ⚡ สร้าง QR ยอด X → เช็กสถานะทุก 3 วิ → successful → pay() อัตโนมัติ (ไม่ต้องถ่ายสลิป) · ยอดเปลี่ยนต้องสร้าง QR ใหม่ · มีทางเลือก “ใช้ QR ร้าน + สลิป”
+- createSale รับ omise_charge_id → ตรวจ successful + ยอดตรง (สตางค์) + ไม่ซ้ำ → Sales.pay_ref
+- ย้าย shipConfig/shipList ไป ADMIN_ACTIONS (แอดมินดูรายการพัสดุได้)
+

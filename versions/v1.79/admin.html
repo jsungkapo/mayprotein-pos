@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.76">
+<link rel="stylesheet" href="styles.css?v=1.79">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -81,6 +81,17 @@ header.top a.back{color:#1f6fae}
 #docPages img{width:100%;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;box-shadow:0 2px 8px #0001}
 details.box summary{list-style:none}details.box summary::before{content:'▸ ';color:var(--muted)}details.box[open] summary::before{content:'▾ '}
 #mConfirm{z-index:40;align-items:center}
+#gridSheet{min-width:0;width:100%}
+#gridSheet .gw{max-width:100%;width:100%;overflow:auto;max-height:calc(92vh - 170px);border:1px solid #e3e8ee;border-radius:10px;-webkit-overflow-scrolling:touch}
+#gridSheet table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:860px}
+#gridSheet th{position:sticky;top:0;background:#f3f6f9;z-index:2;font-weight:700;white-space:nowrap;padding:6px;border-bottom:1px solid #dde}
+#gridSheet td{padding:3px;border-bottom:1px solid #eef1f4;vertical-align:middle}
+#gridSheet td:first-child,#gridSheet th:first-child{position:sticky;left:0;background:#fff;z-index:1;min-width:190px;max-width:240px}
+#gridSheet th:first-child{z-index:3;background:#f3f6f9}
+#gridSheet input,#gridSheet select{padding:6px;font-size:14px;border-radius:6px;min-width:0}
+#gridSheet tr.all td{background:#fffbe8}
+#gridSheet tr.all td:first-child{background:#fff6d1}
+#gridSheet .chg{background:#fff1b8!important;border-color:#e2b400}
 #mConfirm .sheet{border-radius:16px;max-width:400px;margin:16px}
 #mConfirm .msg{font-size:14px;color:#444;line-height:1.5;margin:6px 0 16px;white-space:pre-line}
 #mConfirm .row .btn{padding:12px}
@@ -289,7 +300,8 @@ header.top{position:sticky;top:0;z-index:40}
     <div id="prodFil"></div>
     <div class="list" id="prodList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
     <div id="bulkBar"><div class="row1"><b id="bulkCnt">เลือก 0 รายการ</b><span><a onclick="bulkAll()" id="bulkAllBtn">เลือกทั้งหมด</a> · <a onclick="bulkMode(false)">ยกเลิก</a></span></div>
-      <div class="row2"><button class="btn" id="bulkOn" onclick="bulkSet(true)">✅ เปิดขาย</button><button class="btn danger" id="bulkOff" onclick="bulkSet(false)">⛔ ปิดขาย</button></div></div>
+      <div class="row2"><button class="btn" id="bulkOn" onclick="bulkSet(true)">✅ เปิดขาย</button><button class="btn danger" id="bulkOff" onclick="bulkSet(false)">⛔ ปิดขาย</button></div>
+      <button class="btn line" id="bulkEd" onclick="bulkEdit()" style="margin-top:6px">✏️ แก้ไขพร้อมกัน (ราคา / น้ำหนัก / หมวด …)</button></div>
     </div>
     <div id="pkgView" style="display:none">
     <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm line" onclick="sortMode('pkg')">↕ จัดลำดับ</button><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
@@ -435,17 +447,18 @@ header.top{position:sticky;top:0;z-index:40}
   <div id="slipBody"></div>
   <br><button class="btn g" onclick="closeM('mSlip')">ปิด</button>
 </div></div>
+<div class="modal" id="mGrid"><div class="sheet" id="gridSheet" style="max-width:1100px"></div></div>
 <div class="modal" id="mSub"><div class="sheet" id="subSheet"></div></div>
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.76"></script>
+<script src="version.js?v=1.79"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.76"></script>
-<script src="api.js?v=1.76"></script>
-<script src="requisition.js?v=1.76"></script>
-<script src="stockcount.js?v=1.76"></script>
-<script src="receipt.js?v=1.76"></script>
+<script src="config.js?v=1.79"></script>
+<script src="api.js?v=1.79"></script>
+<script src="requisition.js?v=1.79"></script>
+<script src="stockcount.js?v=1.79"></script>
+<script src="receipt.js?v=1.79"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -671,7 +684,66 @@ function bulkBar() {
   const n = bulk.ids.size;
   $('bulkCnt').textContent = n ? `เลือก ${n} รายการ` : 'แตะสินค้าเพื่อเลือก';
   $('bulkAllBtn').textContent = bulk.shown.length && bulk.shown.every(id => bulk.ids.has(id)) ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด';
-  $('bulkOn').disabled = $('bulkOff').disabled = !n;
+  $('bulkOn').disabled = $('bulkOff').disabled = $('bulkEd').disabled = !n;
+}
+/** แก้สินค้าหลายรายการพร้อมกันแบบตาราง (เฉพาะช่องที่เปลี่ยนจะถูกบันทึก) */
+function bulkEdit() {
+  const ids = [...bulk.ids].filter(id => P(id));
+  if (!ids.length) return;
+  const st = D.settings || {}, list = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+  const COLS = [
+    ['name', 'ชื่อสินค้า', 'text', 220], ['sku', 'SKU', 'text', 130], ['price', 'ราคาขาย', 'num', 90], ['cost', 'ต้นทุน', 'num', 90],
+    ['weight_g', 'น้ำหนัก (ก.)', 'num', 90], ['category', 'หมวด', list(st.categories), 130], ['subcategory', 'หมวดย่อย', list(st.subcategories), 130],
+    ['unit', 'หน่วย', list(st.units), 90], ['active', 'เปิดขาย', 'bool', 70]];
+  const orig = {}, cur = {};
+  ids.forEach(id => { const p = P(id); orig[id] = {}; COLS.forEach(([k]) => orig[id][k] = k === 'active' ? !!p.active : k === 'weight_g' ? (+p.weight_g ? String(p.weight_g) : '') : String(p[k] ?? '')); cur[id] = { ...orig[id] }; });
+  const cell = (id, [k, , type, w]) => {
+    const v = cur[id][k], dis = k !== 'name' && k !== 'sku' && k !== 'active' ? '' : '';
+    if (type === 'bool') return `<input type="checkbox" data-id="${id}" data-k="${k}" ${v ? 'checked' : ''} style="width:20px;height:20px">`;
+    if (Array.isArray(type)) { const opts = [...new Set([...type, v].filter(Boolean))]; return `<select data-id="${id}" data-k="${k}" style="width:${w}px"><option value="">-</option>${opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; }
+    return `<input data-id="${id}" data-k="${k}" value="${esc(v)}" ${type === 'num' ? 'type="number" inputmode="decimal" min="0"' : ''} style="width:${w}px"${dis}>`;
+  };
+  const allCell = ([k, , type, w]) => k === 'name' || k === 'sku' ? '<small style="color:#8a6d00">ใส่ทั้งคอลัมน์ →</small>'
+    : type === 'bool' ? `<select data-all="${k}" style="width:${w}px"><option value="">-</option><option value="1">เปิด</option><option value="0">ปิด</option></select>`
+    : Array.isArray(type) ? `<select data-all="${k}" style="width:${w}px"><option value="">-</option>${type.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
+    : `<input data-all="${k}" type="number" inputmode="decimal" min="0" placeholder="ทุกแถว" style="width:${w}px">`;
+  const el = $('gridSheet');
+  el.innerHTML = `<h3>✏️ แก้ไขพร้อมกัน · ${ids.length} รายการ</h3>
+    <div class="hint" style="margin-bottom:8px">แก้ในตารางได้เลย ช่องที่เปลี่ยนจะเป็นสีเหลือง · แถวบนสุด “ใส่ทั้งคอลัมน์” ใส่ค่าเดียวกันให้ทุกแถว · ไซซ์/สี และรูป แก้ในหน้าสินค้าแต่ละตัว</div>
+    <div class="gw"><table><thead><tr>${COLS.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>
+      <tr class="all">${COLS.map(c => `<td>${allCell(c)}</td>`).join('')}</tr>
+      ${ids.map(id => `<tr>${COLS.map(c => `<td>${cell(id, c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><button class="btn g" onclick="closeM('mGrid')">ยกเลิก</button><button class="btn" id="gridSave">บันทึก <span id="gridN"></span></button></div>`;
+  const read = inp => inp.type === 'checkbox' ? inp.checked : inp.value.trim();
+  const mark = () => {
+    let n = 0;
+    el.querySelectorAll('[data-id]').forEach(inp => { const ch = read(inp) !== orig[inp.dataset.id][inp.dataset.k]; inp.classList.toggle('chg', ch); });
+    ids.forEach(id => { cur[id] = { ...cur[id] }; });
+    const rows = ids.filter(id => COLS.some(([k]) => cur[id][k] !== orig[id][k]));
+    n = rows.length;
+    $('gridN').textContent = n ? `(${n} รายการ)` : '';
+    $('gridSave').disabled = !n;
+  };
+  el.querySelectorAll('[data-id]').forEach(inp => inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', () => { cur[inp.dataset.id][inp.dataset.k] = read(inp); mark(); }));
+  el.querySelectorAll('[data-all]').forEach(inp => inp.addEventListener('change', () => {
+    const k = inp.dataset.all, v = inp.value;
+    if (v === '') return;
+    el.querySelectorAll(`[data-id][data-k="${k}"]`).forEach(x => { if (x.type === 'checkbox') x.checked = v === '1'; else x.value = v; cur[x.dataset.id][k] = read(x); });
+    mark();
+  }));
+  mark();
+  $('gridSave').onclick = async () => {
+    const rows = ids.map(id => { const o = { product_id: id }; COLS.forEach(([k, , type]) => { if (cur[id][k] !== orig[id][k]) o[k] = type === 'num' ? (cur[id][k] === '' ? '' : +cur[id][k]) : cur[id][k]; }); return o; }).filter(o => Object.keys(o).length > 1);
+    if (rows.some(o => o.name === '')) return POS.toast('ชื่อสินค้าห้ามว่าง', true);
+    const b = $('gridSave'); busy(b, true);
+    try {
+      const r = await POS.call('updateProducts', { rows }, { timeout: 60000 });
+      rows.forEach(o => { const p = P(o.product_id); Object.keys(o).forEach(k => { if (k !== 'product_id') p[k] = k === 'weight_g' ? +o[k] || 0 : o[k]; }); });
+      try { localStorage.setItem(ADMIN_CACHE, JSON.stringify(D)); } catch (e) {}
+      POS.toast(`บันทึกแล้ว ${r.changed} รายการ`); closeM('mGrid'); bulkMode(false); load();
+    } catch (e) { POS.toast(e.message, true); busy(b, false); }
+  };
+  $('mGrid').classList.add('on');
 }
 async function bulkSet(active) {
   const ids = [...bulk.ids];
