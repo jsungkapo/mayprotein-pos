@@ -264,3 +264,13 @@
 - อัตโนมัติ: cron (ทุก 10 นาที) → autoBackup_ วันละครั้งหลัง backup_hour (ค่าเริ่มต้น 02:00) · ครั้งแรกของเดือน = monthly · เก็บ daily 14 / monthly 12 / manual 30 (Settings backup_keep_*) เกินแล้ว setTrashed (กู้ได้ 30 วันในถังขยะ Drive) · error → Settings backup_last_error
 - กู้คืน: เปิดไฟล์สำรอง หรือให้ Claude คัดลอกข้อมูลกลับ (ไม่มีปุ่มกู้คืนในแอป กันกดพลาด)
 
+## จัดส่ง iShip — v1.70 (2026-12-09)
+- เอกสาร API: https://api-docs.iship.cloud (Postman) · base `https://app.iship.cloud/api` · Bearer token
+- กุญแจ: Script Properties `ISHIP_TOKEN` (ตั้งจากหลังบ้าน → ตั้งค่า → 🚚 จัดส่ง iShip: วาง key หรือเข้าสู่ระบบด้วยเบอร์+รหัสผ่าน → `/auth/requestToken`; ไม่เก็บรหัสผ่าน) · **ห้ามใส่กุญแจ/รหัสในโค้ด (repo สาธารณะ)**
+- Settings: `ship_from` (JSON ที่อยู่ผู้ส่ง หลายที่, default) · `ship_courier` (THP_eParcelX) · `ship_box` (20x15x10) · `ship_pack_g` (100) · `ship_category` (1 = อาหารแห้ง)
+- Products.weight_g (กรัม/ชิ้น) · กล่องที่ไม่ใส่น้ำหนัก = น้ำหนักซอง × จำนวนในกล่อง · ไซซ์/สีใช้น้ำหนักสินค้าหลัก
+- ชีต Shipments (1 แถว/บิล): draft → created (tracking, ref, iship_id) → cancelled · createSale รับ `shipping` → draft · todaySales แนบ `bill.ship`
+- API: shipQuote (`/v2/check-price` → total_price) · shipGet/shipSave · shipSend (`/create_order`, custom_order_id = เลขบิล, COD 0) · shipLabel (`/download/pdf?tracks=` → base64) · shipTrack (`/get_order/{track}` + `/traces`) · shipCancel (`/cancel_order` {track_no}) · หลังบ้าน: shipConfig / shipSaveConfig (master) / shipCouriers
+- หน้าขาย `ship.js`: ชำระเงิน → 🚚 จัดส่ง iShip (ค้นสมาชิก/วางที่อยู่ทั้งก้อน/บันทึกเป็นสมาชิก, น้ำหนักอัตโนมัติ, คิดค่าส่ง → ใส่ช่องค่าจัดส่ง) · รายการขาย: ปุ่ม 🚚 บนบิลที่มีค่าส่ง → แก้/ส่งเข้า iShip/ใบปะหน้า/สถานะ/ยกเลิก
+- ยังไม่ได้ทดสอบกับ iShip จริง (เครื่องพัฒนาออกเน็ตไม่ได้) — โครงสร้าง response อิงจากตัวอย่างในเอกสาร
+

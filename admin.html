@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.69">
+<link rel="stylesheet" href="styles.css?v=1.70">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -394,6 +394,10 @@ header.top{position:sticky;top:0;z-index:40}
       <div class="hint" style="margin:4px 0 8px">คัดลอกไฟล์ชีตทั้งไฟล์ (สินค้า สต็อก บิล สมาชิก ประวัติ) เก็บในโฟลเดอร์ Google Drive “MayProtein POS Backups” · เปิดไฟล์สำรองดูได้ทันที</div>
       <div id="bkShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
+    <div class="box" id="shipBox"><b>🚚 จัดส่ง iShip</b>
+      <div class="hint" style="margin:4px 0 8px">หน้าขายคิดค่าส่งจากน้ำหนักสินค้าอัตโนมัติ สร้างพัสดุใน iShip และพิมพ์ใบปะหน้าของ iShip ได้จากรายการขาย</div>
+      <div id="shipShow"><div class="loading"><span class="spin dark"></span></div></div>
+    </div>
     <div class="box" id="lineBox"><b>🟢 เชื่อมต่อ LINE Shopping</b>
       <div class="hint" style="margin:4px 0 8px">ดึงออเดอร์ที่ชำระเงินแล้วจาก LINE MyShop มาเป็นบิล (เลขบิล LN…) และตัดสต็อกให้อัตโนมัติทุก 10 นาที</div>
       <div id="lineShow"><div class="loading"><span class="spin dark"></span></div></div>
@@ -427,13 +431,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.69"></script>
+<script src="version.js?v=1.70"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.69"></script>
-<script src="api.js?v=1.69"></script>
-<script src="requisition.js?v=1.69"></script>
-<script src="stockcount.js?v=1.69"></script>
-<script src="receipt.js?v=1.69"></script>
+<script src="config.js?v=1.70"></script>
+<script src="api.js?v=1.70"></script>
+<script src="requisition.js?v=1.70"></script>
+<script src="stockcount.js?v=1.70"></script>
+<script src="receipt.js?v=1.70"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -476,7 +480,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'home') renderHome();
   navSync(b.dataset.t);
   if (b.dataset.t === 'mem') loadMems();
-  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); } } else clearInterval(whCodeTimer);
+  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); loadShip(); } } else clearInterval(whCodeTimer);
 });
 $('qProd').oninput = renderProducts;
 
@@ -684,7 +688,7 @@ function uniqueSku(base) {
 
 /** copy = { from: product_id, data: ค่าที่คัดลอกมา } — ใช้ตอนกด "คัดลอกเป็นสินค้าใหม่" */
 function editProduct(id, copy) {
-  const p = id ? { ...P(id) } : copy ? { ...copy.data } : { name: '', sku: '', category: '', subcategory: '', unit: '', price: '', cost: '', description: '', image_url: '', active: true };
+  const p = id ? { ...P(id) } : copy ? { ...copy.data } : { name: '', sku: '', category: '', subcategory: '', unit: '', price: '', cost: '', description: '', image_url: '', active: true, weight_g: '' };
   const copyVars = copy ? varsOf(copy.from) : [];
   const s = D.settings;
   const el = $('editSheet');
@@ -701,6 +705,7 @@ function editProduct(id, copy) {
         <div style="flex:.45"><label>จำนวน</label><input id="fPackQty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(p.pack_qty || '')}" placeholder="7"></div></div>
         <div class="hint">เช่น กล่องรสกล้วย บรรจุ "รสกล้วย 40g (ซอง)" × 7 · สต็อกกล่องกับซองแยกกัน แต่รายงานจะรวมเป็นจำนวนซองให้ และแกะกล่องเป็นซองได้</div></div>`}
       <div class="row"><div><label>ราคาขาย (บาท)</label><input id="fPrice" type="number" inputmode="decimal" value="${p.price}"><div class="hint" id="fPriceRef"></div></div><div><label>ต้นทุน (บาท)</label><input id="fCost" type="number" inputmode="decimal" value="${p.cost}"><div class="hint" id="fCostRef"></div></div></div>
+      <div class="row"><div><label>น้ำหนักต่อ${esc(p.unit || 'ชิ้น')} (กรัม) <small style="color:#999">ใช้คิดค่าส่ง</small></label><input id="fWeight" type="number" inputmode="decimal" min="0" value="${p.weight_g || ''}" placeholder="${esc(p.pack_of && P(p.pack_of) && P(p.pack_of).weight_g ? String(P(p.pack_of).weight_g * (p.pack_qty || 0)) + ' (คำนวณจากซอง)' : 'เช่น 45')}"></div><div></div></div>
       <label>คำอธิบาย</label><textarea id="fDesc" rows="2">${esc(p.description)}</textarea>
       <label class="chk"><input type="checkbox" id="fAct" ${p.active ? 'checked' : ''}> เปิดขาย (แสดงในหน้าขาย)</label>
       ${id && !p.has_variants ? `<div class="hint">สต็อกปัจจุบัน ${p.stock_qty} — เพิ่ม/ลดสต็อกได้ที่แท็บ "สต็อก" (ใบเบิก) หรือ "นับสต็อก"</div>` : ''}
@@ -744,6 +749,7 @@ function editProduct(id, copy) {
   const keep = () => {
     p.name = $('fName').value; p.sku = $('fSku').value; p.unit = $('fUnit').value; p.category = $('fCat').value; p.subcategory = $('fSub').value;
     p.price = $('fPrice').value; p.cost = $('fCost').value; p.description = $('fDesc').value; p.active = $('fAct').checked;
+    p.weight_g = $('fWeight').value === '' ? '' : Math.max(0, +$('fWeight').value || 0);
     if ($('fPackOf')) { p.pack_of = $('fPackOf').value; p.pack_qty = p.pack_of ? +$('fPackQty').value || 0 : 0; }
   };
   const save = async () => {
@@ -753,7 +759,7 @@ function editProduct(id, copy) {
     await waitUploads(b);
     if (isTemp(p.image_url)) { POS.toast('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง', true); busy(b, false, 'บันทึก'); return; }
     try {
-      const r = await POS.call('saveProduct', { product_id: id || '', name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || '' });
+      const r = await POS.call('saveProduct', { product_id: id || '', name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || '', weight_g: p.weight_g === '' || p.weight_g == null ? '' : p.weight_g });
       POS.toast('บันทึกแล้ว');
       if (!id) {
         for (const v of copyVars) {
@@ -762,7 +768,7 @@ function editProduct(id, copy) {
         }
         await load(); editProduct(r.product_id); return;
       }
-      Object.assign(P(id), { name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || 0 });
+      Object.assign(P(id), { name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || 0, weight_g: +p.weight_g || 0 });
       renderProducts(); closeM('mEdit'); load();
     } catch (e) { POS.toast(e.message, true); busy(b, false); }
   };
@@ -1389,6 +1395,61 @@ async function openLineMap() {
     try { await POS.call('saveChannelMap', { maps }); POS.toast('บันทึกการจับคู่แล้ว · กด "ดึงตอนนี้" เพื่อสร้างบิลออเดอร์ที่รอจับคู่'); closeM('mSub'); }
     catch (e) { POS.toast(e.message, true); busy(b, false, 'บันทึกการจับคู่'); }
   };
+}
+
+/* ---------- จัดส่ง iShip (master) ---------- */
+let SHP = null, SHP_COURIERS = null;
+const SHIP_CATS = [[0, 'เอกสาร'], [1, 'อาหารแห้ง'], [2, 'ของใช้'], [3, 'อุปกรณ์ไอที'], [4, 'เสื้อผ้า'], [5, 'สื่อบันเทิง'], [6, 'อะไหล่รถยนต์'], [7, 'รองเท้า/กระเป๋า'], [8, 'อุปกรณ์กีฬา'], [9, 'เครื่องสำอางค์'], [10, 'เฟอร์นิเจอร์'], [11, 'ผลไม้'], [99, 'อื่นๆ']];
+async function loadShip() {
+  try { SHP = await POS.call('shipConfig'); SHP.from = (SHP.from || []).map(f => ({ ...f })); renderShip(); }
+  catch (e) { $('shipShow').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderShip() {
+  const C = SHP;
+  const fromRow = (f, i) => `<div class="sec" data-i="${i}" style="margin-top:8px">
+      <h4><span>📍 ที่อยู่ผู้ส่ง ${i + 1}</span><label class="chk" style="margin:0;font-weight:400"><input type="radio" name="shDef" value="${i}" ${f.default ? 'checked' : ''}> ใช้เป็นค่าเริ่มต้น</label></h4>
+      <div class="row"><div><label>ชื่อผู้ส่ง / บริษัท</label><input data-k="name" value="${esc(f.name)}"></div><div style="flex:.7"><label>เบอร์โทร</label><input data-k="phone" inputmode="tel" value="${esc(f.phone)}"></div></div>
+      <label>ที่อยู่ (เลขที่ อาคาร ซอย ถนน)</label><input data-k="address" value="${esc(f.address)}">
+      <div class="row"><div><label>ตำบล/แขวง</label><input data-k="district" value="${esc(f.district)}"></div><div><label>อำเภอ/เขต</label><input data-k="amphure" value="${esc(f.amphure)}"></div></div>
+      <div class="row"><div><label>จังหวัด</label><input data-k="province" value="${esc(f.province)}"></div><div style="flex:.6"><label>รหัสไปรษณีย์</label><input data-k="zipcode" inputmode="numeric" maxlength="5" value="${esc(f.zipcode)}"></div></div>
+      <button class="btn sm danger" data-del="${i}" style="margin-top:6px">ลบที่อยู่นี้</button></div>`;
+  const cur = C.courier || 'THP_eParcelX';
+  const couriers = SHP_COURIERS ? SHP_COURIERS : [{ code: cur, name: cur }];
+  if (!couriers.some(c => c.code === cur)) couriers.unshift({ code: cur, name: cur });
+  $('shipShow').innerHTML = `
+    <div class="lrow"><span>การเชื่อมต่อ</span><b style="color:${C.connected ? '#137333' : 'var(--bad)'}">${C.connected ? '● เชื่อมต่อแล้ว ' + esc(C.key_hint) : '⚠️ ยังไม่เชื่อมต่อ'}</b></div>
+    <details ${C.connected ? '' : 'open'} style="margin:6px 0"><summary style="cursor:pointer;color:var(--pink)">${C.connected ? 'เปลี่ยนกุญแจ / เข้าสู่ระบบใหม่' : 'เชื่อมต่อบัญชี iShip'}</summary>
+      <label>วางกุญแจ API (Bearer token) จากเว็บ iShip</label><input id="shKey" type="password" autocomplete="off" placeholder="วาง key ที่นี่">
+      <button class="btn sm" id="shKeySave" style="margin-top:6px">บันทึกกุญแจ</button>
+      <div class="hint" style="margin:10px 0 2px">หรือเข้าสู่ระบบด้วยบัญชี iShip (ระบบเก็บแค่กุญแจที่ได้ ไม่เก็บรหัสผ่าน)</div>
+      <div class="row"><input id="shPhone" inputmode="tel" placeholder="เบอร์โทรที่ใช้เข้า iShip" autocomplete="off"><input id="shPass" type="password" placeholder="รหัสผ่าน" autocomplete="new-password"></div>
+      <button class="btn sm line" id="shLogin" style="margin-top:6px">เข้าสู่ระบบ iShip</button>
+      ${C.connected ? '<button class="btn sm danger" id="shKeyDel" style="margin:6px 0 0 6px">ตัดการเชื่อมต่อ</button>' : ''}
+    </details>
+    ${C.connected ? `<button class="btn sm line" id="shTest">🔌 ทดสอบการเชื่อมต่อ</button> <span id="shTestRes" class="hint"></span>` : ''}
+    <div class="sec"><h4>ค่าเริ่มต้นของพัสดุ</h4>
+      <label>ขนส่ง</label><select id="shCourier">${couriers.map(c => `<option value="${esc(c.code)}" ${c.code === cur ? 'selected' : ''}>${esc(c.name)}${c.name !== c.code ? ' · ' + esc(c.code) : ''}</option>`).join('')}</select>
+      ${SHP_COURIERS ? '' : '<div class="hint">กด “ทดสอบการเชื่อมต่อ” เพื่อดึงรายชื่อขนส่งทั้งหมดจาก iShip</div>'}
+      <div class="row"><div><label>กล่อง กว้าง (ซม.)</label><input id="shW" type="number" inputmode="numeric" value="${C.box.width}"></div><div><label>ยาว</label><input id="shL" type="number" inputmode="numeric" value="${C.box.length}"></div><div><label>สูง</label><input id="shH" type="number" inputmode="numeric" value="${C.box.height}"></div></div>
+      <div class="row"><div><label>น้ำหนักกล่อง+วัสดุห่อ (กรัม)</label><input id="shPack" type="number" inputmode="numeric" value="${C.pack_g}"></div><div><label>ประเภทพัสดุ</label><select id="shCat">${SHIP_CATS.map(c => `<option value="${c[0]}" ${c[0] === C.category_id ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></div></div>
+      <div class="hint">น้ำหนักพัสดุ = น้ำหนักสินค้าทุกชิ้นในบิล (ตั้งที่หน้าแก้ไขสินค้า) + น้ำหนักกล่อง · คนขายแก้น้ำหนัก/ขนาดของแต่ละพัสดุได้</div></div>
+    <div id="shFrom">${C.from.map(fromRow).join('') || '<div class="empty">ยังไม่มีที่อยู่ผู้ส่ง</div>'}</div>
+    <button class="btn sm line" id="shAdd" style="margin-top:8px">+ เพิ่มที่อยู่ผู้ส่ง</button>
+    <br><br><button class="btn" id="shSave">บันทึกการตั้งค่าจัดส่ง</button>`;
+  const keepFrom = () => {
+    $('shFrom').querySelectorAll('.sec[data-i]').forEach(sec => { const f = C.from[+sec.dataset.i]; sec.querySelectorAll('[data-k]').forEach(inp => f[inp.dataset.k] = inp.value.trim()); });
+    const d = document.querySelector('input[name="shDef"]:checked'); C.from.forEach((f, i) => f.default = d ? +d.value === i : i === 0);
+    C.courier = $('shCourier').value; C.box = { width: +$('shW').value || 20, length: +$('shL').value || 15, height: +$('shH').value || 10 }; C.pack_g = +$('shPack').value || 0; C.category_id = +$('shCat').value;
+  };
+  const act = async (id, fn) => { const b = $(id), t = b.innerHTML; busy(b, true); try { await fn(); } catch (e) { POS.toast(e.message, true); } if (document.body.contains(b)) busy(b, false, t); };
+  const reload = r => { const keepC = SHP; SHP = Object.assign(r, { from: (r.from || []).map(f => ({ ...f })) }); renderShip(); return keepC; };
+  $('shKeySave').onclick = () => act('shKeySave', async () => { const k = $('shKey').value.trim(); if (!k) throw new Error('วางกุญแจก่อน'); reload(await POS.call('shipSaveConfig', { token: k })); POS.toast('บันทึกกุญแจแล้ว'); });
+  $('shLogin').onclick = () => act('shLogin', async () => { if (!$('shPhone').value || !$('shPass').value) throw new Error('ใส่เบอร์และรหัสผ่าน'); reload(await POS.call('shipSaveConfig', { phone: $('shPhone').value, password: $('shPass').value })); POS.toast('เชื่อมต่อ iShip แล้ว'); });
+  if ($('shKeyDel')) $('shKeyDel').onclick = () => act('shKeyDel', async () => { if (!await confirmBox('ตัดการเชื่อมต่อ iShip?', 'หน้าขายจะคิดค่าส่งและสร้างพัสดุไม่ได้จนกว่าจะเชื่อมต่อใหม่', 'ตัดการเชื่อมต่อ', true)) return; reload(await POS.call('shipSaveConfig', { remove_key: true })); });
+  if ($('shTest')) $('shTest').onclick = () => act('shTest', async () => { keepFrom(); SHP_COURIERS = await POS.call('shipCouriers'); renderShip(); $('shTestRes').textContent = `✅ เชื่อมต่อได้ · ขนส่ง ${SHP_COURIERS.length} เจ้า`; });
+  $('shAdd').onclick = () => { keepFrom(); C.from.push({ id: '', name: '', phone: '', address: '', district: '', amphure: '', province: '', zipcode: '', default: !C.from.length }); renderShip(); };
+  $('shFrom').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { keepFrom(); C.from.splice(+b.dataset.del, 1); if (C.from.length && !C.from.some(f => f.default)) C.from[0].default = true; renderShip(); });
+  $('shSave').onclick = () => act('shSave', async () => { keepFrom(); reload(await POS.call('shipSaveConfig', { from: C.from, courier: C.courier, box: C.box, pack_g: C.pack_g, category_id: C.category_id })); POS.toast('บันทึกการตั้งค่าจัดส่งแล้ว'); });
 }
 
 /* ---------- สำรองฐานข้อมูล (master) ---------- */
@@ -2360,6 +2421,7 @@ function searchIdx() {
   if (isMaster()) M.push(
     ['c:shop', '🏢', 'บริษัท / ใบเสร็จ / โลโก้ / QR', 'ตั้งค่า', 'คำสั่ง', 'shop company receipt logo qr a5', after('set', scrollTo_('setBox'))],
     ['c:whcode', '🔑', 'รหัสอนุญาตเปลี่ยนคลัง', 'ตั้งค่า', 'คำสั่ง', 'code รหัส', after('set', scrollTo_('whCodeBox'))],
+    ['c:ship', '🚚', 'จัดส่ง iShip', 'ตั้งค่า', 'คำสั่ง', 'iship ขนส่ง ส่งของ ที่อยู่ผู้ส่ง shipping', after('set', scrollTo_('shipBox'))],
     ['c:backup', '💾', 'สำรองฐานข้อมูล', 'ตั้งค่า', 'คำสั่ง', 'backup สำรอง database', after('set', scrollTo_('bkBox'))],
     ['c:line', '🟢', 'เชื่อมต่อ LINE Shopping', 'ตั้งค่า', 'คำสั่ง', 'line shopping api', after('set', scrollTo_('lineBox'))],
     ['c:srv', '🔌', 'ตั้งค่าเซิร์ฟเวอร์ (URL)', 'ตั้งค่า · เครื่องนี้', 'คำสั่ง', 'server api url exec', after('set', scrollTo_('srvSec'))]);
