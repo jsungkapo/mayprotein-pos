@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.86'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.87'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1842,8 +1842,10 @@ function saveChannelMap_(p, user) {
   });
 }
 /** สินค้าในออเดอร์ → สินค้าในระบบ: จับคู่ที่ตั้งไว้ (ext_id / sku) หรือ SKU ตรงกับ SKU ในระบบ */
+const LINE_SKIP = '__skip';   // จับคู่เป็น "ไม่ใช้แล้ว / ไม่ตัดสต็อก" → นับยอดขายแต่ไม่ตัดสต็อก
 function lineResolve_(it, map, skuIdx) {
   const m = map.filter(function (x) { return x.item_id && (x.ext_key === it.ext_id || (it.sku && x.ext_key === 'sku:' + it.sku)); })[0];
+  if (m && m.item_id === LINE_SKIP) return { skip: true, mult: 1 };
   if (m) return { item_id: m.item_id, mult: m.qty_mult };
   if (it.sku && skuIdx[it.sku.toLowerCase()]) return { item_id: skuIdx[it.sku.toLowerCase()], mult: 1 };
   return null;
@@ -1892,7 +1894,7 @@ function lineSync_(p, user) {
           res.skipped++; return;
         }
         const lines = [], miss = [];
-        o.items.forEach(function (it) { const r = lineResolve_(it, map, skuIdx); if (r) lines.push({ it: it, item_id: r.item_id, mult: r.mult }); else miss.push(it.name || it.sku || it.ext_id); });
+        o.items.forEach(function (it) { const r = lineResolve_(it, map, skuIdx); if (r) lines.push({ it: it, item_id: r.skip ? '' : r.item_id, mult: r.mult, skip: !!r.skip }); else miss.push(it.name || it.sku || it.ext_id); });
         if (miss.length || !lines.length) {
           const data = { channel: 'LINE', order_no: o.no, status: 'wait_map', order_date: when, total: o.total, note: 'ยังไม่ได้จับคู่: ' + miss.join(', '), items_json: JSON.stringify(o.items), updated_at: now_() };
           if (k) updateRow_('ChannelOrders', k._row, data); else appendRow_('ChannelOrders', data);
@@ -1915,6 +1917,11 @@ function createExternalSale_(o, user) {
   const items = [];
   let sub = 0;
   o.lines.forEach(function (l) {
+    if (l.skip) {   // ไม่ตัดสต็อก แต่ยังนับเป็นยอดขาย
+      const t = Math.round(l.it.total * 100) / 100, q = l.it.qty;
+      items.push({ item_id: '', item_name: (l.it.name || l.it.sku || 'สินค้า LINE') + ' (ไม่ตัดสต็อก)', qty: q, unit_price: q ? Math.round(t / q * 100) / 100 : 0, line_total: t, package_id: '', package_set_no: '', slot: '' });
+      sub += t; return;
+    }
     const it = idx[l.item_id];
     if (!it) throw new Error('ไม่พบสินค้า ' + l.item_id);
     const qty = l.it.qty * l.mult;

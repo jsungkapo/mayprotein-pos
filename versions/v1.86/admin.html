@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.83">
+<link rel="stylesheet" href="styles.css?v=1.86">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -92,6 +92,15 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 #gridSheet tr.all td{background:#fffbe8}
 #gridSheet tr.all td:first-child{background:#fff6d1}
 #gridSheet .chg{background:#fff1b8!important;border-color:#e2b400}
+.rkpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 10px}
+.rk{background:#fff;border-radius:12px;padding:10px 12px;font-size:12px;color:#666;display:flex;flex-direction:column;gap:2px}
+.rk b{font-size:20px;color:#1f2933}.rk small{color:#999}
+.rd{font-size:12px;font-weight:700;color:#888}.rd.up{color:#137333}.rd.down{color:#c62828}
+.rt{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}.rt th{font-size:12px;color:#888;font-weight:600;text-align:left;border-bottom:1px solid #e6ebf0;padding:6px 4px}
+.rt td{padding:6px 4px;border-bottom:1px solid #f0f3f6;vertical-align:top}.rt .n{text-align:right;white-space:nowrap}.rt tr.tot td{font-weight:800;border-top:2px solid #e6ebf0}
+.rbar{height:4px;background:#eef3f8;border-radius:2px;margin-top:4px;overflow:hidden}.rbar i{display:block;height:100%;background:var(--pink);border-radius:2px}
+.rhours{display:flex;align-items:flex-end;gap:4px;height:96px;margin-top:8px;overflow-x:auto}.rhours div{flex:1;min-width:18px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.rhours i{display:block;width:100%;background:var(--pink);border-radius:3px 3px 0 0;opacity:.85}.rhours small{font-size:10px;color:#888}
 #mConfirm .sheet{border-radius:16px;max-width:400px;margin:16px}
 #mConfirm .msg{font-size:14px;color:#444;line-height:1.5;margin:6px 0 16px;white-space:pre-line}
 #mConfirm .row .btn{padding:12px}
@@ -275,13 +284,14 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" data-go="mem"><span class="ic">👥</span>สมาชิก (CRM)</a>
   <a class="mi" data-go="users"><span class="ic">🧑‍💼</span>พนักงาน <span class="cnt" id="pendCnt2"></span></a>
   <div class="gl">ระบบ</div>
+  <a class="mi" data-go="rep"><span class="ic">📈</span>รายงานยอดขาย</a>
   <a class="mi" data-go="ship"><span class="ic">🚚</span>จัดส่ง</a>
   <a class="mi" data-go="log"><span class="ic">🕘</span>ประวัติ</a>
   <a class="mi" data-go="set" id="sideSet"><span class="ic">⚙️</span>ตั้งค่า</a>
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -393,6 +403,7 @@ header.top{position:sticky;top:0;z-index:40}
     <div class="row" style="gap:6px;margin-bottom:10px"><input id="lQ" placeholder="🔍 ค้นหา ชื่อสินค้า / คน / บิล"><select id="lF" style="flex:none;width:130px"><option value="">ทั้งหมด</option><option>บิล</option><option value="@สลิป">บิลที่มีสลิป</option><option value="สต็อก">สต็อก</option><option>สินค้า</option><option>ไซซ์/สี</option><option>แพ็กเกจ</option><option>พนักงาน</option><option>ตั้งค่า</option><option value="@ลบ">เฉพาะที่ลบ</option></select></div>
     <div id="logList"></div>
   </div>
+  <div class="page" id="p-rep"><div id="rpBody"></div></div>
   <div class="page" id="p-ship">
     <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><b>📦 พัสดุ</b><button class="btn sm line" id="shpReload">🔄</button></div>
       <div class="pfil" id="shpFil" style="margin-top:8px"></div>
@@ -457,13 +468,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.83"></script>
+<script src="version.js?v=1.86"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.83"></script>
-<script src="api.js?v=1.83"></script>
-<script src="requisition.js?v=1.83"></script>
-<script src="stockcount.js?v=1.83"></script>
-<script src="receipt.js?v=1.83"></script>
+<script src="config.js?v=1.86"></script>
+<script src="api.js?v=1.86"></script>
+<script src="requisition.js?v=1.86"></script>
+<script src="report.js?v=1.86"></script>
+<script src="reportdash.js?v=1.86"></script>
+<script src="stockcount.js?v=1.86"></script>
+<script src="receipt.js?v=1.86"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -485,7 +498,7 @@ window.addEventListener('DOMContentLoaded', () => POS.requireLogin(u => { me = u
 const isMaster = () => !!me && me.role === 'master';
 const isSeller = () => !!me && !POS.isAdmin();
 /** หน้าที่แต่ละสิทธิ์เข้าได้: พนักงานขาย = สมาชิก · แอดมิน = ทุกหน้า ยกเว้น ประวัติ/ตั้งค่า · มาสเตอร์ = ทั้งหมด */
-const canTab = t => t === 'home' || t === 'set' || (t === 'ship' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
+const canTab = t => t === 'home' || t === 'set' || (t === 'ship' || t === 'rep' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
 function applyRole() {
   document.querySelectorAll('#tabs button[data-t]').forEach(b => b.style.display = canTab(b.dataset.t) ? '' : 'none');
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.style.display = canTab(a.dataset.go) ? '' : 'none');
@@ -506,6 +519,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'home') renderHome();
   navSync(b.dataset.t);
   if (b.dataset.t === 'mem') loadMems();
+  if (b.dataset.t === 'rep') RD.open();
   if (b.dataset.t === 'ship') { loadShipments(); if (isMaster()) loadShip(); $('shipBox').style.display = isMaster() ? '' : 'none'; }
   if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); } } else clearInterval(whCodeTimer);
 });
@@ -2538,6 +2552,7 @@ function searchIdx() {
     ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
     ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
     ['t:users', '🧑‍💼', 'พนักงาน', 'ผู้ใช้ สิทธิ์ อนุมัติ', 'เมนู', 'user staff พนักงาน', () => go('users')],
+    ['t:rep', '📈', 'รายงานยอดขาย', 'สินค้าขายดี · หน้าร้าน · ออกบูธ · LINE · เทียบช่วงก่อน', 'เมนู', 'report sales รายงาน ยอดขาย ขายดี', () => go('rep')],
     ['t:ship', '📦', 'จัดส่ง', 'พัสดุ iShip · ตั้งค่าการจัดส่ง', 'เมนู', 'ship iship ขนส่ง พัสดุ tracking', () => go('ship')],
     ['t:log', '🕘', 'ประวัติ', 'บันทึกการใช้งาน บิล', 'เมนู', 'log history บิล', () => go('log')],
     ['c:pos', '🛒', 'ไปหน้าขาย (POS)', '', 'เมนู', 'pos ขาย หน้าร้าน', () => { location.href = 'index.html'; }],
