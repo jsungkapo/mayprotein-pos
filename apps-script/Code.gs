@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.68'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.69'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -31,7 +31,7 @@ const SCHEMA = {
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee'],
   ChannelMap: ['channel', 'ext_key', 'ext_name', 'item_id', 'qty_mult', 'updated_at'],
   ChannelOrders: ['channel', 'order_no', 'status', 'bill_id', 'order_date', 'total', 'note', 'items_json', 'updated_at'],
   Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at', 'line_uid', 'line_name', 'line_linked_at'],
@@ -845,8 +845,11 @@ function createSale_(p, user) {
     dAmount = Math.min(subtotal, Math.round(dAmount * 100) / 100);
     // สมาชิก: ส่วนลดตามระดับ + แลกแต้ม + แต้มที่ได้
     const mem = memberForSale_(p, subtotal, dAmount, user);
-    const total = Math.round((subtotal - dAmount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
-    mem.points_earned = mem.member ? Math.floor(total / mem.cfg.point_baht) : 0;
+    const goods = Math.round((subtotal - dAmount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
+    // ค่าจัดส่ง: บวกท้ายบิล (ไม่ได้ส่วนลด ไม่นับแต้มสมาชิก)
+    const shipFee = Math.min(100000, Math.max(0, Math.round(num_(p.shipping_fee) * 100) / 100));
+    const total = Math.round((goods + shipFee) * 100) / 100;
+    mem.points_earned = mem.member ? Math.floor(goods / mem.cfg.point_baht) : 0;
 
     // เลขบิล EX + ปีเดือนวันที่ขาย + ลำดับ 4 หลัก (เริ่ม 0001 ใหม่ทุกวัน)
     const soldAt = saleTime_(p);
@@ -876,7 +879,7 @@ function createSale_(p, user) {
 
     const bill = {
       bill_id: billId, datetime: soldAt, event_name: str_(p.event_name), subtotal: subtotal,
-      discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total,
+      discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total, shipping_fee: shipFee || '',
       payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh,
       // บริษัทที่ออกบิล: ที่เครื่องเลือก (ถ้าใช้ได้) ไม่งั้นใช้บริษัทเดิมของคลัง (เครื่องรุ่นเก่า)
       shop_id: (function () {
@@ -894,7 +897,7 @@ function createSale_(p, user) {
     appendRow_('Sales', bill);
     appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
     log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)' })[method] +
-      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
+      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (shipFee ? ' · ค่าส่ง ' + shipFee + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
       (mem.member ? ' · สมาชิก ' + mem.member.name + (mem.member_discount_amount ? ' ลด ' + mem.member_discount_pct + '%' : '') + (mem.points_redeemed ? ' แลก ' + mem.points_redeemed + ' แต้ม' : '') + ' +' + mem.points_earned + ' แต้ม' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
     delete bill.client_id;
     bill.items = items;
@@ -995,7 +998,7 @@ function cleanSale_(r) {
     customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: normTax_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
     member_id: str_(r.member_id), member_name: str_(r.member_name), member_discount_pct: num_(r.member_discount_pct), member_discount_amount: num_(r.member_discount_amount),
     points_redeemed: num_(r.points_redeemed), points_discount: num_(r.points_discount), points_earned: num_(r.points_earned),
-    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no)
+    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no), shipping_fee: num_(r.shipping_fee)
   };
 }
 

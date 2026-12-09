@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.65">
+<link rel="stylesheet" href="styles.css?v=1.68">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -229,6 +229,11 @@ header.top{position:sticky;top:0;z-index:40}
 .hres .none{padding:16px;color:#8a94a3;text-align:center;font-size:14px}
 .recent{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 .recent .rl{color:#6b7684;font-size:13px}
+.pfil{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.pfil::-webkit-scrollbar{display:none}
+.pfil button{flex:none;border:1px solid #d5dfea;background:#fff;border-radius:18px;padding:6px 12px;font-size:13px;color:#2b3440;white-space:nowrap}
+.pfil button.on{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+.pfil button small{opacity:.7;margin-left:3px}
+.pfil.sub button{padding:4px 10px;font-size:12px}.pfil.sub button.on{background:#e3f0fb;color:var(--pink);border-color:var(--pink)}
 .recent .chip{border:1px solid #dde5ee;background:#fff;border-radius:18px;padding:6px 13px;font-size:13px;color:#2b3440;cursor:pointer}
 .recent .chip:hover{border-color:#9fcdf0;background:#f6fbff}
 .qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:28px;text-align:left}
@@ -280,6 +285,7 @@ header.top{position:sticky;top:0;z-index:40}
     <div class="seg" id="prodSeg" style="margin-bottom:10px"><button type="button" data-v="prod" class="on">📦 สินค้า</button><button type="button" data-v="pkg">🎁 แพ็กเกจ / เซต <span id="pkgCnt"></span></button></div>
     <div id="prodView">
     <div class="toolbar"><input id="qProd" placeholder="🔍 ค้นหาชื่อ / SKU"><button class="btn sm line" id="sortToggle" onclick="sortMode('prod')">↕ ลำดับ</button><button class="btn sm line" id="bulkToggle" onclick="bulkMode(!bulk.on)">☑ เลือก</button><button class="btn sm" onclick="editProduct()">+ เพิ่มสินค้า</button></div>
+    <div id="prodFil"></div>
     <div class="list" id="prodList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
     <div id="bulkBar"><div class="row1"><b id="bulkCnt">เลือก 0 รายการ</b><span><a onclick="bulkAll()" id="bulkAllBtn">เลือกทั้งหมด</a> · <a onclick="bulkMode(false)">ยกเลิก</a></span></div>
       <div class="row2"><button class="btn" id="bulkOn" onclick="bulkSet(true)">✅ เปิดขาย</button><button class="btn danger" id="bulkOff" onclick="bulkSet(false)">⛔ ปิดขาย</button></div></div>
@@ -421,13 +427,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.65"></script>
+<script src="version.js?v=1.68"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.65"></script>
-<script src="api.js?v=1.65"></script>
-<script src="requisition.js?v=1.65"></script>
-<script src="stockcount.js?v=1.65"></script>
-<script src="receipt.js?v=1.65"></script>
+<script src="config.js?v=1.68"></script>
+<script src="api.js?v=1.68"></script>
+<script src="requisition.js?v=1.68"></script>
+<script src="stockcount.js?v=1.68"></script>
+<script src="receipt.js?v=1.68"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -582,8 +588,34 @@ async function saveOrderList(kind, ids) {
   catch (e) { POS.toast(e.message, true); load(); }
 }
 const sortBar = k => `<div class="sortbar"><span>↕ ลากที่ <b>⠿</b> เพื่อเรียงลำดับ · หน้าร้านจะแสดงตามนี้ (บันทึกทันที)</span><a onclick="sortMode('${k}')"><b>เสร็จ</b></a></div>`;
+/* ตัวกรองหมวด / หมวดย่อย (ปุ่มลัดเหนือรายการสินค้า · จำไว้ในเครื่อง) */
+let PFIL = (() => { try { return JSON.parse(localStorage.getItem('pos_pref_prodfil')) || { cat: '', sub: '' }; } catch (e) { return { cat: '', sub: '' }; } })();
+function setProdFil(cat, sub) {
+  PFIL = { cat, sub };
+  try { localStorage.setItem('pos_pref_prodfil', JSON.stringify(PFIL)); } catch (e) {}
+  renderProducts();
+}
+function prodFilter() {
+  const all = D.products;
+  const cats = [...new Set(all.map(p => p.category).filter(Boolean))];
+  if (PFIL.cat && !cats.includes(PFIL.cat)) PFIL = { cat: '', sub: '' };
+  const inCat = all.filter(p => !PFIL.cat || p.category === PFIL.cat);
+  const subs = [...new Set(inCat.map(p => p.subcategory).filter(Boolean))];
+  if (PFIL.sub && !subs.includes(PFIL.sub)) PFIL.sub = '';
+  const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return a => b => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
+  const st = D.settings || {};
+  cats.sort((a, b) => order(st.categories)(a)(b)); subs.sort((a, b) => order(st.subcategories)(a)(b));
+  const cnt = (f) => all.filter(f).length;
+  const chip = (on, label, n, fn) => `<button type="button" class="${on ? 'on' : ''}" onclick="${fn}">${esc(label)}<small>${n}</small></button>`;
+  const js = (c, sb) => `setProdFil(${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})`;
+  $('prodFil').innerHTML = cats.length < 2 && subs.length < 2 ? '' :
+    `<div class="pfil">${chip(!PFIL.cat, 'ทั้งหมด', all.length, js('', ''))}${cats.map(c => chip(PFIL.cat === c, c, cnt(p => p.category === c), js(c, ''))).join('')}</div>` +
+    (subs.length > 1 ? `<div class="pfil sub">${chip(!PFIL.sub, 'ทุกหมวดย่อย', inCat.length, js(PFIL.cat, ''))}${subs.map(sb => chip(PFIL.sub === sb, sb, cnt(p => (!PFIL.cat || p.category === PFIL.cat) && p.subcategory === sb), js(PFIL.cat, sb))).join('')}</div>` : '');
+  return PFIL;
+}
 function renderProducts() {
   if (sorting === 'prod') {
+    $('prodFil').innerHTML = '';
     $('qProd').disabled = true; $('sortToggle').textContent = '✓ เสร็จ';
     $('prodList').innerHTML = sortBar('prod') + D.products.map(p => `<div class="it ${p.active ? '' : 'off'}" data-id="${esc(p.product_id)}"><div class="hd">⠿</div><div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" onerror="POS.imgFix(this)">` : '📦'}</div>
       <div class="t"><b>${esc(p.name)}</b><small>${esc([p.category, p.subcategory].filter(Boolean).join(' › ') || '-')}</small></div><div class="r"><b>${money(p.price)}฿</b></div></div>`).join('');
@@ -593,7 +625,8 @@ function renderProducts() {
   }
   $('qProd').disabled = false; $('sortToggle').textContent = '↕ ลำดับ';
   const q = $('qProd').value.trim().toLowerCase();
-  const rows = D.products.filter(p => !q || [p.name, p.sku, p.category, p.subcategory, ...varsOf(p.product_id).map(v => v.sku)].some(x => String(x || '').toLowerCase().includes(q)));
+  const fil = prodFilter();
+  const rows = D.products.filter(p => (!fil.cat || p.category === fil.cat) && (!fil.sub || p.subcategory === fil.sub)).filter(p => !q || [p.name, p.sku, p.category, p.subcategory, ...varsOf(p.product_id).map(v => v.sku)].some(x => String(x || '').toLowerCase().includes(q)));
   $('prodList').innerHTML = rows.map(p => {
     const vs = varsOf(p.product_id);
     const st = p.has_variants ? vs.reduce((a, v) => a + v.stock_qty, 0) : p.stock_qty;
@@ -601,7 +634,7 @@ function renderProducts() {
     return `<div class="it ${p.active ? '' : 'off'} ${sel ? 'sel' : ''}" onclick="${bulk.on ? `bulkPick('${p.product_id}')` : `editProduct('${p.product_id}')`}">${bulk.on ? `<div class="ck">${sel ? '✓' : ''}</div>` : ''}<div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" onerror="POS.imgFix(this)">` : '📦'}</div>
       <div class="t"><b>${esc(p.name)}${p.active ? '' : `<span class="tag ${st <= 0 ? 'bad' : ''}">${st <= 0 ? 'หมด · ปิดขาย' : 'ปิดขาย'}</span>`}</b><small>${esc(p.sku || '-')} · ${esc([p.category, p.subcategory].filter(Boolean).join(' › '))}${p.has_variants ? ` · ${vs.length} ตัวเลือก` : ''}</small>${(() => { const l = nearestLot(prodIds(p)); return l ? `<div>${expBadge(l)}</div>` : ''; })()}</div>
       <div class="r"><b>${money(p.price)}฿</b><br><small style="color:${st <= 0 ? 'var(--bad)' : 'var(--muted)'}">สต็อก ${st}</small></div></div>`;
-  }).join('') || '<div class="empty">ยังไม่มีสินค้า</div>';
+  }).join('') || `<div class="empty">${D.products.length ? 'ไม่มีสินค้าที่ตรงกับตัวกรอง' + ((fil.cat || fil.sub) ? ' · <a onclick="setProdFil(&quot;&quot;,&quot;&quot;)">ดูทั้งหมด</a>' : '') : 'ยังไม่มีสินค้า'}</div>`;
   bulk.shown = rows.map(p => p.product_id);
   bulkBar();
 }
@@ -672,7 +705,7 @@ function editProduct(id, copy) {
       <label class="chk"><input type="checkbox" id="fAct" ${p.active ? 'checked' : ''}> เปิดขาย (แสดงในหน้าขาย)</label>
       ${id && !p.has_variants ? `<div class="hint">สต็อกปัจจุบัน ${p.stock_qty} — เพิ่ม/ลดสต็อกได้ที่แท็บ "สต็อก" (ใบเบิก) หรือ "นับสต็อก"</div>` : ''}
       ${id ? `<div class="sec"><h4><span>ไซซ์ / สี (variation)</span><button class="btn sm line" onclick="editVariant('${id}')">+ เพิ่ม</button></h4>
-        ${vs.map(v => `<div class="vrow" onclick="editVariant('${id}','${v.variant_id}')"><span>${esc(vLabel(v))} <small style="color:#888">${esc(v.sku)}</small>${v.active ? '' : '<span class="tag">ปิด</span>'}</span><span>${money(v.price == null ? p.price : v.price)}฿ · สต็อก ${v.stock_qty}</span></div>`).join('') || '<div class="hint">ไม่มี — ถ้าสินค้ามีไซซ์หรือสีให้เลือก (เช่น ถุงเท้า) ให้กดเพิ่ม แต่ละตัวเลือกจะมี SKU และสต็อกแยกกัน</div>'}
+        ${vs.map(v => `<div class="vrow" onclick="editVariant('${id}','${v.variant_id}')"><span style="display:flex;align-items:center;gap:8px">${v.image_url ? `<img src="${esc(v.image_url)}" alt="" style="width:32px;height:32px;border-radius:6px;object-fit:cover;flex:none" loading="lazy" onerror="POS.imgFix(this)">` : ''}<span>${esc(vLabel(v))} <small style="color:#888">${esc(v.sku)}</small>${v.active ? '' : '<span class="tag">ปิด</span>'}</span></span><span>${money(v.price == null ? p.price : v.price)}฿ · สต็อก ${v.stock_qty}</span></div>`).join('') || '<div class="hint">ไม่มี — ถ้าสินค้ามีไซซ์หรือสีให้เลือก (เช่น ถุงเท้า) ให้กดเพิ่ม แต่ละตัวเลือกจะมี SKU และสต็อกแยกกัน</div>'}
       </div>` : copyVars.length ? '' : '<div class="hint" style="margin-top:12px">บันทึกสินค้าก่อน แล้วจึงเพิ่มไซซ์/สีได้</div>'}
       ${id ? `<div class="sec" id="lotSec">${lotSecHtml(id)}</div>` : ''}
       <br><button class="btn" id="fSave">บันทึก</button>
@@ -746,9 +779,16 @@ function editVariant(pid, vid) {
     <div class="row"><div><label>ไซซ์</label><input id="vSize" value="${esc(v.size)}" placeholder="เช่น M"></div><div><label>สี</label><input id="vColor" value="${esc(v.color)}" placeholder="เช่น ดำ"></div></div>
     <label>SKU</label><input id="vSku" value="${esc(v.sku)}" autocapitalize="characters" placeholder="เช่น ${esc((p.sku || 'SKU') + '-M-BLK')}">
     <div class="row"><div><label>ราคา (เว้นว่าง = ${money(p.price)})</label><input id="vPrice" type="number" inputmode="decimal" value="${v.price ?? ''}"></div><div><label>ต้นทุน (เว้นว่าง = ตามสินค้าหลัก)</label><input id="vCost" type="number" inputmode="decimal" value="${v.cost ?? ''}"></div></div>
+    <label>รูปตัวเลือกนี้ (ไม่ใส่ = ใช้รูปสินค้าหลัก)</label><div id="vImgBox"></div>
     <label class="chk"><input type="checkbox" id="vAct" ${v.active ? 'checked' : ''}> เปิดขาย</label>
     ${vid ? `<div class="hint">สต็อกปัจจุบัน ${v.stock_qty}</div>` : ''}
     <br><button class="btn" id="vSave">บันทึก</button>${vid ? '<br><br><button class="btn danger" id="vDel">🗑 ลบตัวเลือกนี้</button>' : ''}<br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
+  const drawImg = () => {
+    const box = $('vImgBox');
+    box.innerHTML = imgBlock(v.image_url, p.image_url ? `<img src="${esc(p.image_url)}" alt="" style="opacity:.35" onerror="POS.imgFix(this)">` : '📦', '', v.image_url ? 'ระบบจะครอปเป็นสี่เหลี่ยมจัตุรัสให้' : 'ตอนนี้ใช้รูปสินค้าหลัก (จาง) · อัปโหลดรูปของตัวเลือกนี้ เช่น สีจริง');
+    bindImg(box, () => v.image_url, (u, re) => { v.image_url = u; if (re !== false) drawImg(); }, 'sq');
+  };
+  drawImg();
   if (vid) $('vDel').onclick = async () => {
     const used = pkgsUsing([vid]);
     const ok = await confirmBox('ลบ ' + p.name + ' ' + vLabel(v) + '?', [used.length ? 'จะถูกเอาออกจากแพ็กเกจ: ' + used.join(', ') : '', 'ลบแล้วกู้คืนไม่ได้'].filter(Boolean).join('\n'), 'ลบ', true);
@@ -760,6 +800,8 @@ function editVariant(pid, vid) {
   $('vSave').onclick = async () => {
     const b = $('vSave'); busy(b, true);
     try {
+      await waitUploads(b);
+      if (isTemp(v.image_url)) throw new Error('อัปโหลดรูปไม่สำเร็จ ลองเลือกรูปใหม่');
       await POS.call('saveVariant', { product_id: pid, variant_id: vid || '', size: $('vSize').value.trim(), color: $('vColor').value.trim(), sku: $('vSku').value.trim(), price: $('vPrice').value === '' ? '' : +$('vPrice').value, cost: $('vCost').value === '' ? '' : +$('vCost').value, image_url: v.image_url, active: $('vAct').checked });
       POS.toast('บันทึกแล้ว'); closeM('mSub'); await load(); editProduct(pid);
     } catch (e) { POS.toast(e.message, true); busy(b, false); }
@@ -1358,14 +1400,22 @@ async function loadBackup() {
 }
 function renderBackup() {
   const B = BK, C = B.config;
-  const ago = B.last_auto ? Math.round((Date.now() - new Date(B.last_auto.replace(' ', 'T') + '+07:00')) / 3600000) : null;
-  const late = C.enabled && (ago === null || ago > 30);
+  const hrs = t => t ? Math.round((Date.now() - new Date(t.replace(' ', 'T') + '+07:00')) / 3600000) : null;
+  const agoTxt = h => h === null ? '' : ` (${h < 1 ? 'ไม่ถึงชั่วโมง' : h < 48 ? h + ' ชม.' : Math.floor(h / 24) + ' วัน'}ที่แล้ว)`;
+  const ago = hrs(B.last_auto), agoAny = hrs(B.last_any);
+  const noCron = B.cron !== true;
+  // อัตโนมัติ "ไม่ทำงาน" = มีตัวตั้งเวลาแล้วแต่ไม่ได้สำรองอัตโนมัติเกิน 30 ชม. (นับเฉพาะอัตโนมัติ)
+  const late = C.enabled && !noCron && (ago === null ? false : ago > 30);
+  const stale = agoAny === null || agoAny > 30;
   const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === C.hour ? 'selected' : ''}>${String(h).padStart(2, '0')}:00 น.</option>`).join('');
   $('bkShow').innerHTML = `
-    <div class="lrow"><span>สำรองอัตโนมัติ</span><b style="color:${!C.enabled ? '#b06000' : late ? 'var(--bad)' : '#137333'}">${!C.enabled ? '⏸ ปิดอยู่' : B.cron === false ? '⚠️ ยังไม่ได้ตั้งเวลาทำงาน' : late ? '⚠️ ไม่ได้สำรองเกิน 30 ชม.' : '● ทำงานอยู่'}</b></div>
-    <div class="lrow"><span>สำรองอัตโนมัติล่าสุด</span><small>${B.last_auto ? esc(B.last_auto.slice(0, 16)) + (ago !== null ? ` (${ago < 1 ? 'ไม่ถึงชั่วโมง' : ago + ' ชม.'}ที่แล้ว)` : '') : 'ยังไม่มี'}</small></div>
+    <div class="lrow"><span>สำรองล่าสุด</span><b style="color:${stale ? 'var(--bad)' : '#137333'}">${B.last_any ? esc(B.last_any.slice(0, 16)) + agoTxt(agoAny) : '⚠️ ยังไม่เคยสำรอง'}</b></div>
+    <div class="lrow"><span>สำรองอัตโนมัติ</span><b style="color:${!C.enabled ? '#b06000' : noCron || late ? 'var(--bad)' : '#137333'}">${!C.enabled ? '⏸ ปิดอยู่' : noCron ? '⚠️ ยังไม่ทำงาน' : late ? '⚠️ ไม่ได้สำรองอัตโนมัติเกิน 30 ชม.' : '● ทำงานอยู่ · ทุกวันหลัง ' + String(C.hour).padStart(2, '0') + ':00 น.'}</b></div>
+    <div class="lrow"><span>สำรองอัตโนมัติล่าสุด</span><small>${B.last_auto ? esc(B.last_auto.slice(0, 16)) + agoTxt(ago) : 'ยังไม่มี'}</small></div>
     ${C.last_error ? `<div class="hint" style="color:var(--bad)">ผิดพลาดล่าสุด: ${esc(C.last_error)}</div>` : ''}
-    ${B.cron === false ? `<div class="hint" style="color:var(--bad)">ระบบตั้งเวลายังไม่ทำงาน การสำรองอัตโนมัติจะไม่เกิดขึ้น</div><button class="btn sm" id="bkCron" style="margin:6px 0">⏱️ เปิดระบบตั้งเวลา</button>` : ''}
+    ${C.enabled && noCron ? `<div class="hint" style="color:var(--bad);margin-top:6px">การสำรองอัตโนมัติต้องใช้ “ระบบตั้งเวลา” ของ Google ซึ่งยังไม่ได้เปิด (สำรองเองยังใช้ได้ปกติ)</div>
+      <button class="btn sm" id="bkCron" style="margin:6px 0">⏱️ เปิดระบบตั้งเวลา</button>
+      ${B.install_result && B.cron !== true ? `<div class="hint" style="background:#fff6e5;border-radius:8px;padding:8px 10px;color:#6b4a00">เปิดจากแอปไม่ได้ เพราะเซิร์ฟเวอร์ยังไม่ได้รับสิทธิ์ตั้งเวลา ต้องทำในหน้า Apps Script หนึ่งครั้ง:<br>1. เปิดชีต → ส่วนขยาย → Apps Script<br>2. ไฟล์ Loader.gs → ลบของเดิม แล้ววางโค้ดใหม่จาก <a href="https://github.com/jsungkapo/mayprotein-pos/blob/main/apps-script/Loader.gs" target="_blank">Loader.gs ↗</a> → บันทึก<br>3. เลือกฟังก์ชัน <b>setup</b> → กด ▶ Run → อนุญาตสิทธิ์ทั้งหมด<br>4. ทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่ → ทำให้ใช้งานได้<br><small>รายละเอียด: ${esc(B.install_result)}</small></div>` : ''}` : ''}
     <div class="sec" style="margin-top:10px"><h4>สำรองตอนนี้</h4>
       <div class="row"><input id="bkNote" maxlength="80" placeholder="หมายเหตุ เช่น ก่อนนับสต็อกสิ้นเดือน"><button class="btn sm" id="bkNow" style="flex:none;width:auto;padding:10px 14px">💾 สำรอง</button></div>
       <div class="hint">ใช้เวลาประมาณ 5–20 วินาที · แนะนำให้กดก่อนงานใหญ่ เช่น ล้าง/ปรับสต็อกจำนวนมาก นำเข้าข้อมูล ปิดงานออกบูธ</div></div>
@@ -1381,7 +1431,7 @@ function renderBackup() {
   const act = async (id, fn) => { const b = $(id), t = b.innerHTML; busy(b, true); try { await fn(); } catch (e) { POS.toast(e.message, true); } if (document.body.contains(b)) busy(b, false, t); };
   $('bkNow').onclick = () => act('bkNow', async () => { BK = await POS.call('backupNow', { note: $('bkNote').value.trim() }, { timeout: 120000 }); POS.toast('สำรองข้อมูลแล้ว'); renderBackup(); });
   $('bkSave').onclick = () => act('bkSave', async () => { BK = await POS.call('backupSaveConfig', { enabled: $('bkOn').checked, hour: $('bkHour').value, keep_daily: $('bkKd').value, keep_monthly: $('bkKm').value, keep_manual: $('bkKu').value }); POS.toast('บันทึกแล้ว'); renderBackup(); });
-  if ($('bkCron')) $('bkCron').onclick = () => act('bkCron', async () => { BK = await POS.call('backupInstallCron'); POS.toast(BK.cron ? 'เปิดระบบตั้งเวลาแล้ว' : 'เปิดไม่สำเร็จ', !BK.cron); renderBackup(); });
+  if ($('bkCron')) $('bkCron').onclick = () => act('bkCron', async () => { BK = await POS.call('backupInstallCron'); POS.toast(BK.cron === true ? 'เปิดระบบตั้งเวลาแล้ว' : 'เปิดจากแอปไม่ได้ ดูวิธีแก้ด้านล่าง', BK.cron !== true); renderBackup(); });
 }
 
 /* ---------- รหัสอนุญาตเปลี่ยนคลัง (master) ---------- */

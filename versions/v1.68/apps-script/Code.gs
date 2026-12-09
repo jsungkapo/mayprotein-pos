@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.65'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.68'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -2923,7 +2923,7 @@ function setup() {
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
-  try { Logger.log('ตั้งเวลาดึงออเดอร์ LINE ทุก 10 นาที: ' + installCron_()); } catch (e) { Logger.log('ตั้งเวลาไม่ได้: ' + e); }
+  try { Logger.log('ตั้งเวลาทำงานอัตโนมัติ (สำรองข้อมูล + LINE) ทุก 10 นาที: ' + installCron_()); } catch (e) { Logger.log('ตั้งเวลาไม่ได้: ' + e); }
   Logger.log('Setup done. Users so far: ' + readTable_('Users').length);
 }
 
@@ -2984,6 +2984,7 @@ function autoBackup_() {
   const hasMonth = auto.some(function (r) { return str_(r.kind) === 'monthly' && str_(r.created_at).slice(0, 7) === month; });
   return makeBackup_(hasMonth ? 'daily' : 'monthly', 'ระบบ (อัตโนมัติ)', '');
 }
+/** true = มีตัวตั้งเวลา · false = ยังไม่มี · null = ตรวจไม่ได้ (Loader.gs ในโปรเจกต์ยังเป็นรุ่นเก่า ยังไม่ได้ขอสิทธิ์ ScriptApp) */
 function cronInstalled_() {
   try { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'cron'; }); } catch (e) { return null; }
 }
@@ -2992,9 +2993,10 @@ function backupStatus_() {
   const rows = readTable_('Backups').filter(function (r) { return str_(r.status) === 'ok'; })
     .sort(function (a, b) { return str_(b.created_at) < str_(a.created_at) ? -1 : 1; });
   const lastAuto = rows.filter(function (r) { return str_(r.kind) !== 'manual'; })[0];
+  const last = rows[0];
   let folderUrl = '';
   try { const it = DriveApp.getFoldersByName(BACKUP_FOLDER); if (it.hasNext()) folderUrl = it.next().getUrl(); } catch (e) {}
-  return { config: cfg, cron: cronInstalled_(), folder_url: folderUrl, last_auto: lastAuto ? str_(lastAuto.created_at) : '',
+  return { config: cfg, cron: cronInstalled_(), folder_url: folderUrl, last_auto: lastAuto ? str_(lastAuto.created_at) : '', last_any: last ? str_(last.created_at) : '',
     backups: rows.slice(0, 60).map(function (r) { return { id: str_(r.backup_id), at: str_(r.created_at), kind: str_(r.kind), name: str_(r.name), by: str_(r.by), note: str_(r.note), url: 'https://docs.google.com/spreadsheets/d/' + str_(r.file_id) + '/edit' }; }) };
 }
 function backupNow_(p, user) {
@@ -3014,8 +3016,12 @@ function backupSaveConfig_(p, user) {
   return backupStatus_();
 }
 function backupInstallCron_(p, user) {
-  const r = installCron_();
+  let r;
+  try { r = installCron_(); }
+  catch (e) { r = 'ไม่สำเร็จ: ' + (e && e.message ? e.message : e); }
   log_(user, 'ตั้งค่า', 'ตั้งค่า', '', 'ตั้งเวลาทำงานอัตโนมัติ', r);
-  return backupStatus_();
+  const st = backupStatus_();
+  st.install_result = r;
+  return st;
 }
 

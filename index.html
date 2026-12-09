@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.68">
+<link rel="stylesheet" href="styles.css?v=1.69">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -115,6 +115,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .npk button{height:58px;border:0;border-radius:12px;background:#f1f1f4;font-size:26px;font-weight:600}
 .npk button:active{background:#ddd}
 .npk button.fn{font-size:17px;color:#666}
+.shipq button{border:1px solid #ddd;background:#fff;border-radius:8px;padding:0 10px;font-size:13px;color:#555}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
 .vcard{position:relative;border:1px solid #e4e4e4;border-radius:12px;background:#fff;padding:6px 6px 8px;text-align:center;font:inherit;color:inherit}
 .vcard .img{aspect-ratio:1;border-radius:9px;overflow:hidden;background:var(--pink-soft);display:flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:5px}
@@ -216,6 +217,8 @@ tr.low td{color:var(--bad)}
   <div id="memBox"></div>
   <label>ส่วนลดท้ายบิล</label>
   <div class="row"><input type="number" inputmode="decimal" id="disc" value="0" oninput="calc()"><select id="dtype" onchange="calc()" style="flex:none;width:90px"><option value="baht">บาท</option><option value="percent">%</option></select></div>
+  <label>ค่าจัดส่ง (บาท) <small style="color:#999">ไม่มีเว้นว่าง</small></label>
+  <div class="row"><input type="number" inputmode="decimal" id="ship" min="0" placeholder="0" oninput="calc()"><div class="shipq" style="flex:none;display:flex;gap:4px"><button type="button" onclick="setShip(0)">ไม่มี</button><button type="button" onclick="setShip(50)">50</button><button type="button" onclick="setShip(100)">100</button></div></div>
   <label>หมายเหตุ</label><textarea id="note" rows="2" placeholder="พิมพ์เพิ่มเติม..."></textarea>
   <label>วิธีชำระเงิน</label>
   <div class="pay" id="pay"><button class="on" data-m="cash">💵 เงินสด</button><button data-m="transfer">🏦 โอน / QR</button></div>
@@ -264,13 +267,13 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.68"></script>
-<script src="config.js?v=1.68"></script>
-<script src="api.js?v=1.68"></script>
-<script src="requisition.js?v=1.68"></script>
-<script src="report.js?v=1.68"></script>
-<script src="receipt.js?v=1.68"></script>
-<script src="offline.js?v=1.68"></script>
+<script src="version.js?v=1.69"></script>
+<script src="config.js?v=1.69"></script>
+<script src="api.js?v=1.69"></script>
+<script src="requisition.js?v=1.69"></script>
+<script src="report.js?v=1.69"></script>
+<script src="receipt.js?v=1.69"></script>
+<script src="offline.js?v=1.69"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -736,11 +739,15 @@ function calc() {
   const s = cartTotal(), d = Math.max(0, +$('disc').value || 0), t = $('dtype').value;
   const da = Math.min(s, t === 'percent' ? s * Math.min(d, 100) / 100 : d);
   const mc = memCalc(s, da);
+  const ship = shipFee();
   renderMem(mc);
-  $('sub').textContent = money(s); $('net').textContent = money(mc.net);
+  const net = Math.round((mc.net + ship) * 100) / 100;
+  $('sub').textContent = money(s); $('net').innerHTML = (ship ? `<small style="font-size:12px;font-weight:400;color:#888;margin-right:6px">รวมค่าส่ง ${money(ship)}</small>` : '') + money(net);
   if ($('qrFull').classList.contains('on')) renderQr();
-  return { s, da, net: mc.net, mc };
+  return { s, da, net, mc, ship };
 }
+function shipFee() { return Math.max(0, Math.round((+$('ship').value || 0) * 100) / 100); }
+function setShip(v) { $('ship').value = v ? v : ''; calc(); }
 function renderQr() {
   const box = $('qrBox');
   if (method !== 'transfer') { box.style.display = 'none'; return; }
@@ -768,7 +775,7 @@ async function pay() {
   paying = true; $('payBtn').disabled = true; $('payBtn').innerHTML = '<span class="spin"></span> กำลังบันทึก';
   const payload = {
     client_id: clientId, warehouse_id: sellWh(), shop_id: sellShop(), event_name: POS.pref('event') || '', payment_method: method,
-    discount_type: $('dtype').value, discount_value: +$('disc').value || 0, note: $('note').value.trim(),
+    discount_type: $('dtype').value, discount_value: +$('disc').value || 0, shipping_fee: shipFee(), note: $('note').value.trim(),
     slip_data: needsSlip() && slip ? slip.data : '',
     member_id: memSel ? memSel.member_id : '', member_discount: !!(memSel && memDisc), redeem_points: memSel ? calc().mc.pts : 0,
     lines: cart.map(c => ({ type: c.type, id: c.id, qty: c.qty, selections: c.selections }))
@@ -786,7 +793,7 @@ async function pay() {
     if (Math.abs(b.total - net) > 0.01) POS.toast('ยอดสุทธิจากเซิร์ฟเวอร์: ' + money(b.total) + ' บาท');
     if (r.auto_hidden && r.auto_hidden.length) setTimeout(() => POS.toast('สินค้าหมด ปิดขายอัตโนมัติ: ' + r.auto_hidden.join(', '), true), 600);
     cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
-    $('disc').value = 0; $('note').value = ''; clientId = null; slip = null;
+    $('disc').value = 0; $('ship').value = ''; $('note').value = ''; clientId = null; slip = null;
     if (memSel && b.member_id) { memUpsert({ member_id: b.member_id, points: b.points_balance }); loadMembers(); }
     memReset();
     $('okSheet').innerHTML = `<div class="ic">✅</div><div>ขายสำเร็จ</div><div class="bn">${esc(b.bill_id)}</div><small style="color:#888">${esc(b.datetime)}</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
@@ -836,7 +843,8 @@ function localBill(payload, no, when) {
   const d = Math.max(0, payload.discount_value), da = Math.min(sub, payload.discount_type === 'percent' ? sub * Math.min(d, 100) / 100 : d);
   const mc = memCalc(sub, da);
   const mb = memSel ? { member_id: memSel.member_id, member_name: memSel.name, member_discount_pct: mc.pct, member_discount_amount: mc.md, points_earned: mc.earn } : {};
-  return Object.assign({ shop_id: payload.shop_id, bill_id: 'รอส่ง #' + no, datetime: when, subtotal: sub, discount_type: payload.discount_type, discount_value: d, discount_amount: da, total: mc.net, payment_method: payload.payment_method, note: payload.note, staff: me.display_name, items }, mb);
+  const sf = Math.max(0, +payload.shipping_fee || 0);
+  return Object.assign({ shop_id: payload.shop_id, bill_id: 'รอส่ง #' + no, datetime: when, subtotal: sub, discount_type: payload.discount_type, discount_value: d, discount_amount: da, shipping_fee: sf, total: Math.round((mc.net + sf) * 100) / 100, payment_method: payload.payment_method, note: payload.note, staff: me.display_name, items }, mb);
 }
 async function saveOffline(payload) {
   const when = localStamp(new Date());
@@ -849,7 +857,7 @@ async function saveOffline(payload) {
   applyDeductions(payload, -1);
   saveCatalogCache();
   cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
-  $('disc').value = 0; $('note').value = ''; clientId = null; slip = null;
+  $('disc').value = 0; $('ship').value = ''; $('note').value = ''; clientId = null; slip = null;
   memReset();
   $('okSheet').innerHTML = `<div class="ic">📴</div><div>ขายสำเร็จ (ไม่มีอินเทอร์เน็ต)</div><div class="bn" style="color:#8a5a00">รอส่ง #${no}</div><small style="color:#888">${esc(when)} · บันทึกไว้ในเครื่องนี้ จะส่งขึ้นระบบเองเมื่อมีเน็ต</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
   $('mOk').classList.add('on');
@@ -907,6 +915,7 @@ function receiptHtml(b) {
   ${b.discount_amount ? `<div class="r"><span>ส่วนลด${b.discount_type === 'percent' ? ' ' + b.discount_value + '%' : ''}</span><span>-${money(b.discount_amount)}฿</span></div>` : ''}
   ${b.member_discount_amount ? `<div class="r"><span>ส่วนลดสมาชิก ${b.member_discount_pct}%</span><span>-${money(b.member_discount_amount)}฿</span></div>` : ''}
   ${b.points_discount ? `<div class="r"><span>แลก ${b.points_redeemed} แต้ม</span><span>-${money(b.points_discount)}฿</span></div>` : ''}
+  ${b.shipping_fee ? `<div class="r"><span>🚚 ค่าจัดส่ง</span><span>+${money(b.shipping_fee)}฿</span></div>` : ''}
   <div class="r"><b>ยอดสุทธิ</b><b>${money(b.total)}฿</b></div>
   <div class="r"><small>ชำระโดย ${MLABEL[b.payment_method] || esc(b.payment_method)}</small><small>${esc(b.staff || '')}</small></div>
   ${b.note ? `<div class="r"><small>หมายเหตุ: ${esc(b.note)}</small></div>` : ''}
@@ -1266,11 +1275,11 @@ function askReport() {
 function downloadCsv() {
   if (!sum) return;
   const g = SalesReport.aggregate(sumBills()), q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const out = [['สรุปยอดขาย', sum.from, sum.to], ['ยอดขายสุทธิ', g.net], ['จำนวนบิล', g.bills], ['เงินสด', g.cash], ['โอน', g.transfer], ['ส่วนลดรวม', g.discount], [],
+  const out = [['สรุปยอดขาย', sum.from, sum.to], ['ยอดขายสุทธิ', g.net], ['จำนวนบิล', g.bills], ['เงินสด', g.cash], ['โอน', g.transfer], ['ส่วนลดรวม', g.discount], ['ค่าจัดส่งรวม', g.shipping], [],
     ['วันที่', 'บิล', 'เงินสด', 'โอน', 'ส่วนลด', 'สุทธิ'], ...g.days.map(d => [d.date, d.bills, d.cash, d.transfer, d.discount, d.net]), [],
     ['แพ็กเกจ', 'จำนวนเซต'], ...Object.entries(g.packages), [], ['สินค้า', 'จำนวน'], ...Object.entries(g.items), [],
-    ['bill_id', 'datetime', 'event', 'staff', 'payment', 'item', 'slot', 'qty', 'unit_price', 'line_total', 'bill_subtotal', 'bill_discount', 'bill_total', 'note', 'slip_url', 'status', 'cancel_reason']];
-  sumBills().slice().reverse().forEach(b => b.items.forEach((i, n) => out.push([b.bill_id, b.datetime, b.event_name, b.staff, SalesReport.normMethod(b.payment_method), i.item_name, i.slot, i.qty, i.unit_price, i.line_total, n ? '' : b.subtotal, n ? '' : b.discount_amount, n ? '' : b.total, n ? '' : b.note, n ? '' : b.slip_url, n ? '' : (b.status === 'cancelled' ? 'ยกเลิก' : ''), n ? '' : b.cancel_reason])));
+    ['bill_id', 'datetime', 'event', 'staff', 'payment', 'item', 'slot', 'qty', 'unit_price', 'line_total', 'bill_subtotal', 'bill_discount', 'bill_shipping', 'bill_total', 'note', 'slip_url', 'status', 'cancel_reason']];
+  sumBills().slice().reverse().forEach(b => b.items.forEach((i, n) => out.push([b.bill_id, b.datetime, b.event_name, b.staff, SalesReport.normMethod(b.payment_method), i.item_name, i.slot, i.qty, i.unit_price, i.line_total, n ? '' : b.subtotal, n ? '' : b.discount_amount, n ? '' : (b.shipping_fee || 0), n ? '' : b.total, n ? '' : b.note, n ? '' : b.slip_url, n ? '' : (b.status === 'cancelled' ? 'ยกเลิก' : ''), n ? '' : b.cancel_reason])));
   const csv = '﻿' + out.map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
