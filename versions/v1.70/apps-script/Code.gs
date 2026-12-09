@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.67'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.70'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -17,7 +17,7 @@ const BUG_FOLDER = 'MayProtein POS Bug Reports'; // รูปแนบราย�
 const BUG_STATUS = ['ใหม่', 'กำลังแก้', 'แก้แล้ว', 'ไม่แก้'];
 
 const SCHEMA = {
-  Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active', 'pack_of', 'pack_qty', 'sort_order'],
+  Products: ['product_id', 'sku', 'name', 'category', 'subcategory', 'unit', 'price', 'cost', 'has_variants', 'stock_qty', 'description', 'image_url', 'active', 'pack_of', 'pack_qty', 'sort_order', 'weight_g'],
   Variants: ['variant_id', 'product_id', 'sku', 'size', 'color', 'price', 'cost', 'stock_qty', 'image_url', 'active'],
   Issues: ['issue_id', 'created_at', 'doc_date', 'warehouse_id', 'purpose', 'campaign', 'requester', 'approver', 'total_cost', 'note', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   Purchases: ['gr_id', 'created_at', 'doc_date', 'warehouse_id', 'supplier', 'bill_no', 'bill_date', 'subtotal', 'discount', 'vat', 'total', 'note', 'bill_file', 'status', 'created_by', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
@@ -31,13 +31,14 @@ const SCHEMA = {
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee'],
   ChannelMap: ['channel', 'ext_key', 'ext_name', 'item_id', 'qty_mult', 'updated_at'],
   ChannelOrders: ['channel', 'order_no', 'status', 'bill_id', 'order_date', 'total', 'note', 'items_json', 'updated_at'],
   Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at', 'line_uid', 'line_name', 'line_linked_at'],
   WhCodes: ['code_id', 'code', 'created_at', 'expires_ms', 'issued_by', 'status', 'used_at', 'used_by', 'from_wh', 'to_wh'],
   PointsLog: ['pt_id', 'datetime', 'member_id', 'bill_id', 'type', 'points', 'balance', 'note', 'staff'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
+  Shipments: ['ship_id', 'bill_id', 'created_at', 'updated_at', 'status', 'from_id', 'dst_name', 'dst_phone', 'dst_address', 'dst_district', 'dst_amphure', 'dst_province', 'dst_zipcode', 'member_id', 'weight_kg', 'width', 'length', 'height', 'courier_code', 'quote_price', 'tracking', 'ref', 'iship_id', 'remark', 'error', 'created_by', 'sent_by', 'sent_at'],
   Backups: ['backup_id', 'created_at', 'kind', 'file_id', 'name', 'by', 'note', 'status'],
   Settings: ['key', 'value'],
   Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at',
@@ -101,7 +102,7 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
   stockSummary: stockSummary_,
   saveOrder: saveOrder_,
@@ -114,7 +115,7 @@ const ADMIN_ACTIONS = {
   saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
-const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
+const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, shipConfig: shipConfig_, shipSaveConfig: shipSaveConfig_, shipCouriers: shipCouriers_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
 
 /** สิทธิ์: master > admin > seller */
 function isAdmin_(u) { return !!u && (u.role === 'admin' || u.role === 'master'); }
@@ -181,7 +182,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n16')) return;
+  if (cache.get('setup_ok_n17')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -211,13 +212,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n16')) return;
+    if (cache.get('setup_ok_n17')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n16', '1', 21600);
+    cache.put('setup_ok_n17', '1', 21600);
   });
 }
 
@@ -488,7 +489,8 @@ function cleanProduct_(r, admin) {
     product_id: str_(r.product_id), sku: str_(r.sku), name: str_(r.name), category: str_(r.category),
     subcategory: str_(r.subcategory), unit: str_(r.unit), price: num_(r.price),
     has_variants: bool_(r.has_variants), stock_qty: num_(r.stock_qty), description: str_(r.description),
-    image_url: str_(r.image_url), active: bool_(r.active), pack_of: str_(r.pack_of), pack_qty: str_(r.pack_of) ? num_(r.pack_qty) : 0
+    image_url: str_(r.image_url), active: bool_(r.active), pack_of: str_(r.pack_of), pack_qty: str_(r.pack_of) ? num_(r.pack_qty) : 0,
+    weight_g: r.weight_g === '' || r.weight_g === undefined ? 0 : num_(r.weight_g)
   };
   if (admin) o.cost = num_(r.cost);
   return o;
@@ -845,8 +847,11 @@ function createSale_(p, user) {
     dAmount = Math.min(subtotal, Math.round(dAmount * 100) / 100);
     // สมาชิก: ส่วนลดตามระดับ + แลกแต้ม + แต้มที่ได้
     const mem = memberForSale_(p, subtotal, dAmount, user);
-    const total = Math.round((subtotal - dAmount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
-    mem.points_earned = mem.member ? Math.floor(total / mem.cfg.point_baht) : 0;
+    const goods = Math.round((subtotal - dAmount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
+    // ค่าจัดส่ง: บวกท้ายบิล (ไม่ได้ส่วนลด ไม่นับแต้มสมาชิก)
+    const shipFee = Math.min(100000, Math.max(0, Math.round(num_(p.shipping_fee) * 100) / 100));
+    const total = Math.round((goods + shipFee) * 100) / 100;
+    mem.points_earned = mem.member ? Math.floor(goods / mem.cfg.point_baht) : 0;
 
     // เลขบิล EX + ปีเดือนวันที่ขาย + ลำดับ 4 หลัก (เริ่ม 0001 ใหม่ทุกวัน)
     const soldAt = saleTime_(p);
@@ -876,7 +881,7 @@ function createSale_(p, user) {
 
     const bill = {
       bill_id: billId, datetime: soldAt, event_name: str_(p.event_name), subtotal: subtotal,
-      discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total,
+      discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total, shipping_fee: shipFee || '',
       payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh,
       // บริษัทที่ออกบิล: ที่เครื่องเลือก (ถ้าใช้ได้) ไม่งั้นใช้บริษัทเดิมของคลัง (เครื่องรุ่นเก่า)
       shop_id: (function () {
@@ -892,9 +897,10 @@ function createSale_(p, user) {
       bill.points_balance = applyMemberSale_(mem.member, bill, user, 1);
     }
     appendRow_('Sales', bill);
+    if (p.shipping && typeof p.shipping === 'object' && str_(p.shipping.dst_name)) bill.ship = shipPublic_(shipUpsert_(billId, p.shipping, user, null));
     appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
     log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)' })[method] +
-      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
+      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (shipFee ? ' · ค่าส่ง ' + shipFee + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
       (mem.member ? ' · สมาชิก ' + mem.member.name + (mem.member_discount_amount ? ' ลด ' + mem.member_discount_pct + '%' : '') + (mem.points_redeemed ? ' แลก ' + mem.points_redeemed + ' แต้ม' : '') + ' +' + mem.points_earned + ' แต้ม' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
     delete bill.client_id;
     bill.items = items;
@@ -995,7 +1001,7 @@ function cleanSale_(r) {
     customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: normTax_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
     member_id: str_(r.member_id), member_name: str_(r.member_name), member_discount_pct: num_(r.member_discount_pct), member_discount_amount: num_(r.member_discount_amount),
     points_redeemed: num_(r.points_redeemed), points_discount: num_(r.points_discount), points_earned: num_(r.points_earned),
-    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no)
+    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no), shipping_fee: num_(r.shipping_fee)
   };
 }
 
@@ -1018,6 +1024,7 @@ function todaySales_(p, user) {
   const ids = {};
   bills.forEach(function (b) { b.items = []; ids[b.bill_id] = b; });
   readTable_('SaleItems').forEach(function (r) { if (ids[r.bill_id]) ids[r.bill_id].items.push(cleanItem_(r)); });
+  readTable_('Shipments').forEach(function (r) { if (ids[str_(r.bill_id)]) ids[str_(r.bill_id)].ship = shipPublic_(r); });
   bills.reverse();
   return { date: day, from: from, to: to, bills: bills };
 }
@@ -1202,6 +1209,8 @@ function saveProduct_(p, user) {
       price: num_(p.price), cost: num_(p.cost), description: str_(p.description), image_url: str_(p.image_url),
       active: p.active !== false, pack_of: str_(p.pack_of), pack_qty: str_(p.pack_of) ? Math.round(num_(p.pack_qty)) : ''
     };
+    // น้ำหนักต่อชิ้น (กรัม) ไว้คำนวณค่าส่ง · เครื่องรุ่นเก่าที่ไม่ส่งมา = ไม่แตะค่าเดิม
+    if (p.weight_g !== undefined) obj.weight_g = num_(p.weight_g) > 0 ? Math.round(num_(p.weight_g) * 10) / 10 : '';
     // สินค้าแบบกล่อง/แพ็ก: บรรจุสินค้าหน่วยย่อย (สินค้าธรรมดาที่ไม่มีไซซ์/สี และไม่ใช่กล่องเอง) กี่ชิ้น
     if (obj.pack_of) {
       const child = rows.filter(function (x) { return str_(x.product_id) === obj.pack_of; })[0];
@@ -2919,11 +2928,11 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n16');
+  CacheService.getScriptCache().remove('setup_ok_n17');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
-  try { Logger.log('ตั้งเวลาดึงออเดอร์ LINE ทุก 10 นาที: ' + installCron_()); } catch (e) { Logger.log('ตั้งเวลาไม่ได้: ' + e); }
+  try { Logger.log('ตั้งเวลาทำงานอัตโนมัติ (สำรองข้อมูล + LINE) ทุก 10 นาที: ' + installCron_()); } catch (e) { Logger.log('ตั้งเวลาไม่ได้: ' + e); }
   Logger.log('Setup done. Users so far: ' + readTable_('Users').length);
 }
 
@@ -2984,6 +2993,7 @@ function autoBackup_() {
   const hasMonth = auto.some(function (r) { return str_(r.kind) === 'monthly' && str_(r.created_at).slice(0, 7) === month; });
   return makeBackup_(hasMonth ? 'daily' : 'monthly', 'ระบบ (อัตโนมัติ)', '');
 }
+/** true = มีตัวตั้งเวลา · false = ยังไม่มี · null = ตรวจไม่ได้ (Loader.gs ในโปรเจกต์ยังเป็นรุ่นเก่า ยังไม่ได้ขอสิทธิ์ ScriptApp) */
 function cronInstalled_() {
   try { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'cron'; }); } catch (e) { return null; }
 }
@@ -2992,9 +3002,10 @@ function backupStatus_() {
   const rows = readTable_('Backups').filter(function (r) { return str_(r.status) === 'ok'; })
     .sort(function (a, b) { return str_(b.created_at) < str_(a.created_at) ? -1 : 1; });
   const lastAuto = rows.filter(function (r) { return str_(r.kind) !== 'manual'; })[0];
+  const last = rows[0];
   let folderUrl = '';
   try { const it = DriveApp.getFoldersByName(BACKUP_FOLDER); if (it.hasNext()) folderUrl = it.next().getUrl(); } catch (e) {}
-  return { config: cfg, cron: cronInstalled_(), folder_url: folderUrl, last_auto: lastAuto ? str_(lastAuto.created_at) : '',
+  return { config: cfg, cron: cronInstalled_(), folder_url: folderUrl, last_auto: lastAuto ? str_(lastAuto.created_at) : '', last_any: last ? str_(last.created_at) : '',
     backups: rows.slice(0, 60).map(function (r) { return { id: str_(r.backup_id), at: str_(r.created_at), kind: str_(r.kind), name: str_(r.name), by: str_(r.by), note: str_(r.note), url: 'https://docs.google.com/spreadsheets/d/' + str_(r.file_id) + '/edit' }; }) };
 }
 function backupNow_(p, user) {
@@ -3014,8 +3025,244 @@ function backupSaveConfig_(p, user) {
   return backupStatus_();
 }
 function backupInstallCron_(p, user) {
-  const r = installCron_();
+  let r;
+  try { r = installCron_(); }
+  catch (e) { r = 'ไม่สำเร็จ: ' + (e && e.message ? e.message : e); }
   log_(user, 'ตั้งค่า', 'ตั้งค่า', '', 'ตั้งเวลาทำงานอัตโนมัติ', r);
-  return backupStatus_();
+  const st = backupStatus_();
+  st.install_result = r;
+  return st;
+}
+
+/* ---------------- จัดส่งพัสดุผ่าน iShip (https://api-docs.iship.cloud) ----------------
+ * กุญแจ (Bearer token) เก็บใน Script Properties: ISHIP_TOKEN — ไม่อยู่ในชีต ไม่ส่งออกไปหน้าเว็บ · ไม่เก็บรหัสผ่าน
+ * ที่อยู่ผู้ส่ง: Settings ship_from (JSON [{id,name,phone,address,district,amphure,province,zipcode,default}])
+ * ค่าอื่น: ship_courier (THP_eParcelX) · ship_box (กว้างxยาวxสูง ซม.) · ship_pack_g (น้ำหนักกล่อง/บับเบิล กรัม) · ship_category (ประเภทพัสดุ iShip)
+ * บิลที่มีการจัดส่ง → ชีต Shipments (1 แถว/บิล): draft → created (มีเลขพัสดุ) → cancelled */
+const ISHIP_BASE = 'https://app.iship.cloud/api';
+function ishipToken_() { return PropertiesService.getScriptProperties().getProperty('ISHIP_TOKEN') || ''; }
+function shipSettings_() {
+  const st = settingsMap_();
+  let from = [];
+  try { from = JSON.parse(st.ship_from || '[]'); } catch (e) {}
+  const box = String(st.ship_box || '20x15x10').split(/[x×*, ]+/).map(Number);
+  return { from: Array.isArray(from) ? from : [], courier: str_(st.ship_courier) || 'THP_eParcelX', box: { width: box[0] || 20, length: box[1] || 15, height: box[2] || 10 },
+    pack_g: st.ship_pack_g === undefined || st.ship_pack_g === '' ? 100 : num_(st.ship_pack_g), category_id: st.ship_category === undefined || st.ship_category === '' ? 1 : num_(st.ship_category) };
+}
+function iship_(method, path, body, raw) {
+  const tok = ishipToken_();
+  if (!tok) throw new Error('ยังไม่ได้เชื่อมต่อ iShip — มาสเตอร์ตั้งค่าได้ที่ หลังบ้าน → ตั้งค่า → จัดส่ง iShip');
+  const opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tok, Accept: raw ? 'application/pdf, application/json' : 'application/json' } };
+  if (body !== undefined && body !== null) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  const res = UrlFetchApp.fetch(ISHIP_BASE + path, opt);
+  const code = res.getResponseCode(), ct = String(res.getHeaders()['Content-Type'] || res.getHeaders()['content-type'] || '');
+  if (raw && code < 300 && /pdf|octet/i.test(ct)) return { pdf: Utilities.base64Encode(res.getContent()) };
+  const text = res.getContentText();
+  let j = null;
+  try { j = JSON.parse(text); } catch (e) {}
+  const msg = j ? (j.message || j.msg || (j.errors ? JSON.stringify(j.errors) : '') || j.error || '') : '';
+  if (code === 401 || code === 403) throw new Error('iShip ไม่รับกุญแจ (หมดอายุหรือไม่ถูกต้อง) — ตั้งค่าใหม่ที่หลังบ้าน');
+  if (code >= 300) throw new Error('iShip ตอบผิดพลาด (' + code + ')' + (msg ? ': ' + msg : ''));
+  if (!j) throw new Error('iShip ตอบกลับไม่ใช่ข้อมูลที่อ่านได้');
+  if (j.status === false || j.status === 0 && j.code !== '0000') throw new Error('iShip: ' + (msg || 'ทำรายการไม่สำเร็จ'));
+  return j;
+}
+function shipFrom_(id) {
+  const cfg = shipSettings_();
+  const f = cfg.from.filter(function (x) { return x.id === id; })[0] || cfg.from.filter(function (x) { return x.default; })[0] || cfg.from[0];
+  if (!f) throw new Error('ยังไม่ได้ตั้งที่อยู่ผู้ส่ง — มาสเตอร์ตั้งได้ที่ หลังบ้าน → ตั้งค่า → จัดส่ง iShip');
+  return f;
+}
+function shipPublic_(r) {
+  if (!r) return null;
+  const o = {};
+  SCHEMA.Shipments.forEach(function (k) { o[k] = str_(r[k]); });
+  ['weight_kg', 'width', 'length', 'height', 'quote_price'].forEach(function (k) { o[k] = r[k] === '' || r[k] === undefined ? '' : num_(r[k]); });
+  delete o.created_by;
+  return o;
+}
+function shipClean_(p) {
+  const o = {};
+  ['from_id', 'dst_name', 'dst_phone', 'dst_address', 'dst_district', 'dst_amphure', 'dst_province', 'dst_zipcode', 'member_id', 'courier_code', 'remark'].forEach(function (k) { if (p[k] !== undefined) o[k] = str_(p[k]).trim(); });
+  if (o.dst_phone !== undefined) o.dst_phone = o.dst_phone.replace(/[^\d]/g, '');
+  if (o.dst_zipcode !== undefined) o.dst_zipcode = o.dst_zipcode.replace(/[^\d]/g, '');
+  ['weight_kg', 'width', 'length', 'height', 'quote_price'].forEach(function (k) { if (p[k] !== undefined && p[k] !== '') o[k] = Math.max(0, num_(p[k])); });
+  return o;
+}
+/** สร้าง/แก้แถวจัดส่งของบิล (ต้องอยู่ใน lock) */
+function shipUpsert_(billId, p, user, row) {
+  const data = shipClean_(p);
+  const rows = readTable_('Shipments');
+  const r = row || rows.filter(function (x) { return str_(x.bill_id) === billId && str_(x.status) !== 'cancelled'; })[0];
+  if (r && str_(r.status) === 'created') throw new Error('พัสดุนี้ส่งเข้า iShip แล้ว (' + str_(r.tracking) + ') แก้ไม่ได้ — ยกเลิกพัสดุก่อนถ้าต้องการแก้');
+  data.updated_at = now_();
+  if (r) { updateRow_('Shipments', r._row, data); return Object.assign({}, r, data); }
+  const cfg = shipSettings_();
+  const rec = Object.assign({ ship_id: nextId_(rows, 'ship_id', 'SP', 5), bill_id: billId, created_at: now_(), status: 'draft', courier_code: cfg.courier,
+    width: cfg.box.width, length: cfg.box.length, height: cfg.box.height, created_by: user.display_name }, data);
+  if (!rec.courier_code) rec.courier_code = cfg.courier;
+  appendRow_('Shipments', rec);
+  return rec;
+}
+function shipRow_(billId) {
+  const rows = readTable_('Shipments').filter(function (x) { return str_(x.bill_id) === billId; });
+  return rows.filter(function (x) { return str_(x.status) !== 'cancelled'; })[0] || rows[rows.length - 1] || null;
+}
+function needShipFields_(s) {
+  const miss = [['dst_name', 'ชื่อผู้รับ'], ['dst_phone', 'เบอร์ผู้รับ'], ['dst_address', 'ที่อยู่'], ['dst_district', 'ตำบล/แขวง'], ['dst_amphure', 'อำเภอ/เขต'], ['dst_province', 'จังหวัด'], ['dst_zipcode', 'รหัสไปรษณีย์']]
+    .filter(function (k) { return !str_(s[k[0]]); }).map(function (k) { return k[1]; });
+  if (miss.length) throw new Error('กรอกข้อมูลจัดส่งให้ครบ: ' + miss.join(', '));
+  if (!/^\d{5}$/.test(str_(s.dst_zipcode))) throw new Error('รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก');
+  if (!/^0\d{8,9}$/.test(str_(s.dst_phone))) throw new Error('เบอร์ผู้รับไม่ถูกต้อง');
+  if (!(num_(s.weight_kg) > 0)) throw new Error('ยังไม่มีน้ำหนักพัสดุ — ใส่น้ำหนักสินค้าในหลังบ้าน หรือกรอกน้ำหนักเอง');
+}
+/** เช็กราคาค่าส่ง: { from_id, dst_*, weight_kg, width, length, height, courier_code } → { price, total_price, remote_area } */
+function shipQuote_(p) {
+  const s = shipClean_(p), f = shipFrom_(s.from_id), cfg = shipSettings_();
+  if (!/^\d{5}$/.test(str_(s.dst_zipcode))) throw new Error('ใส่รหัสไปรษณีย์ผู้รับ 5 หลักก่อน');
+  if (!(num_(s.weight_kg) > 0)) throw new Error('ยังไม่มีน้ำหนักพัสดุ');
+  const j = iship_('post', '/v2/check-price', {
+    courier_code: s.courier_code || cfg.courier, src_zipcode: f.zipcode, src_province: f.province, src_amphure: f.amphure, src_district: f.district,
+    dst_zipcode: s.dst_zipcode, dst_province: s.dst_province || '', dst_amphure: s.dst_amphure || '', dst_district: s.dst_district || '',
+    weight: String(num_(s.weight_kg)), width: String(s.width || cfg.box.width), length: String(s.length || cfg.box.length), height: String(s.height || cfg.box.height)
+  });
+  const d = j.data && typeof j.data === 'object' && !Array.isArray(j.data) ? j.data : j;
+  const total = num_(d.total_price !== undefined ? d.total_price : d.price);
+  if (!(total > 0)) throw new Error('iShip ไม่ส่งราคากลับมา' + (j.message ? ': ' + j.message : '') + ' — ตรวจที่อยู่ปลายทางอีกครั้ง');
+  return { price: num_(d.price), remote_area: num_(d.remote_area), total_price: total, courier_code: d.courier_code || s.courier_code || cfg.courier };
+}
+function shipGet_(p) {
+  const r = shipRow_(str_(p.bill_id));
+  return { ship: shipPublic_(r), config: shipPublicCfg_() };
+}
+function shipPublicCfg_() {
+  const c = shipSettings_();
+  return { from: c.from, courier: c.courier, box: c.box, pack_g: c.pack_g, connected: !!ishipToken_() };
+}
+function shipSave_(p, user) {
+  const billId = str_(p.bill_id);
+  return withLock_(function () {
+    const bill = readTable_('Sales').filter(function (x) { return str_(x.bill_id) === billId; })[0];
+    if (!bill) throw new Error('ไม่พบบิล ' + billId);
+    if (str_(bill.status) === 'cancelled') throw new Error('บิลนี้ถูกยกเลิกแล้ว');
+    const r = shipUpsert_(billId, p, user, null);
+    log_(user, 'แก้ไข', 'จัดส่ง', billId, str_(r.dst_name), 'ข้อมูลจัดส่ง ' + [r.dst_amphure, r.dst_province, r.dst_zipcode].filter(Boolean).join(' ') + (r.weight_kg ? ' · ' + r.weight_kg + ' กก.' : ''));
+    return { ship: shipPublic_(r) };
+  });
+}
+/** ส่งเข้า iShip: สร้างออเดอร์ → เลขพัสดุ */
+function shipSend_(p, user) {
+  const billId = str_(p.bill_id);
+  if (p.dst_name !== undefined) shipSave_(p, user);
+  const r = shipRow_(billId);
+  if (!r) throw new Error('บิลนี้ยังไม่มีข้อมูลจัดส่ง');
+  if (str_(r.status) === 'created') return { ship: shipPublic_(r) };
+  needShipFields_(r);
+  const bill = readTable_('Sales').filter(function (x) { return str_(x.bill_id) === billId; })[0];
+  if (!bill || str_(bill.status) === 'cancelled') throw new Error('บิลนี้ถูกยกเลิกแล้ว');
+  const f = shipFrom_(str_(r.from_id)), cfg = shipSettings_();
+  const items = readTable_('SaleItems').filter(function (x) { return str_(x.bill_id) === billId && !str_(x.slot); });
+  const body = {
+    platform_name: 'MayProtein POS', courier_code: str_(r.courier_code) || cfg.courier, custom_order_id: billId,
+    src_name: f.name, src_phone: str_(f.phone).replace(/[^\d]/g, ''), src_address: f.address, src_district: f.district, src_amphure: f.amphure, src_province: f.province, src_zipcode: f.zipcode,
+    dst_name: str_(r.dst_name), dst_phone: str_(r.dst_phone), dst_address: str_(r.dst_address), dst_district: str_(r.dst_district), dst_amphure: str_(r.dst_amphure), dst_province: str_(r.dst_province), dst_zipcode: str_(r.dst_zipcode),
+    weight: num_(r.weight_kg), width: num_(r.width) || cfg.box.width, length: num_(r.length) || cfg.box.length, height: num_(r.height) || cfg.box.height,
+    cod_amount: 0, category_id: cfg.category_id, remark: str_(r.remark) || ('บิล ' + billId),
+    products: items.map(function (it) { return { product_name: str_(it.item_name), product_qty: num_(it.qty), product_price: num_(it.qty) ? Math.round(num_(it.line_total) / num_(it.qty) * 100) / 100 : 0 }; })
+  };
+  let j;
+  try { j = iship_('post', '/create_order', body); }
+  catch (e) { withLock_(function () { updateRow_('Shipments', shipRow_(billId)._row, { error: now_() + ' · ' + e.message, updated_at: now_() }); }); throw e; }
+  const d = j.data || {};
+  const track = str_(d.tracking_number || d.track_no || d.tracking);
+  if (!track) throw new Error('iShip สร้างออเดอร์แล้วแต่ไม่ได้เลขพัสดุกลับมา — ตรวจในเว็บ iShip ก่อนกดส่งซ้ำ');
+  return withLock_(function () {
+    const row = shipRow_(billId);
+    const patch = { status: 'created', tracking: track, ref: str_(d.ref || d.ref_code), iship_id: str_(d.id), error: '', sent_by: user.display_name, sent_at: now_(), updated_at: now_() };
+    updateRow_('Shipments', row._row, patch);
+    log_(user, 'จัดส่ง', 'จัดส่ง', billId, str_(row.dst_name), 'สร้างพัสดุ iShip ' + track + ' · ' + (str_(row.courier_code) || cfg.courier) + ' · ' + num_(row.weight_kg) + ' กก.');
+    return { ship: shipPublic_(Object.assign({}, row, patch)) };
+  });
+}
+/** ใบปะหน้า A6 ของ iShip (PDF) → base64 */
+function shipLabel_(p) {
+  const r = shipRow_(str_(p.bill_id));
+  if (!r || !str_(r.tracking)) throw new Error('ยังไม่มีเลขพัสดุ — กดส่งเข้า iShip ก่อน');
+  const out = iship_('get', '/download/pdf?tracks=' + encodeURIComponent(str_(r.tracking)), null, true);
+  if (out.pdf) return { pdf: out.pdf, tracking: str_(r.tracking) };
+  const d = out.data || out;
+  const url = typeof d === 'string' ? d : str_(d.url || d.link || d.pdf || d.file);
+  if (!/^https:\/\//.test(url)) throw new Error('iShip ไม่ส่งไฟล์ใบปะหน้ากลับมา');
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (res.getResponseCode() >= 300) throw new Error('ดาวน์โหลดใบปะหน้าไม่ได้ (' + res.getResponseCode() + ')');
+  return { pdf: Utilities.base64Encode(res.getContent()), tracking: str_(r.tracking) };
+}
+function shipTrack_(p) {
+  const r = shipRow_(str_(p.bill_id));
+  if (!r || !str_(r.tracking)) throw new Error('ยังไม่มีเลขพัสดุ');
+  const j = iship_('get', '/get_order/' + encodeURIComponent(str_(r.tracking)));
+  const d = j.data || {};
+  let traces = [];
+  try { const t = iship_('post', '/traces', { track_no: str_(r.tracking) }); traces = Array.isArray(t.data) ? t.data : (t.data && (t.data.routes || t.data.traces)) || []; } catch (e) {}
+  return { tracking: str_(r.tracking), status: str_(d.status_name || d.status), price: d.price !== undefined ? num_(d.price) : '', delivered_at: str_(d.delivered_at), pickedup_date: str_(d.pickedup_date),
+    traces: traces.slice(0, 20).map(function (x) { return { at: str_(x.date || x.datetime || x.time || x.created_at || x.routedAt), text: str_(x.message || x.status_desc || x.desc || x.status || x.routeAction) }; }) };
+}
+function shipCancel_(p, user) {
+  const billId = str_(p.bill_id);
+  const r = shipRow_(billId);
+  if (!r) throw new Error('บิลนี้ไม่มีข้อมูลจัดส่ง');
+  if (str_(r.status) === 'created') iship_('post', '/cancel_order', { track_no: str_(r.tracking) });
+  return withLock_(function () {
+    const row = shipRow_(billId);
+    updateRow_('Shipments', row._row, { status: 'cancelled', updated_at: now_() });
+    log_(user, 'ยกเลิก', 'จัดส่ง', billId, str_(row.dst_name), str_(row.tracking) ? 'ยกเลิกพัสดุ iShip ' + str_(row.tracking) : 'ยกเลิกข้อมูลจัดส่ง');
+    return { ship: null };
+  });
+}
+/** หลังบ้าน (มาสเตอร์/แอดมิน): ตั้งค่าการจัดส่ง */
+function shipConfig_() {
+  const t = ishipToken_();
+  return Object.assign(shipPublicCfg_(), { key_hint: t ? '••••' + t.slice(-4) : '', category_id: shipSettings_().category_id });
+}
+function shipSaveConfig_(p, user) {
+  if (!isMaster_(user)) throw new Error('เฉพาะมาสเตอร์');
+  const props = PropertiesService.getScriptProperties();
+  const notes = [];
+  if (str_(p.token)) { props.setProperty('ISHIP_TOKEN', str_(p.token).trim()); notes.push('ตั้งกุญแจ iShip'); }
+  if (str_(p.phone) && str_(p.password)) {
+    // ขอกุญแจด้วยเบอร์ + รหัสผ่าน (ไม่เก็บรหัสผ่าน)
+    const res = UrlFetchApp.fetch(ISHIP_BASE + '/auth/requestToken', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Accept: 'application/json' },
+      payload: JSON.stringify({ phone: str_(p.phone).replace(/[^\d]/g, ''), password: str_(p.password) }) });
+    let j = null; try { j = JSON.parse(res.getContentText()); } catch (e) {}
+    const tok = j && j.data && j.data.accessToken;
+    if (!tok) throw new Error('เข้าสู่ระบบ iShip ไม่สำเร็จ' + (j && (j.message || j.msg) ? ': ' + (j.message || j.msg) : ' (' + res.getResponseCode() + ')'));
+    props.setProperty('ISHIP_TOKEN', tok); notes.push('เข้าสู่ระบบ iShip ด้วยเบอร์ ' + str_(p.phone).replace(/[^\d]/g, '').replace(/\d(?=\d{4})/g, '•'));
+  }
+  if (p.remove_key) { props.deleteProperty('ISHIP_TOKEN'); notes.push('ลบกุญแจ iShip'); }
+  const o = {};
+  if (Array.isArray(p.from)) {
+    const seen = {};
+    o.ship_from = JSON.stringify(p.from.map(function (f, i) {
+      const x = { id: str_(f.id) || ('F' + (i + 1)), name: str_(f.name).trim(), phone: str_(f.phone).replace(/[^\d]/g, ''), address: str_(f.address).trim(), district: str_(f.district).trim(),
+        amphure: str_(f.amphure).trim(), province: str_(f.province).trim(), zipcode: str_(f.zipcode).replace(/[^\d]/g, ''), default: !!f.default };
+      if (!x.name || !x.address || !/^\d{5}$/.test(x.zipcode)) throw new Error('ที่อยู่ผู้ส่งลำดับ ' + (i + 1) + ': ต้องมีชื่อ ที่อยู่ และรหัสไปรษณีย์ 5 หลัก');
+      while (seen[x.id]) x.id = 'F' + Math.floor(Math.random() * 9000 + 1000);
+      seen[x.id] = 1;
+      return x;
+    }));
+    notes.push('ที่อยู่ผู้ส่ง ' + p.from.length + ' ที่');
+  }
+  if (p.courier !== undefined) o.ship_courier = str_(p.courier).trim() || 'THP_eParcelX';
+  if (p.box !== undefined) o.ship_box = [p.box.width, p.box.length, p.box.height].map(function (v) { return Math.max(1, Math.round(num_(v))); }).join('x');
+  if (p.pack_g !== undefined) o.ship_pack_g = String(Math.max(0, Math.round(num_(p.pack_g))));
+  if (p.category_id !== undefined) o.ship_category = String(Math.round(num_(p.category_id)));
+  if (Object.keys(o).length) withLock_(function () { setSettingsRaw_(o); catalogChanged_(); });
+  log_(user, 'ตั้งค่า', 'ตั้งค่า', '', 'จัดส่ง iShip', notes.concat(Object.keys(o).filter(function (k) { return k !== 'ship_from'; }).map(function (k) { return k + '=' + o[k]; })).join(' · '));
+  return shipConfig_();
+}
+/** ทดสอบการเชื่อมต่อ: ดึงรายชื่อขนส่ง */
+function shipCouriers_() {
+  const j = iship_('get', '/courier_code');
+  return (j.data || []).map(function (c) { return { code: str_(c.code), name: str_(c.name) }; });
 }
 
