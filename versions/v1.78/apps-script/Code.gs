@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.75'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.78'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -111,7 +111,7 @@ const ADMIN_ACTIONS = {
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
   uploadImage: uploadImage_, stockCount: stockCount_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
-  setProductsActive: setProductsActive_, listStockCounts: listStockCounts_,
+  setProductsActive: setProductsActive_, updateProducts: updateProducts_, listStockCounts: listStockCounts_,
   saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
@@ -3194,7 +3194,7 @@ function shipSend_(p, user) {
     dst_name: str_(r.dst_name), dst_phone: normPhone_(r.dst_phone), dst_address: str_(r.dst_address), dst_district: str_(r.dst_district), dst_amphure: str_(r.dst_amphure), dst_province: str_(r.dst_province), dst_zipcode: str_(r.dst_zipcode),
     weight: num_(r.weight_kg), width: num_(r.width) || cfg.box.width, length: num_(r.length) || cfg.box.length, height: num_(r.height) || cfg.box.height,
     cod_amount: 0, category_id: cfg.category_id, remark: str_(r.remark) || ('บิล ' + billId),
-    products: items.map(function (it) { return { product_name: str_(it.item_name), product_qty: num_(it.qty), product_price: num_(it.qty) ? Math.round(num_(it.line_total) / num_(it.qty) * 100) / 100 : 0 }; })
+    products: shipProducts_(items, r, cfg)
   };
   let j;
   try { j = iship_('post', '/create_order', body); }
@@ -3317,5 +3317,56 @@ function shipList_() {
     o.bill_total = b ? num_(b.total) : ''; o.shipping_fee = b ? num_(b.shipping_fee) : 0;
     return o;
   }) };
+}
+/** รายการสินค้าในพัสดุ: iShip บังคับขนาด (ซม.) และน้ำหนัก (กก.) ต่อชิ้น — ใช้ขนาดกล่องของพัสดุ และน้ำหนักจากสินค้า (ไม่มี → เฉลี่ยจากน้ำหนักพัสดุ) */
+function shipProducts_(items, r, cfg) {
+  const wt = {};
+  readTable_('Products').forEach(function (p) { wt[str_(p.product_id)] = { g: num_(p.weight_g), of: str_(p.pack_of), n: num_(p.pack_qty) }; });
+  readTable_('Variants').forEach(function (v) { wt[str_(v.variant_id)] = wt[str_(v.product_id)] || { g: 0 }; });
+  const grams = function (id) { const w = wt[id]; if (!w) return 0; if (w.g) return w.g; if (w.of && wt[w.of] && wt[w.of].g) return wt[w.of].g * (w.n || 0); return 0; };
+  const totalQty = items.reduce(function (t, it) { return t + (num_(it.qty) || 0); }, 0) || 1;
+  const avg = Math.max(0.01, Math.round(num_(r.weight_kg) / totalQty * 1000) / 1000);
+  const L = String(num_(r.length) || cfg.box.length), W = String(num_(r.width) || cfg.box.width), H = String(num_(r.height) || cfg.box.height);
+  return items.map(function (it) {
+    const q = num_(it.qty) || 1, g = grams(str_(it.item_id));
+    return { product_name: str_(it.item_name).slice(0, 100), product_length: L, product_width: W, product_height: H,
+      product_weight: g ? Math.max(0.01, Math.round(g / 10) / 100) : avg, product_qty: q, product_color: '-', product_price: Math.round(num_(it.line_total) / q * 100) / 100 };
+  });
+}
+/** แก้สินค้าหลายรายการพร้อมกัน: { rows: [{ product_id, name?, sku?, price?, cost?, weight_g?, category?, subcategory?, unit?, active? }] } — แก้เฉพาะช่องที่ส่งมา */
+function updateProducts_(p, user) {
+  const list = Array.isArray(p.rows) ? p.rows : [];
+  if (!list.length) throw new Error('ไม่มีรายการที่แก้');
+  if (list.length > 300) throw new Error('แก้ได้ครั้งละไม่เกิน 300 รายการ');
+  const TEXT = ['name', 'sku', 'category', 'subcategory', 'unit'], NUM = ['price', 'cost'];
+  return withLock_(function () {
+    const rows = readTable_('Products');
+    const byId = {};
+    rows.forEach(function (r) { byId[str_(r.product_id)] = r; });
+    const skuOwner = {};
+    rows.forEach(function (r) { if (str_(r.sku)) skuOwner[str_(r.sku)] = str_(r.product_id); });
+    readTable_('Variants').forEach(function (v) { if (str_(v.sku)) skuOwner[str_(v.sku)] = str_(v.variant_id); });
+    const patches = [];
+    list.forEach(function (x) {
+      const id = str_(x.product_id), r = byId[id];
+      if (!r) throw new Error('ไม่พบสินค้า ' + id);
+      const o = {};
+      TEXT.forEach(function (k) { if (x[k] !== undefined) o[k] = str_(x[k]).trim(); });
+      NUM.forEach(function (k) { if (x[k] !== undefined && x[k] !== '') { const n = num_(x[k]); if (n < 0) throw new Error(str_(r.name) + ': ' + k + ' ติดลบไม่ได้'); o[k] = n; } });
+      if (x.weight_g !== undefined) o.weight_g = num_(x.weight_g) > 0 ? Math.round(num_(x.weight_g) * 10) / 10 : '';
+      if (x.active !== undefined) o.active = x.active === true || String(x.active) === 'true';
+      if (o.name !== undefined && !o.name) throw new Error('ชื่อสินค้าห้ามว่าง (' + id + ')');
+      if (o.sku) { if (skuOwner[o.sku] && skuOwner[o.sku] !== id) throw new Error('SKU ' + o.sku + ' ถูกใช้แล้ว'); skuOwner[o.sku] = id; }
+      const d = diff_(r, o);
+      if (d) patches.push({ r: r, o: o, d: d });
+    });
+    patches.forEach(function (x) { updateRow_('Products', x.r._row, x.o); });
+    if (patches.length) {
+      catalogChanged_();
+      log_(user, 'แก้ไข', 'สินค้า', patches.map(function (x) { return str_(x.r.product_id); }).join(','), patches.length + ' รายการ (แก้พร้อมกัน)',
+        patches.map(function (x) { return str_(x.r.name) + ': ' + x.d; }).join(' | ').slice(0, 2000));
+    }
+    return { changed: patches.length };
+  });
 }
 
