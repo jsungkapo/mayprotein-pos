@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.85'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.86'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1753,10 +1753,12 @@ function lineOrder_(o) {
   };
 }
 /** เวลาจาก LINE (ISO / epoch) → yyyy-MM-dd HH:mm:ss เวลาไทย */
-function lineTime_(t) {
-  if (!t) return now_();
+function lineTime_(t, orderNo) {
+  // ไม่มีวันที่จาก LINE → ใช้วันที่จากเลขออเดอร์ (ขึ้นต้น YYYYMMDD) แทน "ตอนนี้" กันออเดอร์เก่าถูกนับเป็นวันนี้
+  const fromNo = function () { const m = String(orderNo || '').match(/^(20\d{2})(\d{2})(\d{2})/); return m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? m[1] + '-' + m[2] + '-' + m[3] + ' 00:00:00' : now_(); };
+  if (!t) return fromNo();
   const d = /^\d{10,13}$/.test(t) ? new Date(Number(t) * (t.length === 10 ? 1000 : 1)) : new Date(t);
-  return isNaN(d.getTime()) ? now_() : Utilities.formatDate(d, tz_(), 'yyyy-MM-dd HH:mm:ss');
+  return isNaN(d.getTime()) ? fromNo() : Utilities.formatDate(d, tz_(), 'yyyy-MM-dd HH:mm:ss');
 }
 function lineSettings_() {
   const s = settingsMap_();
@@ -1870,7 +1872,7 @@ function lineSync_(p, user) {
     readTable_('Variants').forEach(function (r) { if (str_(r.sku)) skuIdx[str_(r.sku).toLowerCase()] = str_(r.variant_id); });
     orders.slice().reverse().forEach(function (o) {
       try {
-        const when = lineTime_(o.created);
+        const when = lineTime_(o.created, o.no);
         const k = known[o.no];
         if (k && str_(k.status) === 'created') {
           if (o.cancelled && str_(k.bill_id)) {
@@ -1880,8 +1882,11 @@ function lineSync_(p, user) {
           }
           return;
         }
-        if (k && /cancelled|ignored/.test(str_(k.status))) return;
-        if (since && when.slice(0, 10) < since) { if (!k) { appendRow_('ChannelOrders', { channel: 'LINE', order_no: o.no, status: 'ignored', order_date: when, total: o.total, note: 'ก่อนวันที่เริ่มใช้ (' + since + ')', updated_at: now_() }); } res.skipped++; return; }
+        // เทียบแค่วันที่ (since อาจมีเวลาต่อท้าย) — ออเดอร์ที่ถูกข้ามผิดเพราะเทียบผิดแบบเดิม จะถูกนำมาทำใหม่
+        const sinceD = String(since || '').slice(0, 10);
+        if (k && str_(k.status) === 'cancelled') return;
+        if (k && str_(k.status) === 'ignored' && (!sinceD || when.slice(0, 10) < sinceD || !/ก่อนวันที่เริ่มใช้/.test(str_(k.note)))) return;
+        if (sinceD && when.slice(0, 10) < sinceD) { if (!k) { appendRow_('ChannelOrders', { channel: 'LINE', order_no: o.no, status: 'ignored', order_date: when, total: o.total, note: 'ก่อนวันที่เริ่มใช้ (' + since + ')', updated_at: now_() }); } res.skipped++; return; }
         if (o.cancelled || !o.paid) {   // ยังไม่จ่าย / ยกเลิกก่อนสร้างบิล → ข้าม (ถ้ายังไม่จ่าย รอรอบหน้า)
           if (o.cancelled && !k) appendRow_('ChannelOrders', { channel: 'LINE', order_no: o.no, status: 'cancelled', order_date: when, total: o.total, note: 'ยกเลิกก่อนชำระเงิน', updated_at: now_() });
           res.skipped++; return;
