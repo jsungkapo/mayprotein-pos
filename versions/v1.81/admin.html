@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.78">
+<link rel="stylesheet" href="styles.css?v=1.81">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -81,7 +81,8 @@ header.top a.back{color:#1f6fae}
 #docPages img{width:100%;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;box-shadow:0 2px 8px #0001}
 details.box summary{list-style:none}details.box summary::before{content:'▸ ';color:var(--muted)}details.box[open] summary::before{content:'▾ '}
 #mConfirm{z-index:40;align-items:center}
-#gridSheet .gw{overflow:auto;max-height:calc(92vh - 170px);border:1px solid #e3e8ee;border-radius:10px;-webkit-overflow-scrolling:touch}
+#gridSheet{min-width:0;width:100%}
+#gridSheet .gw{max-width:100%;width:100%;overflow:auto;max-height:calc(92vh - 170px);border:1px solid #e3e8ee;border-radius:10px;-webkit-overflow-scrolling:touch}
 #gridSheet table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:860px}
 #gridSheet th{position:sticky;top:0;background:#f3f6f9;z-index:2;font-weight:700;white-space:nowrap;padding:6px;border-bottom:1px solid #dde}
 #gridSheet td{padding:3px;border-bottom:1px solid #eef1f4;vertical-align:middle}
@@ -413,6 +414,11 @@ header.top{position:sticky;top:0;z-index:40}
       <div class="hint" style="margin:4px 0 8px">พนักงานที่จะเปลี่ยนคลังที่ขายต้องใส่รหัสนี้ · ใช้ได้ครั้งเดียว หมดอายุใน 5 นาที แล้วเปลี่ยนใหม่เอง</div>
       <div id="whCodeShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
+    <!-- ปิดไว้ก่อน (ยังไม่ใช้ Omise เพราะมีค่าธรรมเนียม) — เปิดใหม่: เอา style display:none ออก และเรียก loadOmise() -->
+    <div class="box" id="omBox" style="display:none"><b>⚡ รับเงินผ่าน QR พร้อมเพย์ (Omise)</b>
+      <div class="hint" style="margin:4px 0 8px">หน้าขายสร้าง QR ตามยอดบิล ลูกค้าสแกนจ่าย แล้วระบบยืนยันรับเงินให้เองทันที (ไม่ต้องดูสลิป) · ค่าธรรมเนียมตามสัญญา Omise</div>
+      <div id="omShow"><div class="loading"><span class="spin dark"></span></div></div>
+    </div>
     <div class="box" id="bkBox"><b>💾 สำรองฐานข้อมูล</b>
       <div class="hint" style="margin:4px 0 8px">คัดลอกไฟล์ชีตทั้งไฟล์ (สินค้า สต็อก บิล สมาชิก ประวัติ) เก็บในโฟลเดอร์ Google Drive “MayProtein POS Backups” · เปิดไฟล์สำรองดูได้ทันที</div>
       <div id="bkShow"><div class="loading"><span class="spin dark"></span></div></div>
@@ -451,13 +457,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.78"></script>
+<script src="version.js?v=1.81"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.78"></script>
-<script src="api.js?v=1.78"></script>
-<script src="requisition.js?v=1.78"></script>
-<script src="stockcount.js?v=1.78"></script>
-<script src="receipt.js?v=1.78"></script>
+<script src="config.js?v=1.81"></script>
+<script src="api.js?v=1.81"></script>
+<script src="requisition.js?v=1.81"></script>
+<script src="stockcount.js?v=1.81"></script>
+<script src="receipt.js?v=1.81"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1557,6 +1563,24 @@ function renderShip() {
   $('shAdd').onclick = () => { keepFrom(); C.from.push({ id: '', name: '', phone: '', address: '', district: '', amphure: '', province: '', zipcode: '', default: !C.from.length }); renderShip(); };
   $('shFrom').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { keepFrom(); C.from.splice(+b.dataset.del, 1); if (C.from.length && !C.from.some(f => f.default)) C.from[0].default = true; renderShip(); });
   $('shSave').onclick = () => act('shSave', async () => { keepFrom(); reload(await POS.call('shipSaveConfig', { from: C.from, courier: C.courier, box: C.box, pack_g: C.pack_g, category_id: C.category_id })); POS.toast('บันทึกการตั้งค่าจัดส่งแล้ว'); });
+}
+
+/* ---------- Omise: QR พร้อมเพย์ยืนยันอัตโนมัติ (master) ---------- */
+async function loadOmise() {
+  try { renderOmise(await POS.call('omiseConfig')); }
+  catch (e) { $('omShow').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderOmise(C, info) {
+  $('omShow').innerHTML = `
+    <div class="lrow"><span>สถานะ</span><b style="color:${C.connected ? '#137333' : 'var(--bad)'}">${C.connected ? '● เชื่อมต่อแล้ว' + (C.test ? ' (โหมดทดสอบ)' : '') : '⚠️ ยังไม่เชื่อมต่อ'}</b></div>
+    ${C.connected ? `<div class="lrow"><span>กุญแจ</span><small>${esc(C.key_hint)}</small></div>` : ''}
+    ${info ? `<div class="hint" style="color:${info.promptpay ? '#137333' : 'var(--bad)'}">บัญชี ${esc(info.email || '')} · ${info.promptpay ? '✅ เปิดรับ PromptPay แล้ว' : '⚠️ บัญชีนี้ยังไม่ได้เปิดรับ PromptPay — ติดต่อ Omise ให้เปิดก่อน'}${info.methods && info.methods.length ? '<br><small>ช่องทางที่เปิด: ' + esc(info.methods.join(', ')) + '</small>' : ''}</div>` : ''}
+    ${C.test ? '<div class="hint">โหมดทดสอบ: QR ที่สร้างจ่ายจริงไม่ได้ ทดลองกด “Mark as paid” ในหน้า Omise Dashboard (Test mode) แล้วดูหน้าขายยืนยันเอง</div>' : ''}
+    <label>Secret key จาก Omise Dashboard → Keys (ขึ้นต้นด้วย skey_)</label><input id="omKey" type="password" autocomplete="off" placeholder="skey_...">
+    <div class="row" style="margin-top:6px"><button class="btn sm" id="omSave">บันทึกและทดสอบ</button>${C.connected ? '<button class="btn sm danger" id="omDel">ตัดการเชื่อมต่อ</button>' : ''}</div>`;
+  const act = async (id, fn) => { const b = $(id), t = b.innerHTML; busy(b, true); try { await fn(); } catch (e) { POS.toast(e.message, true); } if (document.body.contains(b)) busy(b, false, t); };
+  $('omSave').onclick = () => act('omSave', async () => { const k = $('omKey').value.trim(); if (!k) throw new Error('วาง Secret key ก่อน'); const r = await POS.call('omiseSaveConfig', { secret_key: k }, { timeout: 45000 }); renderOmise(r, r); POS.toast('เชื่อมต่อ Omise แล้ว'); });
+  if ($('omDel')) $('omDel').onclick = () => act('omDel', async () => { if (!await confirmBox('ตัดการเชื่อมต่อ Omise?', 'หน้าขายจะกลับไปใช้ QR รูปเดิม + ถ่ายสลิป', 'ตัดการเชื่อมต่อ', true)) return; renderOmise(await POS.call('omiseSaveConfig', { remove_key: true })); });
 }
 
 /* ---------- สำรองฐานข้อมูล (master) ---------- */

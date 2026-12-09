@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.81">
+<link rel="stylesheet" href="styles.css?v=1.82">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -399,7 +399,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div id="shpList"><div class="loading"><span class="spin dark"></span></div></div>
       <div class="hint">สร้างพัสดุ / แก้ที่อยู่ ได้จากหน้าขาย → รายการขาย (ปุ่ม 🚚 บนบิล)</div>
     </div>
-    <div class="box" id="shipBox"><b>⚙️ ตั้งค่าการจัดส่ง iShip</b>
+    <div class="box" id="shipBox" style="display:none"><b>⚙️ ตั้งค่าการจัดส่ง iShip</b>
       <div class="hint" style="margin:4px 0 8px">หน้าขายคิดค่าส่งจากน้ำหนักสินค้าอัตโนมัติ สร้างพัสดุใน iShip และพิมพ์ใบปะหน้าของ iShip ได้จากรายการขาย</div>
       <div id="shipShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
@@ -457,13 +457,13 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.81"></script>
+<script src="version.js?v=1.82"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.81"></script>
-<script src="api.js?v=1.81"></script>
-<script src="requisition.js?v=1.81"></script>
-<script src="stockcount.js?v=1.81"></script>
-<script src="receipt.js?v=1.81"></script>
+<script src="config.js?v=1.82"></script>
+<script src="api.js?v=1.82"></script>
+<script src="requisition.js?v=1.82"></script>
+<script src="stockcount.js?v=1.82"></script>
+<script src="receipt.js?v=1.82"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;

@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.78">
+<link rel="stylesheet" href="styles.css?v=1.81">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -120,6 +120,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .shipcard button{border:1px solid #ccd;background:#fff;border-radius:8px;padding:3px 8px;font-size:12px}
 #shipSheet .btn{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
 #shipSheet .btn.sm{display:inline-flex}
+.omst{margin:6px 0;font-size:14px;color:#555;display:flex;gap:8px;align-items:center;justify-content:center}.omst.ok{color:var(--ok);font-weight:800;font-size:16px}.omst.bad{color:var(--bad)}
 .shipok{background:#eefaf2;border:1px solid #bfe6cc;border-radius:10px;padding:10px;text-align:center;line-height:1.6;margin-bottom:6px}
 .shipq2{margin-top:8px;font-size:15px}
 .rcship{background:#f6f9ff;border-radius:8px;padding:6px 8px;margin-top:6px;font-size:12px;line-height:1.5}
@@ -152,7 +153,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.78 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.81 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button id="menuBtn">☰</button></div>
@@ -277,14 +278,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.78"></script>
-<script src="config.js?v=1.78"></script>
-<script src="api.js?v=1.78"></script>
-<script src="requisition.js?v=1.78"></script>
-<script src="report.js?v=1.78"></script>
-<script src="receipt.js?v=1.78"></script>
-<script src="offline.js?v=1.78"></script>
-<script src="ship.js?v=1.78"></script>
+<script src="version.js?v=1.81"></script>
+<script src="config.js?v=1.81"></script>
+<script src="api.js?v=1.81"></script>
+<script src="requisition.js?v=1.81"></script>
+<script src="report.js?v=1.81"></script>
+<script src="receipt.js?v=1.81"></script>
+<script src="offline.js?v=1.81"></script>
+<script src="ship.js?v=1.81"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -724,11 +725,11 @@ function renderCart() {
 function closeM(m) { $(m).classList.remove('on'); }
 
 /* ---------- checkout ---------- */
-function openCheckout() { if (!cart.length) return; clientId = POS.uuid(); $('mPay').classList.add('on'); calc(); renderQr(); renderSlip(); renderShipSum(); }
+function openCheckout() { if (!cart.length) return; clientId = POS.uuid(); omReset(); $('mPay').classList.add('on'); calc(); renderQr(); renderSlip(); renderShipSum(); }
 
 /* ---------- รูปสลิป (โอน / พร้อมเพย์) ---------- */
 let slip = null;
-const needsSlip = () => method === 'transfer';
+const needsSlip = () => method === 'transfer' && !omUsing();
 function renderSlip() {
   const box = $('slipBox');
   if (!needsSlip()) { box.style.display = 'none'; return; }
@@ -755,19 +756,72 @@ function calc() {
   renderMem(mc);
   const net = Math.round((mc.net + ship) * 100) / 100;
   $('sub').textContent = money(s); $('net').innerHTML = (ship ? `<small style="font-size:12px;font-weight:400;color:#888;margin-right:6px">รวมค่าส่ง ${money(ship)}</small>` : '') + money(net);
-  if ($('qrFull').classList.contains('on')) renderQr();
+  if ($('qrFull').classList.contains('on') || omUsing()) renderQr();
   return { s, da, net, mc, ship };
 }
+/** ยอดสุทธิแบบไม่วาดหน้าจอ (ใช้ใน renderQr) */
+function calc0() { const s = cartTotal(), d = Math.max(0, +$('disc').value || 0), t = $('dtype').value; const da = Math.min(s, t === 'percent' ? s * Math.min(d, 100) / 100 : d); return Math.round((memCalc(s, da).net + shipFee()) * 100) / 100; }
 function shipFee() { return Math.max(0, Math.round((+$('ship').value || 0) * 100) / 100); }
 function setShip(v) { $('ship').value = v ? v : ''; calc(); }
+/* ---------- QR ใส่ยอด + ยืนยันรับเงินอัตโนมัติ (Omise) ---------- */
+let om = null, omManual = false, omTimer = null;
+const omiseOn = () => ((cat && cat.settings) || {}).omise_on === 'on';
+const omUsing = () => method === 'transfer' && omiseOn() && !omManual;
+function omStop() { clearInterval(omTimer); omTimer = null; }
+function omReset() { omStop(); om = null; omManual = false; }
+async function omCreate() {
+  const net = calc().net, b = $('omBtn');
+  if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังสร้าง QR'; }
+  try {
+    omStop();
+    const r = await POS.call('omiseQr', { amount: net, client_id: clientId }, { timeout: 30000 });
+    om = { ...r, paid: false };
+    renderQr();
+    omTimer = setInterval(omPoll, 3000);
+  } catch (e) { POS.toast(e.network ? 'ไม่มีอินเทอร์เน็ต — ใช้ QR ร้าน + ถ่ายสลิปแทน' : e.message, true); renderQr(); }
+}
+async function omPoll() {
+  if (!om || om.paid || !$('mPay').classList.contains('on')) return omStop();
+  try {
+    const r = await POS.call('omiseStatus', { charge_id: om.charge_id }, { timeout: 15000 });
+    if (!om) return;
+    om.status = r.status;
+    if (r.paid) {
+      om.paid = true; omStop(); renderQr();
+      if ($('qrFull').classList.contains('on')) showQrFull();
+      POS.toast('✅ ได้รับเงิน ' + money(r.amount) + ' บาทแล้ว');
+      setTimeout(() => { if (om && om.paid && $('mPay').classList.contains('on') && !paying) pay(); }, 700);
+    } else if (r.status === 'failed' || r.status === 'expired') { omStop(); renderQr(); }
+  } catch (e) {}
+}
 function renderQr() {
   const box = $('qrBox');
   if (method !== 'transfer') { box.style.display = 'none'; return; }
   box.style.display = 'block';
+  if (omUsing()) {
+    const net = calc0();
+    const same = om && Math.abs(om.amount - net) < 0.005;
+    if (!om || !same) {
+      box.innerHTML = (om && !same ? `<div class="hint" style="color:var(--warn)">ยอดเปลี่ยนจาก ${money(om.amount)} → ${money(net)} บาท สร้าง QR ใหม่</div>` : '') +
+        `<button class="btn" id="omBtn" onclick="omCreate()">⚡ สร้าง QR ยอด ${money(net)} บาท</button><div class="hint" style="margin-top:4px">ลูกค้าสแกนจ่าย แล้วระบบยืนยันรับเงินให้เอง ไม่ต้องดูสลิป · <a onclick="omManual=true;omStop();renderQr();renderSlip()">ใช้ QR ร้าน + ถ่ายสลิปแทน</a></div>`;
+      return;
+    }
+    const st = om.paid ? '<div class="omst ok">✅ ได้รับเงินแล้ว กำลังบันทึกการขาย…</div>'
+      : om.status === 'failed' || om.status === 'expired' ? `<div class="omst bad">QR ใช้ไม่ได้แล้ว (${esc(om.status)}) <a onclick="omCreate()">สร้างใหม่</a></div>`
+      : '<div class="omst"><span class="spin dark"></span> รอลูกค้าสแกนจ่าย… ระบบเช็กให้ทุก 3 วินาที</div>';
+    box.innerHTML = `<img class="qrimg" src="${esc(om.qr || om.qr_url)}" alt="QR"><div style="font-weight:800;font-size:20px">${money(om.amount)} บาท</div>${st}
+      <div class="row" style="margin-top:6px"><button class="btn sm line" onclick="showQrFull()">🔍 เต็มจอ</button><button class="btn sm g" onclick="omReset();omManual=true;renderQr();renderSlip()">ใช้ QR ร้าน + สลิปแทน</button></div>`;
+    return;
+  }
   const url = shopSettings().promptpay_qr_image_url;
   box.innerHTML = url ? `<img class="qrimg" id="qrImg" src="${esc(qrSrc || url)}" alt="QR" data-keep="1" onerror="POS.imgFix(this)"><button class="btn sm line" onclick="showQrFull()">🔍 แสดง QR เต็มจอให้ลูกค้าสแกน</button>` : '<div class="empty" style="padding:6px 0">ยังไม่ได้อัปโหลดรูป QR พร้อมเพย์ (ตั้งค่าได้ที่หลังบ้าน) · ลูกค้าโอนเข้าบัญชีได้ตามปกติ</div>';
 }
 function showQrFull() {
+  if (omUsing() && om) {
+    $('qrFull').innerHTML = om.paid ? `<div style="font-size:90px">✅</div><div class="amt">ได้รับเงินแล้ว</div><div style="color:#888">${money(om.amount)} บาท · แตะเพื่อปิด</div>`
+      : `<img src="${esc(om.qr || om.qr_url)}" alt="QR"><div class="amt">${money(om.amount)} บาท</div><div style="color:#888">สแกนด้วยแอปธนาคาร · แตะเพื่อปิด</div>`;
+    $('qrFull').classList.add('on'); return;
+  }
   const url = shopSettings().promptpay_qr_image_url;
   $('qrFull').innerHTML = `<img src="${esc(qrSrc || url)}" alt="QR" onerror="POS.imgFix(this)"><div class="amt">${money(calc().net)} บาท</div><div style="color:#888">แตะเพื่อปิด</div>`;
   $('qrFull').classList.add('on');
@@ -778,6 +832,7 @@ async function pay() {
   const bad = Object.keys(need).filter(id => { const h = itemStock(id); return h !== null && need[id] > h; });
   if (bad.length) return POS.toast('สต็อกไม่พอ: ' + bad.map(id => `${itemName(id)} (เหลือ ${Math.max(0, itemStock(id))})`).join(', ') + ' — ลดจำนวนในตะกร้าก่อน', true);
   if (paying) return;
+  if (omUsing() && !(om && om.paid)) return POS.toast(om ? 'ยังไม่ได้รับเงิน — รอลูกค้าสแกนจ่ายก่อน' : 'กด “สร้าง QR” ให้ลูกค้าสแกนจ่ายก่อน หรือเลือกใช้ QR ร้าน + สลิป', true);
   if (needsSlip() && !slip) {
     // เปิดกล้องทันทีจากการกดปุ่มยืนยัน
     const got = await takeSlip();
@@ -788,6 +843,7 @@ async function pay() {
   const payload = {
     client_id: clientId, warehouse_id: sellWh(), shop_id: sellShop(), event_name: POS.pref('event') || '', payment_method: method,
     discount_type: $('dtype').value, discount_value: +$('disc').value || 0, shipping_fee: shipFee(), note: $('note').value.trim(),
+    omise_charge_id: omUsing() && om && om.paid ? om.charge_id : '',
     shipping: shipDraft ? Object.fromEntries(Object.entries(shipDraft).filter(([k]) => k[0] !== '_')) : null,
     slip_data: needsSlip() && slip ? slip.data : '',
     member_id: memSel ? memSel.member_id : '', member_discount: !!(memSel && memDisc), redeem_points: memSel ? calc().mc.pts : 0,
@@ -806,7 +862,7 @@ async function pay() {
     if (Math.abs(b.total - net) > 0.01) POS.toast('ยอดสุทธิจากเซิร์ฟเวอร์: ' + money(b.total) + ' บาท');
     if (r.auto_hidden && r.auto_hidden.length) setTimeout(() => POS.toast('สินค้าหมด ปิดขายอัตโนมัติ: ' + r.auto_hidden.join(', '), true), 600);
     cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
-    $('disc').value = 0; $('ship').value = ''; shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
+    $('disc').value = 0; $('ship').value = ''; omReset(); shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
     if (memSel && b.member_id) { memUpsert({ member_id: b.member_id, points: b.points_balance }); loadMembers(); }
     memReset();
     $('okSheet').innerHTML = `<div class="ic">✅</div><div>ขายสำเร็จ</div><div class="bn">${esc(b.bill_id)}</div><small style="color:#888">${esc(b.datetime)}</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
@@ -870,7 +926,7 @@ async function saveOffline(payload) {
   applyDeductions(payload, -1);
   saveCatalogCache();
   cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
-  $('disc').value = 0; $('ship').value = ''; shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
+  $('disc').value = 0; $('ship').value = ''; omReset(); shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
   memReset();
   $('okSheet').innerHTML = `<div class="ic">📴</div><div>ขายสำเร็จ (ไม่มีอินเทอร์เน็ต)</div><div class="bn" style="color:#8a5a00">รอส่ง #${no}</div><small style="color:#888">${esc(when)} · บันทึกไว้ในเครื่องนี้ จะส่งขึ้นระบบเองเมื่อมีเน็ต</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
   $('mOk').classList.add('on');
@@ -931,6 +987,7 @@ function receiptHtml(b) {
   ${b.shipping_fee ? `<div class="r"><span>🚚 ค่าจัดส่ง</span><span>+${money(b.shipping_fee)}฿</span></div>` : ''}
   <div class="r"><b>ยอดสุทธิ</b><b>${money(b.total)}฿</b></div>
   <div class="r"><small>ชำระโดย ${MLABEL[b.payment_method] || esc(b.payment_method)}</small><small>${esc(b.staff || '')}</small></div>
+  ${b.pay_ref ? `<div class="r"><small>⚡ รับเงินผ่าน QR · ยืนยันอัตโนมัติ</small><small>${esc(b.pay_ref.slice(-8))}</small></div>` : ''}
   ${b.note ? `<div class="r"><small>หมายเหตุ: ${esc(b.note)}</small></div>` : ''}
   ${b.member_id ? `<div class="r"><small>👤 ${esc(b.member_name || b.member_id)} · +${b.points_earned || 0} แต้ม${b.points_balance !== undefined && b.points_balance !== '' ? ` · คงเหลือ ${Number(b.points_balance).toLocaleString()}` : ''}</small></div>` : ''}
   ${b.status === 'cancelled' ? `<div class="cxl">❌ ยกเลิกแล้ว โดย ${esc(b.cancelled_by)} · ${esc(String(b.cancelled_at).slice(11, 16))} น.<br>สาเหตุ: ${esc(b.cancel_reason)}<br><small>คืนสินค้าเข้าสต็อกแล้ว</small></div>` : ''}
