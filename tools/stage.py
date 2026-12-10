@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from release import FILES  # noqa: E402
 
-KEEP_LOCAL = {'config.js'}          # ไฟล์ตั้งค่าของเวอร์ชันทดสอบ ไม่เขียนทับ
+KEEP_LOCAL = {'config.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'}   # ตั้งค่า + ไอคอนสีน้ำเงินของเวอร์ชันทดสอบ ไม่เขียนทับ
 EXTRA = ['sw.js']
 
 
@@ -47,6 +47,7 @@ def main():
             for k in ('name', 'short_name'):
                 if k in m and 'ทดสอบ' not in m[k]:
                     m[k] = m[k] + ' (ทดสอบ)'
+            m['theme_color'] = '#f2b705'
             data = (json.dumps(m, ensure_ascii=False, indent=2) + '\n').encode('utf8')
         out = os.path.join(ROOT, 'next', path)
         os.makedirs(os.path.dirname(out), exist_ok=True)
