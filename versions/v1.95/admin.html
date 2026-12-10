@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.92">
+<link rel="stylesheet" href="styles.css?v=1.95">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -41,6 +41,8 @@ header.top a.back{color:#1f6fae}
 .imgEdit .bt{display:flex;flex-direction:column;gap:8px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
 .chk input{width:22px;height:22px}
+/* หน้าต่างอยู่เหนือแถบหัว (sticky z 40) และเมนูข้าง (z 60) — ไม่งั้นขอบบนถูกแถบหัวทับ */
+.modal{z-index:62}
 #mSub.card{align-items:center}
 #mSub.card .sheet{border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0;padding-bottom:0;box-shadow:0 10px 40px #0005}
 .fhead{position:sticky;top:0;background:#fff;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 0 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -69,7 +71,7 @@ header.top a.back{color:#1f6fae}
 .pkgsum{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--pink-soft);font-size:14px}
 .fxrow{display:flex;gap:6px;margin-bottom:6px}.fxrow select{flex:1;min-width:0}.fxrow input{width:80px;flex:none}
 .fxrow .x{flex:none;width:36px;border:0;background:#eee;border-radius:50%}
-#mSlip{z-index:45}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
+#mSlip{z-index:64}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
 .rqline{background:#fafafa;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .rqline .top{display:flex;gap:6px;align-items:center}
 .rqline .top select,.rqline .top input{flex:1;min-width:0}
@@ -80,7 +82,7 @@ header.top a.back{color:#1f6fae}
 .rqi .t{flex:1;min-width:0}.rqi .t small{color:var(--muted);font-size:12px;display:block}
 #docPages img{width:100%;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;box-shadow:0 2px 8px #0001}
 details.box summary{list-style:none}details.box summary::before{content:'▸ ';color:var(--muted)}details.box[open] summary::before{content:'▾ '}
-#mConfirm{z-index:40;align-items:center}
+#mConfirm{z-index:66;align-items:center}
 #gridSheet{min-width:0;width:100%}
 #gridSheet .gw{max-width:100%;width:100%;overflow:auto;max-height:calc(92vh - 170px);border:1px solid #e3e8ee;border-radius:10px;-webkit-overflow-scrolling:touch}
 #gridSheet table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:860px}
@@ -455,7 +457,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div id="lineShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
     <div class="box" id="affSetBox"><b>🤝 ผู้แนะนำ (Affiliate)</b>
-      <div class="hint" style="margin:4px 0 8px">ลูกค้าที่บอกรหัสผู้แนะนำตอนซื้อ ได้ส่วนลด % · ผู้แนะนำได้ค่าแนะนำ % ของยอดสินค้าสุทธิ (หลังหักส่วนลด ไม่รวมค่าส่ง) · ตั้งรายคนให้ต่างจากค่านี้ได้ที่เมนู ผู้แนะนำ</div>
+      <div class="hint" style="margin:4px 0 8px">ใช้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรโมชันไม่ร่วม) · ลูกค้าได้ส่วนลด % ของสินค้าราคาเต็ม · ผู้แนะนำได้ค่าแนะนำ % ของสินค้าราคาเต็มหลังหักส่วนลดผู้แนะนำ · ใช้รหัสแล้วใส่ส่วนลดท้ายบิลไม่ได้ · ตั้งรายคนให้ต่างจากค่านี้ได้ที่เมนู ผู้แนะนำ</div>
       <div id="affSetShow"></div>
     </div>
     <div class="box" id="setBox"></div>
@@ -488,15 +490,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.92"></script>
+<script src="version.js?v=1.95"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.92"></script>
-<script src="api.js?v=1.92"></script>
-<script src="requisition.js?v=1.92"></script>
-<script src="report.js?v=1.92"></script>
-<script src="reportdash.js?v=1.92"></script>
-<script src="stockcount.js?v=1.92"></script>
-<script src="receipt.js?v=1.92"></script>
+<script src="config.js?v=1.95"></script>
+<script src="api.js?v=1.95"></script>
+<script src="requisition.js?v=1.95"></script>
+<script src="report.js?v=1.95"></script>
+<script src="reportdash.js?v=1.95"></script>
+<script src="stockcount.js?v=1.95"></script>
+<script src="receipt.js?v=1.95"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
