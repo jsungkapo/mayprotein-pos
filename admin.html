@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.97">
+<link rel="stylesheet" href="styles.css?v=1.98">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -493,15 +493,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.97"></script>
+<script src="version.js?v=1.98"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.97"></script>
-<script src="api.js?v=1.97"></script>
-<script src="requisition.js?v=1.97"></script>
-<script src="report.js?v=1.97"></script>
-<script src="reportdash.js?v=1.97"></script>
-<script src="stockcount.js?v=1.97"></script>
-<script src="receipt.js?v=1.97"></script>
+<script src="config.js?v=1.98"></script>
+<script src="api.js?v=1.98"></script>
+<script src="requisition.js?v=1.98"></script>
+<script src="report.js?v=1.98"></script>
+<script src="reportdash.js?v=1.98"></script>
+<script src="stockcount.js?v=1.98"></script>
+<script src="receipt.js?v=1.98"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -668,10 +668,13 @@ function setProdFil(cat, sub) {
 }
 function prodFilter() {
   const all = D.products;
-  const cats = [...new Set(all.map(p => p.category).filter(Boolean))];
+  // แสดงเฉพาะหมวด / หมวดย่อยที่สร้างไว้ (🏷️ จัดการหมวด) — ชื่อที่ไม่ได้สร้างไว้ไม่ขึ้นเป็นปุ่ม
+  const defC = String((D.settings || {}).categories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const defS = String((D.settings || {}).subcategories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const cats = [...new Set(all.map(p => p.category).filter(c => defC.includes(c)))];
   if (PFIL.cat && !cats.includes(PFIL.cat)) PFIL = { cat: '', sub: '' };
   const inCat = all.filter(p => !PFIL.cat || p.category === PFIL.cat);
-  const subs = [...new Set(inCat.map(p => p.subcategory).filter(Boolean))];
+  const subs = [...new Set(inCat.map(p => p.subcategory).filter(c => defS.includes(c)))];
   if (PFIL.sub && !subs.includes(PFIL.sub)) PFIL.sub = '';
   const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return a => b => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
   const st = D.settings || {};
@@ -692,10 +695,11 @@ function ifilSet(k, cat, sub) { IFIL[k] = { cat, sub }; try { localStorage.setIt
 function ifil(k, elId, items) {
   const F = ifilGet(k), st = D.settings || {};
   const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return (a, b) => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
-  const cats = [...new Set(items.map(x => x.cat).filter(Boolean))].sort(order(st.categories));
+  const defC = String(st.categories || '').split(',').map(x => x.trim()).filter(Boolean), defS = String(st.subcategories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const cats = [...new Set(items.map(x => x.cat).filter(c => defC.includes(c)))].sort(order(st.categories));
   if (F.cat && !cats.includes(F.cat)) { F.cat = ''; F.sub = ''; }
   const inCat = items.filter(x => !F.cat || x.cat === F.cat);
-  const subs = [...new Set(inCat.map(x => x.sub).filter(Boolean))].sort(order(st.subcategories));
+  const subs = [...new Set(inCat.map(x => x.sub).filter(c => defS.includes(c)))].sort(order(st.subcategories));
   if (F.sub && !subs.includes(F.sub)) F.sub = '';
   const chip = (on, label, n, c, sb) => `<button type="button" class="${on ? 'on' : ''}" onclick="ifilSet('${k}',${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})">${esc(label)}<small>${n}</small></button>`;
   $(elId).innerHTML = cats.length < 2 && subs.length < 2 ? '' :
