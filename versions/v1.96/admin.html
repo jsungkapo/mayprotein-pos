@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.93">
+<link rel="stylesheet" href="styles.css?v=1.96">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -41,6 +41,8 @@ header.top a.back{color:#1f6fae}
 .imgEdit .bt{display:flex;flex-direction:column;gap:8px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
 .chk input{width:22px;height:22px}
+/* หน้าต่างอยู่เหนือแถบหัว (sticky z 40) และเมนูข้าง (z 60) — ไม่งั้นขอบบนถูกแถบหัวทับ */
+.modal{z-index:62}
 #mSub.card{align-items:center}
 #mSub.card .sheet{border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0;padding-bottom:0;box-shadow:0 10px 40px #0005}
 .fhead{position:sticky;top:0;background:#fff;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 0 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -69,7 +71,7 @@ header.top a.back{color:#1f6fae}
 .pkgsum{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--pink-soft);font-size:14px}
 .fxrow{display:flex;gap:6px;margin-bottom:6px}.fxrow select{flex:1;min-width:0}.fxrow input{width:80px;flex:none}
 .fxrow .x{flex:none;width:36px;border:0;background:#eee;border-radius:50%}
-#mSlip{z-index:45}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
+#mSlip{z-index:64}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
 .rqline{background:#fafafa;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .rqline .top{display:flex;gap:6px;align-items:center}
 .rqline .top select,.rqline .top input{flex:1;min-width:0}
@@ -80,7 +82,7 @@ header.top a.back{color:#1f6fae}
 .rqi .t{flex:1;min-width:0}.rqi .t small{color:var(--muted);font-size:12px;display:block}
 #docPages img{width:100%;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;box-shadow:0 2px 8px #0001}
 details.box summary{list-style:none}details.box summary::before{content:'▸ ';color:var(--muted)}details.box[open] summary::before{content:'▾ '}
-#mConfirm{z-index:40;align-items:center}
+#mConfirm{z-index:66;align-items:center}
 #gridSheet{min-width:0;width:100%}
 #gridSheet .gw{max-width:100%;width:100%;overflow:auto;max-height:calc(92vh - 170px);border:1px solid #e3e8ee;border-radius:10px;-webkit-overflow-scrolling:touch}
 #gridSheet table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:860px}
@@ -328,6 +330,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div class="trsel"><div><label>จากคลัง</label><select id="tfFrom"></select></div><button type="button" class="swap" id="tfSwap" title="สลับ">⇄</button><div><label>ไปคลัง</label><select id="tfTo"></select></div></div>
       <div class="hint" style="margin-top:8px">ติ๊กสินค้าที่จะย้ายแล้วใส่จำนวน · แตะตัวเลข "มี" เพื่อย้ายทั้งหมด</div>
       <div class="row" style="gap:6px;margin:6px 0 4px"><input id="tfQ" placeholder="🔍 ค้นหาสินค้าในคลังต้นทาง"><button type="button" class="btn sm line" id="tfAll" style="flex:none;width:auto;padding:8px 12px">เลือกทั้งหมด</button></div>
+      <div id="tfFil"></div>
       <div id="tfList"></div>
       <label>หมายเหตุ</label><input id="tfNote" placeholder="(ถ้ามี) เช่น เติมของหน้าร้าน">
       <label class="chk"><input type="checkbox" id="tfNow"> ✅ ของถึงปลายทางแล้ว — รับเข้าทันที (ไม่ต้องกดยืนยันรับอีกรอบ)</label>
@@ -366,6 +369,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"> <b>สต็อกคงเหลือ</b><span><a onclick="openStockSum()">🖨️ พิมพ์สต็อก</a> · <a onclick="load().then(renderStockTab)">↻ รีเฟรช</a></span></div>
       <div class="row" style="gap:6px;margin:8px 0"><select id="stWh" style="flex:none;width:44%"></select><input id="stQ" placeholder="🔍 ค้นหา"></div>
       <div id="expBox"></div>
+      <div id="stFil"></div>
       <table id="stTable"></table>
       <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบเบิกใช้</div>
     </div>
@@ -382,6 +386,7 @@ header.top{position:sticky;top:0;z-index:40}
       </div>
       <div class="row" style="gap:6px"><input id="cQ" placeholder="🔍 ค้นหา"><select id="cF" style="flex:none;width:130px"><option value="all">ทั้งหมด</option><option value="todo">ยังไม่นับ</option><option value="diff">ไม่ตรง</option><option value="ok">ตรงแล้ว</option></select></div>
     </div>
+    <div id="cFil"></div>
     <div id="cList"></div>
     <div class="hint" style="margin:8px 4px">ติ๊ก ✓ ถ้านับได้ตรงกับในระบบ หรือพิมพ์จำนวนที่นับได้ถ้าไม่ตรง · ระบบจำที่นับไว้ในเครื่องนี้ ปิดแอปแล้วกลับมานับต่อได้</div>
     <button class="btn" id="cSave">บันทึกผลการนับ</button><br><br>
@@ -488,15 +493,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.93"></script>
+<script src="version.js?v=1.96"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.93"></script>
-<script src="api.js?v=1.93"></script>
-<script src="requisition.js?v=1.93"></script>
-<script src="report.js?v=1.93"></script>
-<script src="reportdash.js?v=1.93"></script>
-<script src="stockcount.js?v=1.93"></script>
-<script src="receipt.js?v=1.93"></script>
+<script src="config.js?v=1.96"></script>
+<script src="api.js?v=1.96"></script>
+<script src="requisition.js?v=1.96"></script>
+<script src="report.js?v=1.96"></script>
+<script src="reportdash.js?v=1.96"></script>
+<script src="stockcount.js?v=1.96"></script>
+<script src="receipt.js?v=1.96"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -506,7 +511,7 @@ const V = id => D.variants.find(v => v.variant_id === id);
 const varsOf = pid => D.variants.filter(v => v.product_id === pid);
 const vLabel = v => [v.size, v.color].filter(Boolean).join(' / ');
 function itemName(id) { const p = P(id); if (p) return p.name; const v = V(id); return v ? ((P(v.product_id) || {}).name || '') + ' ' + vLabel(v) : id; }
-function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); }
+function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); if (m === 'mEdit' && typeof GR_NEWPROD !== 'undefined' && GR_NEWPROD) { GR_NEWPROD = false; openGr(); } }
 function busy(btn, on, txt) { btn.disabled = on; if (on) { btn._h = btn.innerHTML; btn.innerHTML = '<span class="spin"></span>'; } else if (txt && /<[a-z]|&[#a-z0-9]+;/i.test(txt)) btn.innerHTML = txt; else if (txt) btn.textContent = txt; else btn.innerHTML = btn._h || ''; }
 function opts(arr, cur) { const a = arr.includes(cur) || !cur ? arr : [cur, ...arr]; return '<option value="">—</option>' + a.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 
@@ -679,6 +684,25 @@ function prodFilter() {
     (subs.length > 1 ? `<div class="pfil sub">${chip(!PFIL.sub, 'ทุกหมวดย่อย', inCat.length, js(PFIL.cat, ''))}${subs.map(sb => chip(PFIL.sub === sb, sb, cnt(p => (!PFIL.cat || p.category === PFIL.cat) && p.subcategory === sb), js(PFIL.cat, sb))).join('')}</div>` : '');
   return PFIL;
 }
+/* ตัวกรองหมวด / หมวดย่อยแบบเดียวกับหน้าสินค้า สำหรับรายการสินค้าในคลัง (สต็อก · ย้ายสินค้า · นับสต็อก) — จำแยกแต่ละหน้า */
+const IFIL = {}, IFIL_DRAW = { stock: () => renderStockTab(), tf: () => renderTfList(), count: () => renderCount() };
+function ifilGet(k) { if (!IFIL[k]) { try { IFIL[k] = JSON.parse(localStorage.getItem('pos_ifil_' + k)) || { cat: '', sub: '' }; } catch (e) { IFIL[k] = { cat: '', sub: '' }; } } return IFIL[k]; }
+function ifilSet(k, cat, sub) { IFIL[k] = { cat, sub }; try { localStorage.setItem('pos_ifil_' + k, JSON.stringify(IFIL[k])); } catch (e) {} IFIL_DRAW[k](); }
+/** วาดปุ่มกรองใน elId แล้วคืนรายการที่ผ่านตัวกรอง (items ต้องมี .cat .sub) */
+function ifil(k, elId, items) {
+  const F = ifilGet(k), st = D.settings || {};
+  const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return (a, b) => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
+  const cats = [...new Set(items.map(x => x.cat).filter(Boolean))].sort(order(st.categories));
+  if (F.cat && !cats.includes(F.cat)) { F.cat = ''; F.sub = ''; }
+  const inCat = items.filter(x => !F.cat || x.cat === F.cat);
+  const subs = [...new Set(inCat.map(x => x.sub).filter(Boolean))].sort(order(st.subcategories));
+  if (F.sub && !subs.includes(F.sub)) F.sub = '';
+  const chip = (on, label, n, c, sb) => `<button type="button" class="${on ? 'on' : ''}" onclick="ifilSet('${k}',${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})">${esc(label)}<small>${n}</small></button>`;
+  $(elId).innerHTML = cats.length < 2 && subs.length < 2 ? '' :
+    `<div class="pfil">${chip(!F.cat, 'ทั้งหมด', items.length, '', '')}${cats.map(c => chip(F.cat === c, c, items.filter(x => x.cat === c).length, c, '')).join('')}</div>` +
+    (subs.length > 1 ? `<div class="pfil sub">${chip(!F.sub, 'ทุกหมวดย่อย', inCat.length, F.cat, '')}${subs.map(sb => chip(F.sub === sb, sb, inCat.filter(x => x.sub === sb).length, F.cat, sb)).join('')}</div>` : '');
+  return inCat.filter(x => !F.sub || x.sub === F.sub);
+}
 function renderProducts() {
   if (sorting === 'prod') {
     $('prodFil').innerHTML = '';
@@ -808,6 +832,7 @@ function uniqueSku(base) {
 }
 
 /** copy = { from: product_id, data: ค่าที่คัดลอกมา } — ใช้ตอนกด "คัดลอกเป็นสินค้าใหม่" */
+let GR_NEWPROD = false;   // กำลังสร้างสินค้าใหม่จากใบรับสินค้าเข้า
 function editProduct(id, copy) {
   const p = id ? { ...P(id) } : copy ? { ...copy.data } : { name: '', sku: '', category: '', subcategory: '', unit: '', price: '', cost: '', description: '', image_url: '', active: true, weight_g: '' };
   const copyVars = copy ? varsOf(copy.from) : [];
@@ -887,7 +912,17 @@ function editProduct(id, copy) {
           b.innerHTML = '<span class="spin"></span> คัดลอกไซซ์/สี';
           await POS.call('saveVariant', { product_id: r.product_id, variant_id: '', size: v.size, color: v.color, sku: uniqueSku(v.sku), price: v.price == null ? '' : v.price, cost: v.cost == null ? '' : v.cost, image_url: v.image_url, active: v.active });
         }
-        await load(); editProduct(r.product_id); return;
+        await load();
+        if (GR_NEWPROD && !copyVars.length) {   // สร้างจากใบรับสินค้าเข้า → ใส่ลงใบแล้วกลับไปที่ใบ
+          GR_NEWPROD = false; closeM('mEdit');
+          if (!gr || !gr.lines) gr = grNew();
+          const blank = gr.lines.find(l => !l.item_id);
+          const line = blank || grBlank(); if (!blank) gr.lines.push(line);
+          line.item_id = r.product_id; line.unit_cost = +p.cost || line.unit_cost || '';
+          saveGr(); renderProducts(); openGr(); POS.toast('เพิ่ม "' + p.name.trim() + '" ลงใบรับเข้าแล้ว ใส่จำนวนได้เลย');
+          return;
+        }
+        editProduct(r.product_id); return;
       }
       Object.assign(P(id), { name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || 0, weight_g: +p.weight_g || 0 });
       renderProducts(); closeM('mEdit'); load();
@@ -1145,8 +1180,8 @@ function countItems(wh) {
   const a = [];
   const q = (id, total) => wh ? whQty(wh, id) : total;
   D.products.forEach(p => {
-    if (p.has_variants) varsOf(p.product_id).forEach(v => a.push({ id: v.variant_id, name: p.name + ' ' + vLabel(v), sku: v.sku, cat: p.category || 'อื่นๆ', stock: q(v.variant_id, v.stock_qty), unit: p.unit, off: !p.active || !v.active }));
-    else a.push({ id: p.product_id, name: p.name, sku: p.sku, cat: p.category || 'อื่นๆ', stock: q(p.product_id, p.stock_qty), unit: p.unit, off: !p.active });
+    if (p.has_variants) varsOf(p.product_id).forEach(v => a.push({ id: v.variant_id, name: p.name + ' ' + vLabel(v), sku: v.sku, cat: p.category || 'อื่นๆ', sub: p.subcategory || '', stock: q(v.variant_id, v.stock_qty), unit: p.unit, off: !p.active || !v.active }));
+    else a.push({ id: p.product_id, name: p.name, sku: p.sku, cat: p.category || 'อื่นๆ', sub: p.subcategory || '', stock: q(p.product_id, p.stock_qty), unit: p.unit, off: !p.active });
   });
   return a;
 }
@@ -1165,7 +1200,8 @@ function renderCount() {
   $('cProg').innerHTML = `<span>นับแล้ว <b>${done}</b> / ${all.length}</span><span style="color:var(--ok)">ตรง ${done - diff}</span><span style="color:var(--warn)">ไม่ตรง ${diff}</span>`;
   $('cBar').style.width = all.length ? (done / all.length * 100) + '%' : 0;
   $('cSave').textContent = done ? `บันทึกผลการนับ (${done} รายการ)` : 'บันทึกผลการนับ';
-  const show = st.filter(x => (f === 'all' || x.s.st === f) && (!q || (x.it.name + ' ' + (x.it.sku || '')).toLowerCase().includes(q)));
+  const inF = new Set(ifil('count', 'cFil', all).map(x => x.id));
+  const show = st.filter(x => inF.has(x.it.id) && (f === 'all' || x.s.st === f) && (!q || (x.it.name + ' ' + (x.it.sku || '')).toLowerCase().includes(q)));
   let html = '', last = null;
   show.forEach(({ it, s }) => {
     if (it.cat !== last) { html += `<div class="grp">${esc(it.cat)}</div>`; last = it.cat; }
@@ -1282,7 +1318,7 @@ function renderTfList() {
   const all = tfItems();
   // ตัดที่เลือกไว้แต่ไม่มีของแล้ว / เกินที่มี
   Object.keys(TF.sel).forEach(id => { const it = all.find(x => x.id === id); if (!it) delete TF.sel[id]; else TF.sel[id] = Math.min(TF.sel[id], it.have); });
-  const show = all.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
+  const show = ifil('tf', 'tfFil', all).filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
   let html = '', last = null;
   show.forEach(x => {
     if (x.cat !== last) { html += `<div class="grp">${esc(x.cat)}</div>`; last = x.cat; }
@@ -2119,7 +2155,7 @@ function openGr() {
       ${gr.lines.map((l, i) => `<div class="rqline grl"><div style="display:flex;gap:6px;align-items:center"><select data-f="item_id" style="flex:1"><option value="">— เลือกสินค้า —</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === l.item_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${gr.lines.length > 1 ? `<button class="x" data-rm="${i}" style="border:0;background:none;font-size:20px;color:var(--muted)">✕</button>` : ''}</div>
         <div class="row"><div><label>จำนวน</label><input data-f="qty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(l.qty)}"></div><div><label>ราคาทุน/หน่วย</label><input data-f="unit_cost" type="number" inputmode="decimal" step="0.01" value="${esc(l.unit_cost)}"></div><div style="flex:.8"><label>รวม</label><div class="lt" style="padding:10px 0;font-weight:700;text-align:right">0.00</div></div></div>
         <div class="row"><div><label>เลข lot</label><input data-f="lot_no" value="${esc(l.lot_no)}" placeholder="(ถ้ามี)" autocapitalize="characters"></div><div><label>วันหมดอายุ</label><input data-f="exp_date" type="date" value="${esc(l.exp_date)}"></div></div></div>`).join('')}
-      <button class="btn sm line" id="grAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
+      <div class="row" style="gap:8px;margin-top:6px"><button class="btn sm line" id="grAdd">+ เพิ่มรายการ</button><button class="btn sm line" id="grNewProd" title="สินค้าที่ยังไม่เคยมีในระบบ">✨ สินค้าใหม่</button></div></div>
       <div class="row" style="margin-top:8px"><div><label>ส่วนลด (บาท)</label><input id="gr_discount" type="number" inputmode="decimal" value="${esc(gr.discount)}" placeholder="0"></div><div><label>VAT (บาท) <a id="grVat" style="font-weight:400">คิด 7%</a></label><input id="gr_vat" type="number" inputmode="decimal" value="${esc(gr.vat)}" placeholder="0"></div></div>
       <div class="box" style="background:#f7f9fb;margin-top:10px"><div style="display:flex;justify-content:space-between"><span>รวมเป็นเงิน</span><b id="grSub">0.00</b></div><div style="display:flex;justify-content:space-between;font-size:18px;margin-top:4px"><b>ยอดสุทธิ</b><b id="grTot">0.00</b></div></div>
       <label>รูปบิล / ใบกำกับ (ถ้ามี)</label><div style="display:flex;gap:10px;align-items:center">${gr.bill_image ? `<img src="data:image/jpeg;base64,${gr.bill_image}" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : ''}<button class="btn sm line" id="grPic" style="width:auto;padding:8px 14px">${gr.bill_image ? 'เปลี่ยนรูป' : '📷 ถ่าย / เลือกรูปบิล'}</button>${gr.bill_image ? '<a id="grPicX">ลบรูป</a>' : ''}<input type="file" id="grFile" accept="image/*" style="display:none"></div>
@@ -2130,6 +2166,7 @@ function openGr() {
     el.querySelectorAll('.grl [data-f=item_id]').forEach((sel, i) => sel.onchange = () => { keep(); const l = gr.lines[i]; if (l.item_id && !l.unit_cost) l.unit_cost = costOf(l.item_id) || ''; saveGr(); render(); });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); gr.lines.splice(+b.dataset.rm, 1); saveGr(); render(); });
     $('grAdd').onclick = () => { keep(); gr.lines.push(grBlank()); saveGr(); render(); };
+    $('grNewProd').onclick = () => { keep(); GR_NEWPROD = true; closeM('mSub'); editProduct(''); POS.toast('กรอกข้อมูลสินค้าใหม่ แล้วกดบันทึก — จะกลับมาที่ใบรับเข้าให้เอง'); };
     $('grVat').onclick = () => { keep(); const s = grSums(); gr.vat = Math.round((s.sub - (+gr.discount || 0)) * 7) / 100; saveGr(); render(); };
     $('grPic').onclick = () => $('grFile').click();
     $('grFile').onchange = async () => { const f = $('grFile').files[0]; if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
@@ -2241,7 +2278,7 @@ function renderStockTab() {
   $('stItem').innerHTML = adj.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (เหลือ ${x.stock})</option>`).join('');
   if (sel && adj.some(x => x.id === sel)) $('stItem').value = sel;
   let html = '', last = null;
-  a.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q)).forEach(x => {
+  ifil('stock', 'stFil', a).filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q)).forEach(x => {
     if (x.cat !== last) { html += `<tr><td colspan="2" class="grp" style="padding-top:10px">${esc(x.cat)}</td></tr>`; last = x.cat; }
     const parts = vw ? '' : whAct().filter(w => whQty(w.warehouse_id, x.id)).map(w => `${esc(w.name)} ${whQty(w.warehouse_id, x.id)}`).join(' · ');
     const nl = nearestLot(x.id);

@@ -84,6 +84,7 @@
         onReady(u);
         this.call('me').then(r => {
           this.saveSession(this.token(), r.user);
+          envCheck(r.env);
           // สิทธิ์เปลี่ยน (เช่น ถูกตั้งเป็นมาสเตอร์) → โหลดหน้าใหม่ให้เมนูตรงกับสิทธิ์
           if ((opts.adminOnly && !adminRole(r.user.role)) || r.user.role !== u.role) location.reload();
         }).catch(() => {});
@@ -531,3 +532,19 @@
   try { const u = POS.apiUrl(); if (u) fetch(u, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}
 })();
 
+
+/* เวอร์ชันทดสอบ (/next): แถบสีเหลืองทุกหน้า · ถ้าชี้ไปเซิร์ฟเวอร์จริงโดยไม่ตั้งใจ แถบเป็นสีแดง */
+const IS_STAGING = (window.POS_CONFIG || {}).ENV === 'staging';
+function envBar(text, bad) {
+  const add = () => {
+    let d = document.getElementById('testRibbon');
+    if (!d) { d = document.createElement('div'); d.id = 'testRibbon'; document.body.appendChild(d); }
+    d.textContent = text; d.className = bad ? 'bad' : '';
+    d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;font:600 12px/1.6 system-ui,sans-serif;text-align:center;padding:2px 6px;pointer-events:none;opacity:.95;' + (bad ? 'background:#d32f2f;color:#fff;font-size:14px;padding:6px' : 'background:#ffd84d;color:#3a2e00');
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+}
+function envCheck(env) {
+  if (IS_STAGING && env && env !== 'staging') envBar('⚠️ หน้าทดสอบนี้ต่อกับเซิร์ฟเวอร์ "จริง" อยู่ — หยุดใช้ แล้วแก้ API_URL ใน next/config.js', true);
+}
+if (IS_STAGING) envBar('🧪 เวอร์ชันทดสอบ — ข้อมูลแยกจากระบบจริง');

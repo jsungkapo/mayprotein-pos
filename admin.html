@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.96">
+<link rel="stylesheet" href="styles.css?v=1.97">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -493,15 +493,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.96"></script>
+<script src="version.js?v=1.97"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.96"></script>
-<script src="api.js?v=1.96"></script>
-<script src="requisition.js?v=1.96"></script>
-<script src="report.js?v=1.96"></script>
-<script src="reportdash.js?v=1.96"></script>
-<script src="stockcount.js?v=1.96"></script>
-<script src="receipt.js?v=1.96"></script>
+<script src="config.js?v=1.97"></script>
+<script src="api.js?v=1.97"></script>
+<script src="requisition.js?v=1.97"></script>
+<script src="report.js?v=1.97"></script>
+<script src="reportdash.js?v=1.97"></script>
+<script src="stockcount.js?v=1.97"></script>
+<script src="receipt.js?v=1.97"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -679,8 +679,8 @@ function prodFilter() {
   const cnt = (f) => all.filter(f).length;
   const chip = (on, label, n, fn) => `<button type="button" class="${on ? 'on' : ''}" onclick="${fn}">${esc(label)}<small>${n}</small></button>`;
   const js = (c, sb) => `setProdFil(${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})`;
-  $('prodFil').innerHTML = cats.length < 2 && subs.length < 2 ? '' :
-    `<div class="pfil">${chip(!PFIL.cat, 'ทั้งหมด', all.length, js('', ''))}${cats.map(c => chip(PFIL.cat === c, c, cnt(p => p.category === c), js(c, ''))).join('')}</div>` +
+  $('prodFil').innerHTML = (cats.length < 2 && subs.length < 2 ? `<div class="pfil"><button type="button" onclick="openCats()">🏷️ จัดการหมวด</button></div>` :
+    `<div class="pfil">${chip(!PFIL.cat, 'ทั้งหมด', all.length, js('', ''))}${cats.map(c => chip(PFIL.cat === c, c, cnt(p => p.category === c), js(c, ''))).join('')}<button type="button" onclick="openCats()" title="เพิ่ม / แก้ชื่อ / ลบ / เรียงหมวด">🏷️ จัดการ</button></div>`) +
     (subs.length > 1 ? `<div class="pfil sub">${chip(!PFIL.sub, 'ทุกหมวดย่อย', inCat.length, js(PFIL.cat, ''))}${subs.map(sb => chip(PFIL.sub === sb, sb, cnt(p => (!PFIL.cat || p.category === PFIL.cat) && p.subcategory === sb), js(PFIL.cat, sb))).join('')}</div>` : '');
   return PFIL;
 }
@@ -702,6 +702,63 @@ function ifil(k, elId, items) {
     `<div class="pfil">${chip(!F.cat, 'ทั้งหมด', items.length, '', '')}${cats.map(c => chip(F.cat === c, c, items.filter(x => x.cat === c).length, c, '')).join('')}</div>` +
     (subs.length > 1 ? `<div class="pfil sub">${chip(!F.sub, 'ทุกหมวดย่อย', inCat.length, F.cat, '')}${subs.map(sb => chip(F.sub === sb, sb, inCat.filter(x => x.sub === sb).length, F.cat, sb)).join('')}</div>` : '');
   return inCat.filter(x => !F.sub || x.sub === F.sub);
+}
+/* ---------- จัดการหมวด / หมวดย่อย: เพิ่ม เปลี่ยนชื่อ (แก้ในสินค้าให้ด้วย) ลบ เรียง · ชื่อที่สินค้าใช้อยู่แต่ไม่อยู่ในรายการจะขึ้นให้เพิ่ม ---------- */
+function openCats(fromEditor) {
+  const st = D.settings || {}, list = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+  const mk = (key, setKey) => {
+    const used = {}; D.products.forEach(p => { const v = (p[key] || '').trim(); if (v) used[v] = (used[v] || 0) + 1; });
+    const rows = list(st[setKey]).map(n => ({ orig: n, name: n, n: used[n] || 0 }));
+    Object.keys(used).filter(n => !rows.some(r => r.orig === n)).forEach(n => rows.push({ orig: n, name: n, n: used[n], missing: true }));
+    return rows;
+  };
+  const S = { category: mk('category', 'categories'), subcategory: mk('subcategory', 'subcategories') };
+  const LBL = { category: 'หมวดหมู่', subcategory: 'หมวดย่อย' };
+  const el = fromEditor ? null : $('subSheet');
+  const host = fromEditor ? (() => { let m = $('mCats'); if (!m) { m = document.createElement('div'); m.className = 'modal card'; m.id = 'mCats'; m.style.cssText = 'z-index:63;align-items:center'; m.innerHTML = '<div class="sheet" id="catsSheet" style="border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0"></div>'; document.body.appendChild(m); } return m; })() : $('mSub');
+  const box = fromEditor ? $('catsSheet') : el;
+  const close = () => { host.classList.remove('on'); if (!fromEditor) closeM('mSub'); };
+  const keep = () => box.querySelectorAll('[data-k]').forEach(i => { S[i.dataset.k][+i.dataset.i].name = i.value.trim(); });
+  const sec = k => `<div class="sec"><h4>${LBL[k]}</h4>
+    ${S[k].map((r, i) => r.del ? '' : `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input data-k="${k}" data-i="${i}" value="${esc(r.name)}" style="flex:1">
+      <small style="white-space:nowrap;color:${r.missing ? 'var(--bad)' : 'var(--muted)'}">${r.n} สินค้า${r.missing ? '<br>ยังไม่อยู่ในรายการ' : ''}</small>
+      <button type="button" class="btn sm line" style="width:auto;padding:6px 9px" data-up="${k}|${i}" ${i ? '' : 'disabled'}>↑</button>
+      <button type="button" class="btn sm line" style="width:auto;padding:6px 9px;color:var(--bad);border-color:var(--bad)" data-del="${k}|${i}">🗑</button></div>`).join('') || '<div class="hint">ยังไม่มี</div>'}
+    <div style="display:flex;gap:6px"><input id="catNew_${k}" placeholder="เพิ่ม${LBL[k]}ใหม่"><button type="button" class="btn sm" style="width:auto" data-add="${k}">+ เพิ่ม</button></div></div>`;
+  const render = () => {
+    box.innerHTML = `<div class="fhead"><h3>🏷️ จัดการหมวดสินค้า</h3><button class="fx" id="catX">✕</button></div>
+      <div class="hint">แก้ชื่อในช่องได้เลย — สินค้าที่ใช้ชื่อเดิมจะเปลี่ยนตามตอนบันทึก · ลำดับนี้ใช้กับปุ่มกรองและหน้าขาย · หมวดย่อยใช้ร่วมกันทุกหมวด</div>
+      ${sec('category')}${sec('subcategory')}
+      <div class="ffoot"><div></div><button class="btn" id="catSave">บันทึก</button></div>`;
+    $('catX').onclick = close;
+    box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.add, v = $('catNew_' + k).value.replace(/,/g, ' ').trim(); if (!v) return; if (S[k].some(r => !r.del && r.name === v)) return POS.toast('มีชื่อนี้แล้ว', true); S[k].push({ orig: '', name: v, n: 0 }); render(); });
+    box.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { keep(); const [k, i] = b.dataset.up.split('|'); const a = S[k]; let j = +i - 1; while (j >= 0 && a[j].del) j--; if (j < 0) return; [a[j], a[+i]] = [a[+i], a[j]]; render(); });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      keep(); const [k, i] = b.dataset.del.split('|'), r = S[k][+i];
+      if (r.n && !await confirmBox(`ลบ${LBL[k]} "${r.orig || r.name}"?`, `สินค้า ${r.n} รายการที่อยู่ใน${LBL[k]}นี้จะกลายเป็น "ไม่มี${LBL[k]}" (ตั้งใหม่ได้ที่หน้าแก้สินค้า)`, 'ลบ', true)) return;
+      r.del = true; render();
+    });
+    $('catSave').onclick = async () => {
+      keep();
+      const out = {}, renames = { category: {}, subcategory: {} };
+      for (const k of ['category', 'subcategory']) {
+        const live = S[k].filter(r => !r.del);
+        if (live.some(r => !r.name)) return POS.toast('ชื่อ' + LBL[k] + 'ห้ามว่าง', true);
+        const names = live.map(r => r.name); if (new Set(names).size !== names.length) return POS.toast(LBL[k] + 'มีชื่อซ้ำ', true);
+        out[k] = names;
+        S[k].forEach(r => { if (!r.orig || !r.n) return; if (r.del) renames[k][r.orig] = ''; else if (r.name !== r.orig) renames[k][r.orig] = r.name; });
+      }
+      const b = $('catSave'); busy(b, true);
+      try {
+        const res = await POS.call('saveCategories', { categories: out.category, subcategories: out.subcategory, renames });
+        D.settings = res.settings; POS.toast('บันทึกหมวดแล้ว' + (res.changed ? ` · แก้ในสินค้า ${res.changed} รายการ` : ''));
+        close(); await load(); renderProducts();
+        if (fromEditor && $('fCat')) { const c = $('fCat').value, sb = $('fSub').value, L = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean); $('fCat').innerHTML = opts(L(D.settings.categories), renames.category[c] !== undefined ? renames.category[c] : c); $('fSub').innerHTML = opts(L(D.settings.subcategories), renames.subcategory[sb] !== undefined ? renames.subcategory[sb] : sb); }
+      } catch (e) { POS.toast(e.message, true); busy(b, false, 'บันทึก'); }
+    };
+  };
+  render();
+  host.classList.add('on', 'card'); box.scrollTop = 0;
 }
 function renderProducts() {
   if (sorting === 'prod') {
@@ -845,7 +902,7 @@ function editProduct(id, copy) {
       ${imgBlock(p.image_url, '📦')}
       <label>ชื่อสินค้า *</label><input id="fName" value="${esc(p.name)}">
       <div class="row"><div><label>SKU</label><input id="fSku" value="${esc(p.sku)}" autocapitalize="characters"></div><div><label>หน่วย</label><select id="fUnit">${opts(list(s.units), p.unit)}</select></div></div>
-      <div class="row"><div><label>หมวดหมู่</label><select id="fCat">${opts(list(s.categories), p.category)}</select></div><div><label>หมวดย่อย</label><select id="fSub">${opts(list(s.subcategories), p.subcategory)}</select></div></div>
+      <div class="row"><div><label>หมวดหมู่ <a style="font-weight:400" onclick="openCats(true)">🏷️ จัดการ</a></label><select id="fCat">${opts(list(s.categories), p.category)}</select></div><div><label>หมวดย่อย</label><select id="fSub">${opts(list(s.subcategories), p.subcategory)}</select></div></div>
       ${p.has_variants || D.products.some(x => x.pack_of && x.pack_of === id) ? '' : `<div class="sec" style="margin-top:12px"><h4>📦 สินค้าแบบกล่อง / แพ็ก</h4>
         <div class="row"><div><label>บรรจุสินค้า (หน่วยย่อย)</label><select id="fPackOf"><option value="">— ไม่ใช่ (สินค้าชิ้นเดียว) —</option>${D.products.filter(x => x.product_id !== id && !x.has_variants && !x.pack_of).map(x => `<option value="${esc(x.product_id)}" ${x.product_id === p.pack_of ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
         <div style="flex:.45"><label>จำนวน</label><input id="fPackQty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(p.pack_qty || '')}" placeholder="7"></div></div>
@@ -2580,7 +2637,7 @@ function renderSettings() {
   // ข้อมูลร้านที่กำลังแก้ (ร้านใหม่: เริ่มจากค่าว่าง ใบเสร็จแสดงโลโก้)
   const sh = src ? { ...src } : { shop_id: '', label: '', active: true, receipt_logo: 'on', receipt_qr: 'none' };
   const usedBy = id => WHS().filter(w => w.shop_id === id);
-  const keepG = () => ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
+  const keepG = () => ['current_event', 'units', 'department'].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
   const keepS = () => { if ($('sh_label')) sh.label = $('sh_label').value; ['shop_name', ...RC_KEYS].forEach(k => { if ($('s_' + k)) sh[k] = $('s_' + k).value; }); };
   const render = () => {
     el.innerHTML = `
@@ -2620,8 +2677,7 @@ function renderSettings() {
       </div>
       <div class="sec"><h4>⚙️ ตั้งค่าทั่วไป</h4>
         <label>ชื่องานเริ่มต้น (พนักงานเปลี่ยนในเครื่องตัวเองได้)</label><input id="s_current_event" value="${esc(s.current_event)}">
-        <label>หมวดหมู่ (คั่นด้วย ,)</label><input id="s_categories" value="${esc(s.categories)}">
-        <label>หมวดย่อย (คั่นด้วย ,)</label><input id="s_subcategories" value="${esc(s.subcategories)}">
+        <label>หมวดหมู่ / หมวดย่อย</label><div class="hint">${esc(s.categories || '-')}<br>${esc(s.subcategories || '-')}</div><button type="button" class="btn sm line" onclick="openCats()" style="margin-top:6px">🏷️ จัดการหมวดหมู่</button>
         <label>หน่วย (คั่นด้วย ,)</label><input id="s_units" value="${esc(s.units)}">
         <label>แผนก (ใช้ในใบเบิก)</label><input id="s_department" value="${esc(s.department || '')}">
         <br><button class="btn" id="sSave">บันทึกการตั้งค่าทั่วไป</button>
@@ -2673,7 +2729,7 @@ function renderSettings() {
     $('sSave').onclick = async () => {
       keepG(); const b = $('sSave'); busy(b, true);
       try {
-        const g = {}; ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => g[k] = s[k]);
+        const g = {}; ['current_event', 'units', 'department'].forEach(k => g[k] = s[k]);
         const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast('บันทึกแล้ว'); busy(b, false);
       } catch (e) { POS.toast(e.message, true); busy(b, false); }
     };
