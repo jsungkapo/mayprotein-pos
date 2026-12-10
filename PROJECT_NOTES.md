@@ -281,3 +281,10 @@
 - createSale รับ omise_charge_id → ตรวจ successful + ยอดตรง (สตางค์) + ไม่ซ้ำ → Sales.pay_ref
 - ย้าย shipConfig/shipList ไป ADMIN_ACTIONS (แอดมินดูรายการพัสดุได้)
 
+
+## ผู้แนะนำ / Affiliate (v1.92)
+- ชีต Affiliates (aff_id AF0001, code, name, phone, payout_info, commission_pct, discount_pct ว่าง = ใช้ค่ารวม, active) · AffPayouts (AP0001)
+- Settings: aff_on, aff_discount_pct (ส่วนลดลูกค้า), aff_commission_pct (ค่าแนะนำ) — ตั้งที่ ตั้งค่า → 🤝
+- หน้าขาย: ช่อง 🤝 รหัสผู้แนะนำ ในหน้าชำระเงิน (รายชื่อมากับ catalog) · ส่วนลดผู้แนะนำคิดหลังส่วนลดท้ายบิล ก่อนส่วนลดสมาชิก
+- ค่าแนะนำ = % ของยอดสินค้าสุทธิหลังหักส่วนลดทั้งหมด ไม่รวมค่าส่ง · เก็บใน Sales.aff_* · บิลยกเลิกไม่นับ
+- หลังบ้าน แท็บ ผู้แนะนำ: รายชื่อ เพิ่ม/แก้, สรุปตามช่วงวันที่, บันทึกจ่าย (Sales.aff_payout_id) / ยกเลิกการจ่าย
