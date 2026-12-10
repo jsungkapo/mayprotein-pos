@@ -19,6 +19,11 @@ window.POS_CONFIG = {
   const css = `html:root{--pink:${c.p}!important;--pink-soft:${c.soft}!important;--bg:${c.bg}!important}
     header.top,header.top a,header.top .back,header.top button{color:${c.on}!important}
     .btn:not(.line):not(.g){color:${c.on}!important}
+    header.top{background:${c.p}!important}
+    header.top .who button{background:#fff3!important;color:${c.on}!important;border-color:#fff6!important}
+    #loginScreen .login-logo .mark{background:${c.p}!important}
+    #side .shead b{color:${c.p}!important}
+    .home .bolt{background:${c.soft}!important}
     #testRibbon:not(.bad){background:#1e5bc6!important;color:#fff!important}`;
   const st = document.createElement('style'); st.id = 'stgTheme'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
