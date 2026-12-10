@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.90'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.93'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -31,7 +31,9 @@ const SCHEMA = {
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee', 'pay_ref'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee', 'pay_ref', 'aff_id', 'aff_code', 'aff_name', 'aff_discount_pct', 'aff_discount_amount', 'aff_commission_pct', 'aff_commission', 'aff_payout_id'],
+  Affiliates: ['aff_id', 'code', 'name', 'phone', 'payout_info', 'commission_pct', 'discount_pct', 'active', 'note', 'created_at', 'created_by', 'updated_at'],
+  AffPayouts: ['payout_id', 'created_at', 'aff_id', 'aff_name', 'bills', 'sales', 'amount', 'date_from', 'date_to', 'note', 'paid_by'],
   ChannelMap: ['channel', 'ext_key', 'ext_name', 'item_id', 'qty_mult', 'updated_at'],
   ChannelOrders: ['channel', 'order_no', 'status', 'bill_id', 'order_date', 'total', 'note', 'items_json', 'updated_at'],
   Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at', 'line_uid', 'line_name', 'line_linked_at'],
@@ -57,6 +59,9 @@ const DEFAULT_SETTINGS = {
   subcategories: 'โปรตีน,พรีเวิร์กเอาต์,More',
   units: 'ซอง,ชิ้น',
   department: 'Protein',
+  aff_on: 'on',
+  aff_commission_pct: '10',
+  aff_discount_pct: '5',
   receipt_name: '',
   receipt_address: '',
   receipt_phone: '',
@@ -102,9 +107,9 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
-  shipList: shipList_,
+  shipList: shipList_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
   stockSummary: stockSummary_,
   saveOrder: saveOrder_,
   getAdminData: getAdminData_, updateUser: updateUser_,
@@ -183,7 +188,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n17')) return;
+  if (cache.get('setup_ok_n18')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -213,13 +218,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n17')) return;
+    if (cache.get('setup_ok_n18')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n17', '1', 21600);
+    cache.put('setup_ok_n18', '1', 21600);
   });
 }
 
@@ -606,7 +611,7 @@ function catalog_(admin) {
       packages: packages.filter(function (k) { return k.active; }),
       warehouses: warehouses.filter(function (w) { return w.active; }), stock: stock, default_warehouse: defaultWarehouse_(warehouses),
       shops: loadShops_().filter(function (x) { return x.active; }), lots: loadLots_(true),
-      settings: settingsMap_()
+      settings: settingsMap_(), affiliates: affLiteList_()
     };
   }
   return { packs: packs, products: products, variants: variants, packages: packages, warehouses: warehouses, stock: stock, default_warehouse: defaultWarehouse_(warehouses), shops: loadShops_(), lots: loadLots_(false), settings: settingsMap_() };
@@ -614,7 +619,7 @@ function catalog_(admin) {
 
 function cachedCatalog_(admin) {
   const cache = CacheService.getScriptCache();
-  const key = admin ? 'cat_admin_v4' : 'cat_user_v4';
+  const key = admin ? 'cat_admin_v5' : 'cat_user_v5';
   const hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const data = catalog_(admin);
@@ -623,7 +628,7 @@ function cachedCatalog_(admin) {
 }
 
 function catalogChanged_() {
-  CacheService.getScriptCache().removeAll(['cat_admin_v4', 'cat_user_v4']);
+  CacheService.getScriptCache().removeAll(['cat_admin_v5', 'cat_user_v5']);
 }
 
 function getCatalog_() { return cachedCatalog_(false); }
@@ -778,7 +783,7 @@ function createSale_(p, user) {
 
     const items = [];
     const deductions = [];
-    let subtotal = 0;
+    let subtotal = 0, fullPrice = 0;   // fullPrice = สินค้าราคาเต็ม (ไม่ใช่แพ็กเกจ/โปร) → ฐานของส่วนลด/ค่าแนะนำผู้แนะนำ
     let setNo = 0;
 
     lines.forEach(function (ln) {
@@ -841,19 +846,23 @@ function createSale_(p, user) {
         if (!active && !p.offline) throw new Error(it.name + ' ปิดขายอยู่ (เช่น สินค้าหมด) — เปิดขายได้ที่หลังบ้าน');
         const price = it.sheet === 'Variants' ? it.price : num_(it.product.price);
         items.push({ item_id: id, item_name: it.name, qty: qty, unit_price: price, line_total: price * qty, package_id: '', package_set_no: '', slot: '' });
-        subtotal += price * qty;
+        subtotal += price * qty; fullPrice += price * qty;
         deductions.push([id, qty]);
       }
     });
     if (!items.length) throw new Error('ไม่มีสินค้าในตะกร้า');
 
+    // ใช้รหัสผู้แนะนำ → ใส่ส่วนลดท้ายบิลไม่ได้
+    if (str_(p.aff_code).trim() && num_(p.discount_value) > 0 && !p.offline) throw new Error('ใช้รหัสผู้แนะนำแล้ว ใส่ส่วนลดท้ายบิลไม่ได้');
     const dType = str_(p.discount_type) === 'percent' ? 'percent' : 'baht';
-    const dValue = Math.max(0, num_(p.discount_value));
+    const dValue = str_(p.aff_code).trim() ? 0 : Math.max(0, num_(p.discount_value));
     let dAmount = dType === 'percent' ? subtotal * Math.min(dValue, 100) / 100 : dValue;
     dAmount = Math.min(subtotal, Math.round(dAmount * 100) / 100);
     // สมาชิก: ส่วนลดตามระดับ + แลกแต้ม + แต้มที่ได้
-    const mem = memberForSale_(p, subtotal, dAmount, user);
-    const goods = Math.round((subtotal - dAmount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
+    // ผู้แนะนำ (affiliate): ลูกค้าได้ส่วนลด % ก่อนส่วนลดสมาชิก · ผู้แนะนำได้ค่าแนะนำ % ของยอดสินค้าสุทธิ
+    const aff = affForSale_(p, fullPrice);
+    const mem = memberForSale_(p, subtotal, dAmount + aff.amount, user);
+    const goods = Math.round((subtotal - dAmount - aff.amount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
     // ค่าจัดส่ง: บวกท้ายบิล (ไม่ได้ส่วนลด ไม่นับแต้มสมาชิก)
     const shipFee = Math.min(100000, Math.max(0, Math.round(num_(p.shipping_fee) * 100) / 100));
     const total = Math.round((goods + shipFee) * 100) / 100;
@@ -907,6 +916,8 @@ function createSale_(p, user) {
         return legacy || (act[0] || {}).shop_id || '';
       })()
     };
+    if (aff.r) Object.assign(bill, { aff_id: str_(aff.r.aff_id), aff_code: str_(aff.r.code), aff_name: str_(aff.r.name), aff_discount_pct: aff.discount_pct, aff_discount_amount: aff.amount,
+      aff_commission_pct: aff.commission_pct, aff_commission: Math.round((fullPrice - aff.amount) * aff.commission_pct) / 100 });
     if (mem.member) {
       Object.assign(bill, { member_id: mem.member.member_id, member_name: mem.member.name, member_discount_pct: mem.member_discount_pct, member_discount_amount: mem.member_discount_amount,
         points_redeemed: mem.points_redeemed, points_discount: mem.points_discount, points_earned: mem.points_earned });
@@ -916,7 +927,7 @@ function createSale_(p, user) {
     if (p.shipping && typeof p.shipping === 'object' && str_(p.shipping.dst_name)) bill.ship = shipPublic_(shipUpsert_(billId, p.shipping, user, null));
     appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
     log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)' })[method] +
-      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (shipFee ? ' · ค่าส่ง ' + shipFee + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (payRef ? ' · QR Omise ' + payRef : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
+      (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (aff.r ? ' · ผู้แนะนำ ' + str_(aff.r.code) + ' ' + str_(aff.r.name) + (aff.amount ? ' ลด ' + aff.amount + ' ฿' : '') + ' ค่าแนะนำ ' + bill.aff_commission + ' ฿' : '') + (shipFee ? ' · ค่าส่ง ' + shipFee + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (payRef ? ' · QR Omise ' + payRef : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
       (mem.member ? ' · สมาชิก ' + mem.member.name + (mem.member_discount_amount ? ' ลด ' + mem.member_discount_pct + '%' : '') + (mem.points_redeemed ? ' แลก ' + mem.points_redeemed + ' แต้ม' : '') + ' +' + mem.points_earned + ' แต้ม' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
     delete bill.client_id;
     bill.items = items;
@@ -1017,7 +1028,9 @@ function cleanSale_(r) {
     customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: normTax_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
     member_id: str_(r.member_id), member_name: str_(r.member_name), member_discount_pct: num_(r.member_discount_pct), member_discount_amount: num_(r.member_discount_amount),
     points_redeemed: num_(r.points_redeemed), points_discount: num_(r.points_discount), points_earned: num_(r.points_earned),
-    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no), shipping_fee: num_(r.shipping_fee), pay_ref: str_(r.pay_ref)
+    channel: str_(r.channel), ext_order_no: str_(r.ext_order_no), shipping_fee: num_(r.shipping_fee), pay_ref: str_(r.pay_ref),
+    aff_id: str_(r.aff_id), aff_code: str_(r.aff_code), aff_name: str_(r.aff_name), aff_discount_pct: num_(r.aff_discount_pct), aff_discount_amount: num_(r.aff_discount_amount),
+    aff_commission_pct: num_(r.aff_commission_pct), aff_commission: num_(r.aff_commission), aff_payout_id: str_(r.aff_payout_id)
   };
 }
 
@@ -1932,7 +1945,7 @@ function lineSync_(p, user) {
           if (k) updateRow_('ChannelOrders', k._row, data); else appendRow_('ChannelOrders', data);
           res.waiting++; return;
         }
-        const bill = createExternalSale_({ channel: 'LINE', order_no: o.no, when: when, wh: wh, lines: lines, shipping: o.shipping, discount: o.discount, customer: o.customer }, user);
+        const bill = createExternalSale_({ channel: 'LINE', order_no: o.no, when: when, wh: wh, lines: lines, shipping: o.shipping, discount: o.discount, order_total: o.total, customer: o.customer }, user);
         const data = { channel: 'LINE', order_no: o.no, status: 'created', bill_id: bill.bill_id, order_date: when, total: bill.total, note: '', items_json: JSON.stringify(o.items), updated_at: now_() };
         if (k) updateRow_('ChannelOrders', k._row, data); else appendRow_('ChannelOrders', data);
         res.created++;
@@ -1962,14 +1975,25 @@ function createExternalSale_(o, user) {
     sub += lineTotal;
     changeStock_(idx, l.item_id, -qty, o.wh);
   });
-  const autoHidden = flushStock_(idx, user);
   sub = Math.round(sub * 100) / 100;
+  // ราคาจาก LINE บางทีเป็นราคาเต็ม (ก่อนโปร) → ปรับให้ตรงยอดที่ลูกค้าจ่ายจริง (ยอดออเดอร์ − ค่าส่ง)
+  const ship = Math.max(0, Math.round(num_(o.shipping) * 100) / 100);
+  const goodsNet = num_(o.order_total) > 0 ? Math.round((num_(o.order_total) - ship) * 100) / 100 : 0;
+  if (goodsNet > 0 && !(o.discount > 0) && Math.abs(sub - goodsNet) > 0.01 && sub > 0) {
+    const f = goodsNet / sub; let acc = 0;
+    items.forEach(function (it, i) {
+      it.line_total = i === items.length - 1 ? Math.round((goodsNet - acc) * 100) / 100 : Math.round(it.line_total * f * 100) / 100;
+      acc += it.line_total; it.unit_price = it.qty ? Math.round(it.line_total / it.qty * 100) / 100 : 0;
+    });
+    sub = goodsNet;
+  }
+  const autoHidden = flushStock_(idx, user);
   const disc = Math.min(sub, Math.max(0, o.discount || 0));
-  const total = Math.round((sub - disc) * 100) / 100;
+  const total = Math.round((sub - disc + ship) * 100) / 100;
   const sales = readTable_('Sales');
   const billId = newBillId_(sales, o.when, 'LN');
   const bill = { bill_id: billId, datetime: o.when, event_name: '', subtotal: sub, discount_type: 'baht', discount_value: disc, discount_amount: disc, total: total, payment_method: 'transfer',
-    note: o.channel + ' #' + o.order_no + (o.shipping ? ' · ค่าส่ง ' + o.shipping + ' ฿ (ไม่รวมในยอด)' : ''), staff: user.display_name, client_id: o.channel + ':' + o.order_no, warehouse_id: o.wh,
+    note: o.channel + ' #' + o.order_no, shipping_fee: ship || '', staff: user.display_name, client_id: o.channel + ':' + o.order_no, warehouse_id: o.wh,
     shop_id: (loadWarehouses_().filter(function (w) { return w.warehouse_id === o.wh; })[0] || {}).shop_id || '', customer_name: o.customer || '', channel: o.channel, ext_order_no: o.order_no };
   appendRow_('Sales', bill);
   appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
@@ -2384,6 +2408,130 @@ function adjustPoints_(p, user) {
   });
 }
 /** ตรวจสมาชิกในบิล + คิดส่วนลดระดับ + แลกแต้ม (เรียกใน lock ของ createSale) */
+/* ---------------- Affiliate (ผู้แนะนำ) ----------------
+ * ใช้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรไม่ร่วม) · ใช้แล้วใส่ส่วนลดท้ายบิลไม่ได้
+ * ลูกค้าได้ส่วนลด aff_discount_pct % ของสินค้าราคาเต็ม · ผู้แนะนำได้ค่าแนะนำ aff_commission_pct % ของ (สินค้าราคาเต็ม − ส่วนลดผู้แนะนำ)
+ * % ตั้งรวมที่ Settings · ตั้งรายคนได้ (ช่องว่าง = ใช้ค่ารวม) · บิลที่ยกเลิกไม่นับค่าแนะนำ · จ่ายแล้วบันทึกใน AffPayouts */
+function affCfg_(st) {
+  st = st || settingsMap_();
+  return { on: str_(st.aff_on) !== 'off', commission: Math.max(0, Math.min(100, num_(st.aff_commission_pct))), discount: Math.max(0, Math.min(100, num_(st.aff_discount_pct))) };
+}
+function affPct_(own, def) { return str_(own) === '' ? def : Math.max(0, Math.min(100, num_(own))); }
+function affOut_(r, cfg) {
+  return { aff_id: str_(r.aff_id), code: str_(r.code), name: str_(r.name), phone: normPhone_(r.phone), payout_info: str_(r.payout_info), note: str_(r.note),
+    own_commission: str_(r.commission_pct), own_discount: str_(r.discount_pct),
+    commission_pct: affPct_(r.commission_pct, cfg.commission), discount_pct: affPct_(r.discount_pct, cfg.discount),
+    active: str_(r.active) === '' ? true : bool_(r.active), created_at: str_(r.created_at) };
+}
+/** หน้าขาย: รหัส + ชื่อ + % ส่วนลด (ไม่ส่งเบอร์/บัญชี/ค่าแนะนำ) */
+function affLiteList_() {
+  const cfg = affCfg_();
+  if (!cfg.on) return [];
+  return readTable_('Affiliates').map(function (r) { return affOut_(r, cfg); }).filter(function (a) { return a.active && a.code; })
+    .map(function (a) { return { aff_id: a.aff_id, code: a.code, name: a.name, discount_pct: a.discount_pct }; });
+}
+function affLite_() { return { affiliates: affLiteList_(), on: affCfg_().on }; }
+function affForSale_(p, base) {
+  const out = { r: null, amount: 0, discount_pct: 0, commission_pct: 0 };
+  const code = str_(p.aff_code).trim().toUpperCase();
+  if (!code) return out;
+  const cfg = affCfg_();
+  if (!cfg.on) { if (p.offline) return out; throw new Error('ระบบผู้แนะนำปิดอยู่'); }
+  const r = readTable_('Affiliates').filter(function (x) { return str_(x.code).toUpperCase() === code; })[0];
+  if (!r) { if (p.offline) return out; throw new Error('ไม่พบรหัสผู้แนะนำ ' + code); }
+  const a = affOut_(r, cfg);
+  if (!a.active && !p.offline) throw new Error('รหัสผู้แนะนำ ' + code + ' ปิดใช้งานอยู่');
+  if (!(base > 0) && !p.offline) throw new Error('รหัสผู้แนะนำใช้ได้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรโมชันไม่ร่วม) — บิลนี้ไม่มีสินค้าราคาเต็ม');
+  out.r = r; out.discount_pct = a.discount_pct; out.commission_pct = a.commission_pct;
+  const left = Math.max(0, base);
+  out.amount = Math.min(left, Math.round(left * a.discount_pct) / 100);
+  return out;
+}
+function affList_() {
+  const cfg = affCfg_();
+  const stats = {};
+  readTable_('Sales').forEach(function (s) {
+    const id = str_(s.aff_id); if (!id || str_(s.status) === 'cancelled') return;
+    const x = stats[id] || (stats[id] = { bills: 0, sales: 0, commission: 0, unpaid: 0, last: '' });
+    x.bills++; x.sales += num_(s.total) - num_(s.shipping_fee); x.commission += num_(s.aff_commission);
+    if (!str_(s.aff_payout_id)) x.unpaid += num_(s.aff_commission);
+    if (str_(s.datetime) > x.last) x.last = str_(s.datetime);
+  });
+  const r2 = function (v) { return Math.round(v * 100) / 100; };
+  return { cfg: cfg, affiliates: readTable_('Affiliates').map(function (r) {
+    const a = affOut_(r, cfg), x = stats[a.aff_id] || { bills: 0, sales: 0, commission: 0, unpaid: 0, last: '' };
+    return Object.assign(a, { bills: x.bills, sales: r2(x.sales), commission: r2(x.commission), unpaid: r2(x.unpaid), last_sale: x.last });
+  }), payouts: readTable_('AffPayouts').map(function (r) {
+    return { payout_id: str_(r.payout_id), created_at: str_(r.created_at), aff_id: str_(r.aff_id), aff_name: str_(r.aff_name), bills: num_(r.bills), sales: num_(r.sales), amount: num_(r.amount), date_from: str_(r.date_from), date_to: str_(r.date_to), note: str_(r.note), paid_by: str_(r.paid_by) };
+  }).reverse() };
+}
+function affSave_(p, user) {
+  return withLock_(function () {
+    const rows = readTable_('Affiliates');
+    const id = str_(p.aff_id);
+    const r = id ? rows.filter(function (x) { return str_(x.aff_id) === id; })[0] : null;
+    if (id && !r) throw new Error('ไม่พบผู้แนะนำ ' + id);
+    const name = str_(p.name).trim();
+    if (!name) throw new Error('ใส่ชื่อผู้แนะนำ');
+    let code = str_(p.code).trim().toUpperCase().replace(/\s+/g, '');
+    if (code && !/^[A-Z0-9_-]{2,20}$/.test(code)) throw new Error('รหัสใช้ได้เฉพาะ A-Z 0-9 _ - ยาว 2-20 ตัว');
+    const pct = function (v, label) { if (str_(v) === '') return ''; const n = num_(v); if (!(n >= 0 && n <= 100)) throw new Error(label + ' ต้องอยู่ระหว่าง 0-100'); return String(n); };
+    const data = { name: name, phone: str_(p.phone), payout_info: str_(p.payout_info), note: str_(p.note),
+      commission_pct: pct(p.commission_pct, '% ค่าแนะนำ'), discount_pct: pct(p.discount_pct, '% ส่วนลดลูกค้า'), active: p.active === false ? 'FALSE' : 'TRUE', updated_at: now_() };
+    let newId = id;
+    if (!r) {
+      let max = 0; rows.forEach(function (x) { const m = str_(x.aff_id).match(/(\d+)$/); if (m) max = Math.max(max, +m[1]); });
+      newId = 'AF' + pad_(max + 1, 4);
+      if (!code) code = 'AF' + pad_(max + 1, 3);
+    }
+    if (!code) code = str_(r.code);
+    if (rows.some(function (x) { return str_(x.code).toUpperCase() === code && str_(x.aff_id) !== newId; })) throw new Error('รหัส ' + code + ' ถูกใช้แล้ว');
+    data.code = code;
+    if (r) { updateRow_('Affiliates', r._row, data); log_(user, 'แก้ไข', 'ผู้แนะนำ', newId, name, diff_(r, data) || 'แก้ไข'); }
+    else { appendRow_('Affiliates', Object.assign({ aff_id: newId, created_at: now_(), created_by: user.display_name }, data)); log_(user, 'เพิ่ม', 'ผู้แนะนำ', newId, name, 'รหัส ' + code); }
+    catalogChanged_();
+    return affList_();
+  });
+}
+/** สรุปค่าแนะนำตามช่วงวันที่: { from, to, aff_id? } → รายคน + รายการบิล */
+function affReport_(p) {
+  const from = str_(p.from) || '0000', to = str_(p.to) || '9999';
+  const bills = readTable_('Sales').filter(function (s) {
+    const d = str_(s.datetime).slice(0, 10);
+    return str_(s.aff_id) && str_(s.status) !== 'cancelled' && d >= from && d <= to && (!p.aff_id || str_(s.aff_id) === str_(p.aff_id));
+  }).map(function (s) { return { bill_id: str_(s.bill_id), datetime: str_(s.datetime), aff_id: str_(s.aff_id), aff_code: str_(s.aff_code), aff_name: str_(s.aff_name), total: num_(s.total), sales: Math.round((num_(s.total) - num_(s.shipping_fee)) * 100) / 100, discount: num_(s.aff_discount_amount), commission_pct: num_(s.aff_commission_pct), commission: num_(s.aff_commission), payout_id: str_(s.aff_payout_id), staff: str_(s.staff), member_name: str_(s.member_name) || str_(s.customer_name) }; });
+  return { bills: bills };
+}
+/** บันทึกว่าจ่ายค่าแนะนำแล้ว: { aff_id, bill_ids, note } */
+function affPay_(p, user) {
+  return withLock_(function () {
+    const aff = readTable_('Affiliates').filter(function (x) { return str_(x.aff_id) === str_(p.aff_id); })[0];
+    if (!aff) throw new Error('ไม่พบผู้แนะนำ');
+    const want = {}; (p.bill_ids || []).forEach(function (b) { want[str_(b)] = 1; });
+    const sales = readTable_('Sales').filter(function (s) { return want[str_(s.bill_id)] && str_(s.aff_id) === str_(aff.aff_id) && str_(s.status) !== 'cancelled' && !str_(s.aff_payout_id); });
+    if (!sales.length) throw new Error('ไม่มีบิลค้างจ่าย');
+    const pays = readTable_('AffPayouts');
+    let max = 0; pays.forEach(function (x) { const m = str_(x.payout_id).match(/(\d+)$/); if (m) max = Math.max(max, +m[1]); });
+    const pid = 'AP' + pad_(max + 1, 4);
+    let amt = 0, sum = 0, dmin = '9999', dmax = '';
+    sales.forEach(function (s) { amt += num_(s.aff_commission); sum += num_(s.total) - num_(s.shipping_fee); const d = str_(s.datetime).slice(0, 10); if (d < dmin) dmin = d; if (d > dmax) dmax = d; updateRow_('Sales', s._row, { aff_payout_id: pid }); });
+    amt = Math.round(amt * 100) / 100;
+    appendRow_('AffPayouts', { payout_id: pid, created_at: now_(), aff_id: str_(aff.aff_id), aff_name: str_(aff.name), bills: sales.length, sales: Math.round(sum * 100) / 100, amount: amt, date_from: dmin, date_to: dmax, note: str_(p.note), paid_by: user.display_name });
+    log_(user, 'จ่ายค่าแนะนำ', 'ผู้แนะนำ', str_(aff.aff_id), str_(aff.name), pid + ' · ' + sales.length + ' บิล · ' + amt + ' ฿' + (p.note ? ' · ' + str_(p.note) : ''));
+    return affList_();
+  });
+}
+function affCancelPayout_(p, user) {
+  return withLock_(function () {
+    const pr = readTable_('AffPayouts').filter(function (x) { return str_(x.payout_id) === str_(p.payout_id); })[0];
+    if (!pr) throw new Error('ไม่พบรายการจ่าย');
+    if (/^ยกเลิก/.test(str_(pr.note))) throw new Error('ยกเลิกไปแล้ว');
+    readTable_('Sales').forEach(function (s) { if (str_(s.aff_payout_id) === str_(pr.payout_id)) updateRow_('Sales', s._row, { aff_payout_id: '' }); });
+    updateRow_('AffPayouts', pr._row, { note: 'ยกเลิก ' + now_() + ' โดย ' + user.display_name + (str_(pr.note) ? ' · ' + str_(pr.note) : ''), amount: 0 });
+    log_(user, 'ยกเลิก', 'ผู้แนะนำ', str_(pr.aff_id), str_(pr.aff_name), 'ยกเลิกการจ่าย ' + str_(pr.payout_id));
+    return affList_();
+  });
+}
 function memberForSale_(p, subtotal, dAmount, user) {
   const out = { member: null, member_discount_pct: 0, member_discount_amount: 0, points_redeemed: 0, points_discount: 0, cfg: null };
   const id = str_(p.member_id);
@@ -2988,7 +3136,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n17');
+  CacheService.getScriptCache().remove('setup_ok_n18');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);

@@ -167,7 +167,6 @@
     const enc = new TextEncoder();
     const parts = []; let len = 0; const offs = [];
     const push = b => { if (typeof b === 'string') b = enc.encode(b); parts.push(b); len += b.length; };
-    const PW = 595.28, PH = 841.89;
     const n = canvases.length;
     const total = 2 + n * 3;
     push('%PDF-1.4\n');
@@ -176,6 +175,7 @@
     offs[2] = len; push(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${n} >>\nendobj\n`);
     canvases.forEach((c, i) => {
       const pg = 3 + i * 3, ct = pg + 1, im = pg + 2;
+      const PW = +(c.width / DPI * 72).toFixed(2), PH = +(c.height / DPI * 72).toFixed(2);   // ขนาดหน้าตามรูป (A4 / A5)
       offs[pg] = len; push(`${pg} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im${i} ${im} 0 R >> >> /Contents ${ct} 0 R >>\nendobj\n`);
       const stream = `q ${PW} 0 0 ${PH} 0 0 cm /Im${i} Do Q`;
       offs[ct] = len; push(`${ct} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`);
@@ -193,7 +193,7 @@
   // ใช้ร่วมกับรายงานยอดขาย (report.js)
   window.PdfKit = {
     W, H, MM, PT, FONT, painter, buildPdf, thaiDate: shortThai,
-    newPage() { const c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); return { canvas: c, P: painter(ctx), ctx }; },
+    newPage(wmm, hmm) { const c = document.createElement('canvas'); c.width = wmm ? Math.round(wmm * MM) : W; c.height = hmm ? Math.round(hmm * MM) : H; const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); return { canvas: c, P: painter(ctx), ctx }; },
     async fonts() { try { if (document.fonts) await Promise.race([document.fonts.load(`700 ${20 * PT}px Sarabun`).then(() => document.fonts.load(`400 ${13 * PT}px Sarabun`)), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} }
   };
 

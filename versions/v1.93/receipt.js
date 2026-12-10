@@ -111,6 +111,7 @@
     const pcs = heads.reduce((a, i) => a + Number(i.qty || 0), 0);
     pair(`รวม (${pcs} ชิ้น)`, money(b.subtotal), 14);
     if (Number(b.discount_amount)) pair('ส่วนลด' + (b.discount_type === 'percent' ? ' ' + b.discount_value + '%' : ''), '-' + money(b.discount_amount), 14);
+    if (Number(b.aff_discount_amount)) pair('ส่วนลดผู้แนะนำ ' + (b.aff_code || '') + ' ' + b.aff_discount_pct + '%', '-' + money(b.aff_discount_amount), 14);
     if (Number(b.member_discount_amount)) pair('ส่วนลดสมาชิก ' + b.member_discount_pct + '%', '-' + money(b.member_discount_amount), 14);
     if (Number(b.points_discount)) pair('แลก ' + b.points_redeemed + ' แต้ม', '-' + money(b.points_discount), 14);
     if (Number(b.shipping_fee)) pair('ค่าจัดส่ง', '+' + money(b.shipping_fee), 14);
@@ -319,7 +320,7 @@
       if (no < heads.length) P.text(`… และอีก ${heads.length - no} รายการ`, cols[1] + 1.5, y, 7.5, { color: '#555' });
       P.text('ค่าส่งสินค้า (EMS)', cols[1] + 1.5, T2 - 7, 8);
       P.text('ส่วนลด (DISCOUNT)', cols[1] + 1.5, T2 - 2.2, 8);
-      const allDisc = (+b.discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0);
+      const allDisc = (+b.discount_amount || 0) + (+b.aff_discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0);
       if (allDisc) P.text('-' + money(allDisc), cols[5] - 1.5, T2 - 2.2, 8.5, { align: 'right' });
       if (+b.shipping_fee) P.text(money(b.shipping_fee), cols[5] - 1.5, T2 - 7, 8.5, { align: 'right' });
       // ---- การชำระเงิน + ยอดรวม

@@ -2,7 +2,7 @@
  * ขายตอนไม่มีเน็ต: เก็บบิล (รวมรูปสลิป) ไว้ใน IndexedDB ของเครื่องนี้ แล้วส่งขึ้นเซิร์ฟเวอร์เองเมื่อเน็ตกลับมา
  * เซิร์ฟเวอร์กันบิลซ้ำด้วย client_id จึงส่งซ้ำได้อย่างปลอดภัย */
 (function () {
-  const DB = 'mayprotein-pos-next', STORE = 'pendingSales';
+  const DB = 'mayprotein-pos', STORE = 'pendingSales';
   let dbp = null;
   const db = () => dbp || (dbp = new Promise((res, rej) => {
     const r = indexedDB.open(DB, 1);
@@ -54,8 +54,8 @@
     },
 
     nextNo() {
-      const n = (+localStorage.getItem('posnext_offline_no') || 0) + 1;
-      try { localStorage.setItem('posnext_offline_no', String(n)); } catch (e) {}
+      const n = (+localStorage.getItem('pos_offline_no') || 0) + 1;
+      try { localStorage.setItem('pos_offline_no', String(n)); } catch (e) {}
       return n;
     },
 
