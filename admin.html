@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.92">
+<link rel="stylesheet" href="styles.css?v=1.93">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -455,7 +455,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div id="lineShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
     <div class="box" id="affSetBox"><b>🤝 ผู้แนะนำ (Affiliate)</b>
-      <div class="hint" style="margin:4px 0 8px">ลูกค้าที่บอกรหัสผู้แนะนำตอนซื้อ ได้ส่วนลด % · ผู้แนะนำได้ค่าแนะนำ % ของยอดสินค้าสุทธิ (หลังหักส่วนลด ไม่รวมค่าส่ง) · ตั้งรายคนให้ต่างจากค่านี้ได้ที่เมนู ผู้แนะนำ</div>
+      <div class="hint" style="margin:4px 0 8px">ใช้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรโมชันไม่ร่วม) · ลูกค้าได้ส่วนลด % ของสินค้าราคาเต็ม · ผู้แนะนำได้ค่าแนะนำ % ของสินค้าราคาเต็มหลังหักส่วนลดผู้แนะนำ · ใช้รหัสแล้วใส่ส่วนลดท้ายบิลไม่ได้ · ตั้งรายคนให้ต่างจากค่านี้ได้ที่เมนู ผู้แนะนำ</div>
       <div id="affSetShow"></div>
     </div>
     <div class="box" id="setBox"></div>
@@ -488,15 +488,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.92"></script>
+<script src="version.js?v=1.93"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.92"></script>
-<script src="api.js?v=1.92"></script>
-<script src="requisition.js?v=1.92"></script>
-<script src="report.js?v=1.92"></script>
-<script src="reportdash.js?v=1.92"></script>
-<script src="stockcount.js?v=1.92"></script>
-<script src="receipt.js?v=1.92"></script>
+<script src="config.js?v=1.93"></script>
+<script src="api.js?v=1.93"></script>
+<script src="requisition.js?v=1.93"></script>
+<script src="report.js?v=1.93"></script>
+<script src="reportdash.js?v=1.93"></script>
+<script src="stockcount.js?v=1.93"></script>
+<script src="receipt.js?v=1.93"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;

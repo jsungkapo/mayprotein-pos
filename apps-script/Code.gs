@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.92'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.93'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -783,7 +783,7 @@ function createSale_(p, user) {
 
     const items = [];
     const deductions = [];
-    let subtotal = 0;
+    let subtotal = 0, fullPrice = 0;   // fullPrice = สินค้าราคาเต็ม (ไม่ใช่แพ็กเกจ/โปร) → ฐานของส่วนลด/ค่าแนะนำผู้แนะนำ
     let setNo = 0;
 
     lines.forEach(function (ln) {
@@ -846,19 +846,21 @@ function createSale_(p, user) {
         if (!active && !p.offline) throw new Error(it.name + ' ปิดขายอยู่ (เช่น สินค้าหมด) — เปิดขายได้ที่หลังบ้าน');
         const price = it.sheet === 'Variants' ? it.price : num_(it.product.price);
         items.push({ item_id: id, item_name: it.name, qty: qty, unit_price: price, line_total: price * qty, package_id: '', package_set_no: '', slot: '' });
-        subtotal += price * qty;
+        subtotal += price * qty; fullPrice += price * qty;
         deductions.push([id, qty]);
       }
     });
     if (!items.length) throw new Error('ไม่มีสินค้าในตะกร้า');
 
+    // ใช้รหัสผู้แนะนำ → ใส่ส่วนลดท้ายบิลไม่ได้
+    if (str_(p.aff_code).trim() && num_(p.discount_value) > 0 && !p.offline) throw new Error('ใช้รหัสผู้แนะนำแล้ว ใส่ส่วนลดท้ายบิลไม่ได้');
     const dType = str_(p.discount_type) === 'percent' ? 'percent' : 'baht';
-    const dValue = Math.max(0, num_(p.discount_value));
+    const dValue = str_(p.aff_code).trim() ? 0 : Math.max(0, num_(p.discount_value));
     let dAmount = dType === 'percent' ? subtotal * Math.min(dValue, 100) / 100 : dValue;
     dAmount = Math.min(subtotal, Math.round(dAmount * 100) / 100);
     // สมาชิก: ส่วนลดตามระดับ + แลกแต้ม + แต้มที่ได้
     // ผู้แนะนำ (affiliate): ลูกค้าได้ส่วนลด % ก่อนส่วนลดสมาชิก · ผู้แนะนำได้ค่าแนะนำ % ของยอดสินค้าสุทธิ
-    const aff = affForSale_(p, subtotal - dAmount);
+    const aff = affForSale_(p, fullPrice);
     const mem = memberForSale_(p, subtotal, dAmount + aff.amount, user);
     const goods = Math.round((subtotal - dAmount - aff.amount - mem.member_discount_amount - mem.points_discount) * 100) / 100;
     // ค่าจัดส่ง: บวกท้ายบิล (ไม่ได้ส่วนลด ไม่นับแต้มสมาชิก)
@@ -915,7 +917,7 @@ function createSale_(p, user) {
       })()
     };
     if (aff.r) Object.assign(bill, { aff_id: str_(aff.r.aff_id), aff_code: str_(aff.r.code), aff_name: str_(aff.r.name), aff_discount_pct: aff.discount_pct, aff_discount_amount: aff.amount,
-      aff_commission_pct: aff.commission_pct, aff_commission: Math.round(goods * aff.commission_pct) / 100 });
+      aff_commission_pct: aff.commission_pct, aff_commission: Math.round((fullPrice - aff.amount) * aff.commission_pct) / 100 });
     if (mem.member) {
       Object.assign(bill, { member_id: mem.member.member_id, member_name: mem.member.name, member_discount_pct: mem.member_discount_pct, member_discount_amount: mem.member_discount_amount,
         points_redeemed: mem.points_redeemed, points_discount: mem.points_discount, points_earned: mem.points_earned });
@@ -2407,7 +2409,8 @@ function adjustPoints_(p, user) {
 }
 /** ตรวจสมาชิกในบิล + คิดส่วนลดระดับ + แลกแต้ม (เรียกใน lock ของ createSale) */
 /* ---------------- Affiliate (ผู้แนะนำ) ----------------
- * ลูกค้าที่มากับรหัสผู้แนะนำ ได้ส่วนลด aff_discount_pct % · ผู้แนะนำได้ค่าแนะนำ aff_commission_pct % ของยอดสินค้าสุทธิ (ไม่รวมค่าส่ง)
+ * ใช้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรไม่ร่วม) · ใช้แล้วใส่ส่วนลดท้ายบิลไม่ได้
+ * ลูกค้าได้ส่วนลด aff_discount_pct % ของสินค้าราคาเต็ม · ผู้แนะนำได้ค่าแนะนำ aff_commission_pct % ของ (สินค้าราคาเต็ม − ส่วนลดผู้แนะนำ)
  * % ตั้งรวมที่ Settings · ตั้งรายคนได้ (ช่องว่าง = ใช้ค่ารวม) · บิลที่ยกเลิกไม่นับค่าแนะนำ · จ่ายแล้วบันทึกใน AffPayouts */
 function affCfg_(st) {
   st = st || settingsMap_();
@@ -2438,6 +2441,7 @@ function affForSale_(p, base) {
   if (!r) { if (p.offline) return out; throw new Error('ไม่พบรหัสผู้แนะนำ ' + code); }
   const a = affOut_(r, cfg);
   if (!a.active && !p.offline) throw new Error('รหัสผู้แนะนำ ' + code + ' ปิดใช้งานอยู่');
+  if (!(base > 0) && !p.offline) throw new Error('รหัสผู้แนะนำใช้ได้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรโมชันไม่ร่วม) — บิลนี้ไม่มีสินค้าราคาเต็ม');
   out.r = r; out.discount_pct = a.discount_pct; out.commission_pct = a.commission_pct;
   const left = Math.max(0, base);
   out.amount = Math.min(left, Math.round(left * a.discount_pct) / 100);

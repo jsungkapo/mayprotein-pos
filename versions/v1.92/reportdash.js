@@ -33,7 +33,7 @@
       groups: {}, whs: {}, items: {}, pkgs: {}, cats: {}, staff: {}, hours: Array(24).fill(0), hoursAmt: Array(24).fill(0), days: {} };
     live.forEach(b => {
       const t = +b.total || 0, g = groupOf(b);
-      o.net += t; o.disc += (+b.discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0); o.ship += +b.shipping_fee || 0;
+      o.net += t; o.disc += (+b.discount_amount || 0) + (+b.aff_discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0); o.ship += +b.shipping_fee || 0;
       if (b.payment_method === 'cash') o.cash += t; else o.transfer += t;
       const G = o.groups[g] || (o.groups[g] = { bills: 0, net: 0 }); G.bills++; G.net += t;
       const wk = g === 'LINE' || String(b.channel || '').trim() ? gLabel(g) : ((whOf(b.warehouse_id) || {}).name || b.warehouse_id || '-');

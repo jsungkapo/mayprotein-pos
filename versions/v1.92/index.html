@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.89">
+<link rel="stylesheet" href="styles.css?v=1.92">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -153,7 +153,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.89 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.92 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button id="menuBtn">☰</button></div>
@@ -226,6 +226,7 @@ tr.low td{color:var(--bad)}
   <h3>ชำระเงิน</h3>
   <div class="tot"><span>รวม</span><span id="sub">0</span></div>
   <div id="memBox"></div>
+  <div id="affBox"></div>
   <label>ส่วนลดท้ายบิล</label>
   <div class="row"><input type="number" inputmode="decimal" id="disc" value="0" oninput="calc()"><select id="dtype" onchange="calc()" style="flex:none;width:90px"><option value="baht">บาท</option><option value="percent">%</option></select></div>
   <label>ค่าจัดส่ง (บาท) <small style="color:#999">ไม่มีเว้นว่าง</small> <button type="button" class="shipbtn" onclick="openShip('cart')">🚚 จัดส่ง iShip</button></label>
@@ -280,14 +281,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.89"></script>
-<script src="config.js?v=1.89"></script>
-<script src="api.js?v=1.89"></script>
-<script src="requisition.js?v=1.89"></script>
-<script src="report.js?v=1.89"></script>
-<script src="receipt.js?v=1.89"></script>
-<script src="offline.js?v=1.89"></script>
-<script src="ship.js?v=1.89"></script>
+<script src="version.js?v=1.92"></script>
+<script src="config.js?v=1.92"></script>
+<script src="api.js?v=1.92"></script>
+<script src="requisition.js?v=1.92"></script>
+<script src="report.js?v=1.92"></script>
+<script src="receipt.js?v=1.92"></script>
+<script src="offline.js?v=1.92"></script>
+<script src="ship.js?v=1.92"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -753,16 +754,42 @@ async function takeSlip() {
 function calc() {
   const s = cartTotal(), d = Math.max(0, +$('disc').value || 0), t = $('dtype').value;
   const da = Math.min(s, t === 'percent' ? s * Math.min(d, 100) / 100 : d);
-  const mc = memCalc(s, da);
+  const aa = affCalc(s, da);
+  const mc = memCalc(s, da + aa.amt);
+  mc.aff = aa;
   const ship = shipFee();
-  renderMem(mc);
+  renderMem(mc); renderAff(aa);
   const net = Math.round((mc.net + ship) * 100) / 100;
   $('sub').textContent = money(s); $('net').innerHTML = (ship ? `<small style="font-size:12px;font-weight:400;color:#888;margin-right:6px">รวมค่าส่ง ${money(ship)}</small>` : '') + money(net);
   if ($('qrFull').classList.contains('on') || omUsing()) renderQr();
   return { s, da, net, mc, ship };
 }
 /** ยอดสุทธิแบบไม่วาดหน้าจอ (ใช้ใน renderQr) */
-function calc0() { const s = cartTotal(), d = Math.max(0, +$('disc').value || 0), t = $('dtype').value; const da = Math.min(s, t === 'percent' ? s * Math.min(d, 100) / 100 : d); return Math.round((memCalc(s, da).net + shipFee()) * 100) / 100; }
+function calc0() { const s = cartTotal(), d = Math.max(0, +$('disc').value || 0), t = $('dtype').value; const da = Math.min(s, t === 'percent' ? s * Math.min(d, 100) / 100 : d); return Math.round((memCalc(s, da + affCalc(s, da).amt).net + shipFee()) * 100) / 100; }
+/* ---------- ผู้แนะนำ (affiliate): ลูกค้าได้ส่วนลด % · ผู้แนะนำได้ค่าแนะนำ (คิดที่เซิร์ฟเวอร์) ---------- */
+let affSel = null, affOpen = false;
+const affList = () => ((cat && cat.affiliates) || []);
+function affCalc(sub, da) {
+  if (!affSel) return { amt: 0, pct: 0 };
+  const left = Math.max(0, sub - da), pct = +affSel.discount_pct || 0;
+  return { amt: Math.min(left, Math.round(left * pct) / 100), pct };
+}
+function renderAff(aa) {
+  const box = $('affBox'); if (!box) return;
+  if (!affList().length) { box.innerHTML = ''; affSel = null; return; }
+  if (affSel) { box.innerHTML = `<div class="memcard" style="margin-top:6px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">🤝 <b>${esc(affSel.code)}</b> ${esc(affSel.name)}<br><small>ส่วนลดผู้แนะนำ ${affSel.discount_pct}%${aa && aa.amt ? ` <b>-${money(aa.amt)}฿</b>` : ''}</small></div><button class="x" onclick="affSel=null;calc()">✕</button></div></div>`; return; }
+  if (!affOpen) { box.innerHTML = `<button class="btn sm line" style="margin-top:6px" onclick="affOpen=true;calc();setTimeout(()=>$('affQ')&&$('affQ').focus(),50)">🤝 รหัสผู้แนะนำ (affiliate)</button>`; return; }
+  if (!$('affQ')) box.innerHTML = `<div class="memcard" style="margin-top:6px"><div style="display:flex;gap:6px"><input id="affQ" placeholder="พิมพ์รหัส หรือชื่อผู้แนะนำ" autocomplete="off" style="text-transform:uppercase" oninput="affFind()"><button class="x" onclick="affOpen=false;calc()">✕</button></div><div id="affRes"></div></div>`;
+  affFind();
+}
+function affFind() {
+  const q = ($('affQ') ? $('affQ').value : '').trim().toLowerCase(), el = $('affRes'); if (!el) return;
+  const rs = affList().filter(a => !q || a.code.toLowerCase().includes(q) || String(a.name).toLowerCase().includes(q)).slice(0, 6);
+  el.innerHTML = rs.map(a => `<div class="memrow" style="cursor:pointer;padding:8px 4px;border-bottom:1px solid #eee" onclick="affPick('${esc(a.aff_id)}')"><b>${esc(a.code)}</b> ${esc(a.name)} <small style="color:#888">ลด ${a.discount_pct}%</small></div>`).join('') || '<small style="color:#888">ไม่พบรหัสนี้</small>';
+  const exact = q && affList().find(a => a.code.toLowerCase() === q);
+  if (exact && rs.length === 1) affPick(exact.aff_id);
+}
+function affPick(id) { affSel = affList().find(a => a.aff_id === id) || null; affOpen = false; calc(); }
 function shipFee() { return Math.max(0, Math.round((+$('ship').value || 0) * 100) / 100); }
 function setShip(v) { $('ship').value = v ? v : ''; calc(); }
 /* ---------- QR ใส่ยอด + ยืนยันรับเงินอัตโนมัติ (Omise) ---------- */
@@ -848,6 +875,7 @@ async function pay() {
     omise_charge_id: omUsing() && om && om.paid ? om.charge_id : '',
     shipping: shipDraft ? Object.fromEntries(Object.entries(shipDraft).filter(([k]) => k[0] !== '_')) : null,
     slip_data: needsSlip() && slip ? slip.data : '',
+    aff_code: affSel ? affSel.code : '',
     member_id: memSel ? memSel.member_id : '', member_discount: !!(memSel && memDisc), redeem_points: memSel ? calc().mc.pts : 0,
     lines: cart.map(c => ({ type: c.type, id: c.id, qty: c.qty, selections: c.selections }))
   };
@@ -866,7 +894,7 @@ async function pay() {
     cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
     $('disc').value = 0; $('ship').value = ''; omReset(); shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
     if (memSel && b.member_id) { memUpsert({ member_id: b.member_id, points: b.points_balance }); loadMembers(); }
-    memReset();
+    memReset(); affSel = null; affOpen = false;
     $('okSheet').innerHTML = `<div class="ic">✅</div><div>ขายสำเร็จ</div><div class="bn">${esc(b.bill_id)}</div><small style="color:#888">${esc(b.datetime)}</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
     $('mOk').classList.add('on');
     const st = ((cat.stock = cat.stock || {})[sellWh()] = cat.stock[sellWh()] || {});
@@ -912,8 +940,11 @@ function localBill(payload, no, when) {
     (sel.pool || []).forEach(x => items.push({ item_id: x.id, item_name: itemName(x.id), qty: x.qty * c.qty, package_id: c.id, package_set_no: setNo, slot: 'เลือก' }));
   });
   const d = Math.max(0, payload.discount_value), da = Math.min(sub, payload.discount_type === 'percent' ? sub * Math.min(d, 100) / 100 : d);
-  const mc = memCalc(sub, da);
-  const mb = memSel ? { member_id: memSel.member_id, member_name: memSel.name, member_discount_pct: mc.pct, member_discount_amount: mc.md, points_earned: mc.earn } : {};
+  const af = payload.aff_code ? affList().find(a => a.code === payload.aff_code) : null;
+  const afAmt = af ? Math.min(Math.max(0, sub - da), Math.round(Math.max(0, sub - da) * (+af.discount_pct || 0)) / 100) : 0;
+  const mc = memCalc(sub, da + afAmt);
+  const mb = af ? { aff_code: af.code, aff_name: af.name, aff_discount_pct: af.discount_pct, aff_discount_amount: afAmt } : {};
+  if (memSel) Object.assign(mb, { member_id: memSel.member_id, member_name: memSel.name, member_discount_pct: mc.pct, member_discount_amount: mc.md, points_earned: mc.earn });
   const sf = Math.max(0, +payload.shipping_fee || 0);
   return Object.assign({ shop_id: payload.shop_id, bill_id: 'รอส่ง #' + no, datetime: when, subtotal: sub, discount_type: payload.discount_type, discount_value: d, discount_amount: da, shipping_fee: sf, total: Math.round((mc.net + sf) * 100) / 100, payment_method: payload.payment_method, note: payload.note, staff: me.display_name, items }, mb);
 }
@@ -929,7 +960,7 @@ async function saveOffline(payload) {
   saveCatalogCache();
   cart = []; renderCart(); closeM('mPay'); $('qrFull').classList.remove('on');
   $('disc').value = 0; $('ship').value = ''; omReset(); shipDraft = null; renderShipSum(); $('note').value = ''; clientId = null; slip = null;
-  memReset();
+  memReset(); affSel = null; affOpen = false;
   $('okSheet').innerHTML = `<div class="ic">📴</div><div>ขายสำเร็จ (ไม่มีอินเทอร์เน็ต)</div><div class="bn" style="color:#8a5a00">รอส่ง #${no}</div><small style="color:#888">${esc(when)} · บันทึกไว้ในเครื่องนี้ จะส่งขึ้นระบบเองเมื่อมีเน็ต</small>${receiptHtml(b)}<button class="btn" onclick="closeM('mOk')">🛒 บิลถัดไป</button>`;
   $('mOk').classList.add('on');
 }
@@ -984,6 +1015,7 @@ function receiptHtml(b) {
   }).join('')}
   <div class="r" style="border-top:1px dashed #ccc;margin-top:6px;padding-top:6px"><span>รวม</span><span>${money(b.subtotal)}฿</span></div>
   ${b.discount_amount ? `<div class="r"><span>ส่วนลด${b.discount_type === 'percent' ? ' ' + b.discount_value + '%' : ''}</span><span>-${money(b.discount_amount)}฿</span></div>` : ''}
+  ${b.aff_discount_amount ? `<div class="r"><span>🤝 ส่วนลดผู้แนะนำ ${esc(b.aff_code || '')} ${b.aff_discount_pct}%</span><span>-${money(b.aff_discount_amount)}฿</span></div>` : ''}
   ${b.member_discount_amount ? `<div class="r"><span>ส่วนลดสมาชิก ${b.member_discount_pct}%</span><span>-${money(b.member_discount_amount)}฿</span></div>` : ''}
   ${b.points_discount ? `<div class="r"><span>แลก ${b.points_redeemed} แต้ม</span><span>-${money(b.points_discount)}฿</span></div>` : ''}
   ${b.shipping_fee ? `<div class="r"><span>🚚 ค่าจัดส่ง</span><span>+${money(b.shipping_fee)}฿</span></div>` : ''}

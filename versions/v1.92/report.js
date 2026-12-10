@@ -18,7 +18,7 @@
       const day = days[d] || (days[d] = Object.assign(blank(), { date: d }));
       const m = normMethod(b.payment_method);
       [all, day].forEach(g => {
-        g.bills++; g.net += b.total; g.discount += b.discount_amount + (b.member_discount_amount || 0) + (b.points_discount || 0); g.subtotal += b.subtotal; g.shipping += +b.shipping_fee || 0;
+        g.bills++; g.net += b.total; g.discount += b.discount_amount + (b.aff_discount_amount || 0) + (b.member_discount_amount || 0) + (b.points_discount || 0); g.subtotal += b.subtotal; g.shipping += +b.shipping_fee || 0;
         if (m === 'cash') g.cash += b.total; else g.transfer += b.total;
         const c = g.ch[chOf(b)] || (g.ch[chOf(b)] = { bills: 0, net: 0, shipping: 0 });
         c.bills++; c.net += b.total; c.shipping += +b.shipping_fee || 0;
