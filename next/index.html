@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=stg2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.97">
+<link rel="stylesheet" href="styles.css?v=1.98">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -281,14 +281,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.97"></script>
-<script src="config.js?v=1.97"></script>
-<script src="api.js?v=1.97"></script>
-<script src="requisition.js?v=1.97"></script>
-<script src="report.js?v=1.97"></script>
-<script src="receipt.js?v=1.97"></script>
-<script src="offline.js?v=1.97"></script>
-<script src="ship.js?v=1.97"></script>
+<script src="version.js?v=1.98"></script>
+<script src="config.js?v=1.98"></script>
+<script src="api.js?v=1.98"></script>
+<script src="requisition.js?v=1.98"></script>
+<script src="report.js?v=1.98"></script>
+<script src="receipt.js?v=1.98"></script>
+<script src="offline.js?v=1.98"></script>
+<script src="ship.js?v=1.98"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -496,7 +496,10 @@ function tab(k, b) {
 
 /* ---------- sell ---------- */
 function renderChips() {
-  const cats = [...new Set(cat.products.map(p => p.category).filter(Boolean))];
+  // เฉพาะหมวดที่สร้างไว้ (หลังบ้าน → 🏷️ จัดการหมวด) ตามลำดับที่ตั้ง
+  const defC = String(((cat && cat.settings) || {}).categories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const used = new Set(cat.products.map(p => p.category));
+  const cats = defC.filter(c => used.has(c));
   const cs = ['ทั้งหมด', ...(cat.packages.length ? ['แพ็กเกจ'] : []), ...cats];
   if (!cs.includes(chip)) chip = 'ทั้งหมด';
   $('chips').innerHTML = cs.map(c => `<div class="chip ${c === chip ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</div>`).join('');
