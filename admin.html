@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.94">
+<link rel="stylesheet" href="styles.css?v=1.99">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -41,6 +41,8 @@ header.top a.back{color:#1f6fae}
 .imgEdit .bt{display:flex;flex-direction:column;gap:8px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
 .chk input{width:22px;height:22px}
+/* หน้าต่างอยู่เหนือแถบหัว (sticky z 40) และเมนูข้าง (z 60) — ไม่งั้นขอบบนถูกแถบหัวทับ */
+.modal{z-index:62}
 #mSub.card{align-items:center}
 #mSub.card .sheet{border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0;padding-bottom:0;box-shadow:0 10px 40px #0005}
 .fhead{position:sticky;top:0;background:#fff;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 0 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -69,7 +71,7 @@ header.top a.back{color:#1f6fae}
 .pkgsum{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--pink-soft);font-size:14px}
 .fxrow{display:flex;gap:6px;margin-bottom:6px}.fxrow select{flex:1;min-width:0}.fxrow input{width:80px;flex:none}
 .fxrow .x{flex:none;width:36px;border:0;background:#eee;border-radius:50%}
-#mSlip{z-index:45}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
+#mSlip{z-index:64}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
 .rqline{background:#fafafa;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .rqline .top{display:flex;gap:6px;align-items:center}
 .rqline .top select,.rqline .top input{flex:1;min-width:0}
@@ -80,7 +82,7 @@ header.top a.back{color:#1f6fae}
 .rqi .t{flex:1;min-width:0}.rqi .t small{color:var(--muted);font-size:12px;display:block}
 #docPages img{width:100%;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;box-shadow:0 2px 8px #0001}
 details.box summary{list-style:none}details.box summary::before{content:'▸ ';color:var(--muted)}details.box[open] summary::before{content:'▾ '}
-#mConfirm{z-index:40;align-items:center}
+#mConfirm{z-index:66;align-items:center}
 #gridSheet{min-width:0;width:100%}
 #gridSheet .gw{max-width:100%;width:100%;overflow:auto;max-height:calc(92vh - 170px);border:1px solid #e3e8ee;border-radius:10px;-webkit-overflow-scrolling:touch}
 #gridSheet table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:860px}
@@ -225,7 +227,16 @@ header.top{position:sticky;top:0;z-index:40}
   #sideOv{display:none!important}
   .wrap{max-width:980px}
 }
-.whseg{margin-bottom:12px}
+.whseg{margin-bottom:12px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.whseg::-webkit-scrollbar{display:none}.whseg button{flex:none;white-space:nowrap;padding-left:12px;padding-right:12px}
+.hubhead{text-align:center;margin:10px 0 18px}.hubhead h2{margin:0;font-size:26px}.hubhead div{color:var(--muted);margin-top:4px;font-size:14px}
+.hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.hub .hc{position:relative;background:#fff;border:1px solid #eef1f5;border-radius:18px;padding:26px 16px 22px;text-align:center;cursor:pointer;box-shadow:0 4px 16px rgba(20,40,80,.06);transition:transform .12s,box-shadow .12s}
+.hub .hc:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(20,40,80,.12)}
+.hub .ico{width:68px;height:68px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;color:#fff}
+.hub .ico svg{width:32px;height:32px}
+.hub b{display:block;font-size:19px;margin-bottom:6px}.hub small{display:block;color:#5f6b7a;font-size:13.5px;line-height:1.45}
+.hub .bd{position:absolute;top:12px;right:12px;background:#ff6b3d;color:#fff;border-radius:12px;padding:2px 9px;font-size:12px;font-weight:700}
+@media (max-width:520px){.hub{grid-template-columns:1fr 1fr;gap:10px}.hub .hc{padding:18px 10px 16px}.hub .ico{width:54px;height:54px}.hub .ico svg{width:26px;height:26px}.hub b{font-size:16px}.hub small{font-size:12px}}
 /* หน้าค้นหา */
 #p-home{padding-top:6vh}
 .home{max-width:640px;margin:0 auto;text-align:center}
@@ -276,8 +287,11 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" data-go="prod"><span class="ic">🏷️</span>สินค้า / แพ็กเกจ</a>
   <div class="grp" id="gWh">
     <a class="mi" id="gWhHead"><span class="ic">🏬</span>คลังสินค้า <span class="cnt" id="trCnt2"></span><span class="car">▾</span></a>
+    <a class="mi sub" data-go="whhub">ภาพรวมคลัง</a>
     <a class="mi sub" data-go="wh">คลัง &amp; ย้ายสินค้า</a>
-    <a class="mi sub" data-go="stock">สต็อก · รับเข้า · เบิกใช้</a>
+    <a class="mi sub" data-go="gr">รับสินค้าเข้า</a>
+    <a class="mi sub" data-go="iss">เบิกใช้ / ตัดจ่าย</a>
+    <a class="mi sub" data-go="stock">สต็อกคงเหลือ</a>
     <a class="mi sub" data-go="count">นับสต็อก</a>
   </div>
   <div class="gl">ลูกค้าและบุคลากร</div>
@@ -292,7 +306,7 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">ย้ายสินค้า <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">เบิกใช้</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -328,6 +342,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div class="trsel"><div><label>จากคลัง</label><select id="tfFrom"></select></div><button type="button" class="swap" id="tfSwap" title="สลับ">⇄</button><div><label>ไปคลัง</label><select id="tfTo"></select></div></div>
       <div class="hint" style="margin-top:8px">ติ๊กสินค้าที่จะย้ายแล้วใส่จำนวน · แตะตัวเลข "มี" เพื่อย้ายทั้งหมด</div>
       <div class="row" style="gap:6px;margin:6px 0 4px"><input id="tfQ" placeholder="🔍 ค้นหาสินค้าในคลังต้นทาง"><button type="button" class="btn sm line" id="tfAll" style="flex:none;width:auto;padding:8px 12px">เลือกทั้งหมด</button></div>
+      <div id="tfFil"></div>
       <div id="tfList"></div>
       <label>หมายเหตุ</label><input id="tfNote" placeholder="(ถ้ามี) เช่น เติมของหน้าร้าน">
       <label class="chk"><input type="checkbox" id="tfNow"> ✅ ของถึงปลายทางแล้ว — รับเข้าทันที (ไม่ต้องกดยืนยันรับอีกรอบ)</label>
@@ -339,18 +354,31 @@ header.top{position:sticky;top:0;z-index:40}
       <div id="trList"><div class="empty">-</div></div>
     </div>
   </div>
-  <div class="page" id="p-stock">
+  <div class="page" id="p-whhub">
+    <div class="hubhead"><h2>ระบบจัดการคลังสินค้า</h2><div id="hubSub"></div></div>
+    <div class="hub" id="hubGrid"></div>
+  </div>
+  <div class="page" id="p-gr">
     <div class="box">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🧾 รับสินค้าเข้าคลัง (ซื้อเข้า)</b><a onclick="loadGrs()">↻</a></div>
-      <div class="hint" style="margin:4px 0 8px">สินค้าที่ซื้อเข้ามาใหม่: ซื้อจากใคร บิลเลขที่ไหน จำนวน ราคาทุน lot / วันหมดอายุ → เพิ่มสต็อกเข้าคลังที่เลือก</div>
-      <div class="row" style="gap:8px"><button class="btn" onclick="openGr()">+ สร้างใบรับสินค้าเข้า</button><button class="btn line" onclick="openGrHist()">📋 ประวัติรับเข้า <span id="grCnt"></span></button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📥 รับสินค้าเข้าคลัง (ซื้อเข้า)</b><a onclick="loadGrs()">↻</a></div>
+      <div class="hint" style="margin:4px 0 8px">สินค้าที่ซื้อเข้ามาใหม่: ซื้อจากใคร บิลเลขที่ไหน จำนวน ราคาทุน lot / วันหมดอายุ → เพิ่มสต็อกเข้าคลังที่เลือก · สินค้าที่ยังไม่เคยมี กด ✨ สินค้าใหม่ ในใบได้เลย</div>
+      <button class="btn" onclick="openGr()">+ สร้างใบรับสินค้าเข้า</button>
     </div>
     <div class="box">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📤 ใบเบิกใช้ / ตัดจ่ายสินค้า</b><a onclick="loadIss()">↻</a></div>
-      <div class="hint" style="margin:4px 0 8px">เบิกของออกไปใช้โดยไม่ได้ขาย เช่น การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + คิดมูลค่าตามต้นทุน</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📋 ประวัติรับสินค้าเข้า <span id="grCnt"></span></b></div>
+      <input id="grQ" placeholder="🔍 ค้นหา เลขใบ / ผู้ขาย / เลขบิล / สินค้า" style="margin:10px 0" oninput="renderGrs()">
+      <div id="grList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
+    </div>
+  </div>
+  <div class="page" id="p-iss">
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📤 เบิกใช้ / ตัดจ่ายสินค้า</b><a onclick="loadIss()">↻</a></div>
+      <div class="hint" style="margin:4px 0 8px">เบิกของออกไปใช้โดยไม่ได้ขาย เช่น การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + คิดมูลค่าตามต้นทุน · เลือกสินค้าเร็วๆ ได้จากหน้า สต็อกคงเหลือ (แตะที่รายการ)</div>
       <button class="btn" onclick="openIs()">+ สร้างใบเบิกใช้</button>
       <div id="isList" style="margin-top:10px"></div>
     </div>
+  </div>
+  <div class="page" id="p-stock">
     <details class="box" id="stAdjBox" style="display:none">
       <summary style="font-weight:700;cursor:pointer">🔒 ปรับสต็อกรายการเดียว (เพิ่ม / ลด ไม่ออกใบเบิก)</summary>
       <label>ชื่องาน / สถานที่</label><input id="stEv" placeholder="เช่น Bangkok Fit Expo">
@@ -366,6 +394,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"> <b>สต็อกคงเหลือ</b><span><a onclick="openStockSum()">🖨️ พิมพ์สต็อก</a> · <a onclick="load().then(renderStockTab)">↻ รีเฟรช</a></span></div>
       <div class="row" style="gap:6px;margin:8px 0"><select id="stWh" style="flex:none;width:44%"></select><input id="stQ" placeholder="🔍 ค้นหา"></div>
       <div id="expBox"></div>
+      <div id="stFil"></div>
       <table id="stTable"></table>
       <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบเบิกใช้</div>
     </div>
@@ -382,6 +411,7 @@ header.top{position:sticky;top:0;z-index:40}
       </div>
       <div class="row" style="gap:6px"><input id="cQ" placeholder="🔍 ค้นหา"><select id="cF" style="flex:none;width:130px"><option value="all">ทั้งหมด</option><option value="todo">ยังไม่นับ</option><option value="diff">ไม่ตรง</option><option value="ok">ตรงแล้ว</option></select></div>
     </div>
+    <div id="cFil"></div>
     <div id="cList"></div>
     <div class="hint" style="margin:8px 4px">ติ๊ก ✓ ถ้านับได้ตรงกับในระบบ หรือพิมพ์จำนวนที่นับได้ถ้าไม่ตรง · ระบบจำที่นับไว้ในเครื่องนี้ ปิดแอปแล้วกลับมานับต่อได้</div>
     <button class="btn" id="cSave">บันทึกผลการนับ</button><br><br>
@@ -464,12 +494,6 @@ header.top{position:sticky;top:0;z-index:40}
 </div>
 
 <div class="modal" id="mEdit"><div class="sheet" id="editSheet"></div></div>
-<div class="modal" id="mGrH"><div class="sheet" style="max-width:720px">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">📋 ประวัติรับสินค้าเข้า</h3><span><a onclick="loadGrs()">↻ รีเฟรช</a></span></div>
-  <input id="grQ" placeholder="🔍 ค้นหา เลขใบ / ผู้ขาย / เลขบิล / สินค้า" style="margin:10px 0" oninput="renderGrs()">
-  <div id="grList"><div class="loading"><span class="spin dark"></span>กำลังโหลด</div></div>
-  <br><button class="btn g" onclick="closeM('mGrH')">ปิด</button>
-</div></div>
 <div class="modal" id="mDoc"><div class="sheet" style="max-width:820px">
   <h3 id="docTitle">ใบเบิก</h3>
   <div class="row" style="margin-bottom:10px"><button class="btn sm" id="docDl">⬇️ ดาวน์โหลด PDF</button><button class="btn sm line" id="docPrint">🖨️ พิมพ์</button><button class="btn sm line" id="docShare">📤 แชร์</button></div>
@@ -488,15 +512,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.94"></script>
+<script src="version.js?v=1.99"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.94"></script>
-<script src="api.js?v=1.94"></script>
-<script src="requisition.js?v=1.94"></script>
-<script src="report.js?v=1.94"></script>
-<script src="reportdash.js?v=1.94"></script>
-<script src="stockcount.js?v=1.94"></script>
-<script src="receipt.js?v=1.94"></script>
+<script src="config.js?v=1.99"></script>
+<script src="api.js?v=1.99"></script>
+<script src="requisition.js?v=1.99"></script>
+<script src="report.js?v=1.99"></script>
+<script src="reportdash.js?v=1.99"></script>
+<script src="stockcount.js?v=1.99"></script>
+<script src="receipt.js?v=1.99"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -506,7 +530,7 @@ const V = id => D.variants.find(v => v.variant_id === id);
 const varsOf = pid => D.variants.filter(v => v.product_id === pid);
 const vLabel = v => [v.size, v.color].filter(Boolean).join(' / ');
 function itemName(id) { const p = P(id); if (p) return p.name; const v = V(id); return v ? ((P(v.product_id) || {}).name || '') + ' ' + vLabel(v) : id; }
-function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); }
+function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); if (m === 'mEdit' && typeof GR_NEWPROD !== 'undefined' && GR_NEWPROD) { GR_NEWPROD = false; openGr(); } }
 function busy(btn, on, txt) { btn.disabled = on; if (on) { btn._h = btn.innerHTML; btn.innerHTML = '<span class="spin"></span>'; } else if (txt && /<[a-z]|&[#a-z0-9]+;/i.test(txt)) btn.innerHTML = txt; else if (txt) btn.textContent = txt; else btn.innerHTML = btn._h || ''; }
 function opts(arr, cur) { const a = arr.includes(cur) || !cur ? arr : [cur, ...arr]; return '<option value="">—</option>' + a.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 
@@ -532,7 +556,10 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.t));
   if (b.dataset.t === 'users') load();
-  if (b.dataset.t === 'stock') { renderStockTab(); loadIss(); loadGrs(); load().then(renderStockTab); }
+  if (b.dataset.t === 'stock') { renderStockTab(); load().then(renderStockTab); }
+  if (b.dataset.t === 'gr') { renderGrs(); loadGrs(); }
+  if (b.dataset.t === 'iss') { renderIss(); loadIss(); }
+  if (b.dataset.t === 'whhub') { renderHub(); load().then(renderHub); if (!GRS) loadGrs().then(renderHub); if (!ISS) loadIss().then(renderHub); }
   if (b.dataset.t === 'count') { renderCount(); load().then(renderCount); loadCounts(); }
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
@@ -663,10 +690,13 @@ function setProdFil(cat, sub) {
 }
 function prodFilter() {
   const all = D.products;
-  const cats = [...new Set(all.map(p => p.category).filter(Boolean))];
+  // แสดงเฉพาะหมวด / หมวดย่อยที่สร้างไว้ (🏷️ จัดการหมวด) — ชื่อที่ไม่ได้สร้างไว้ไม่ขึ้นเป็นปุ่ม
+  const defC = String((D.settings || {}).categories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const defS = String((D.settings || {}).subcategories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const cats = [...new Set(all.map(p => p.category).filter(c => defC.includes(c)))];
   if (PFIL.cat && !cats.includes(PFIL.cat)) PFIL = { cat: '', sub: '' };
   const inCat = all.filter(p => !PFIL.cat || p.category === PFIL.cat);
-  const subs = [...new Set(inCat.map(p => p.subcategory).filter(Boolean))];
+  const subs = [...new Set(inCat.map(p => p.subcategory).filter(c => defS.includes(c)))];
   if (PFIL.sub && !subs.includes(PFIL.sub)) PFIL.sub = '';
   const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return a => b => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
   const st = D.settings || {};
@@ -674,10 +704,87 @@ function prodFilter() {
   const cnt = (f) => all.filter(f).length;
   const chip = (on, label, n, fn) => `<button type="button" class="${on ? 'on' : ''}" onclick="${fn}">${esc(label)}<small>${n}</small></button>`;
   const js = (c, sb) => `setProdFil(${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})`;
-  $('prodFil').innerHTML = cats.length < 2 && subs.length < 2 ? '' :
-    `<div class="pfil">${chip(!PFIL.cat, 'ทั้งหมด', all.length, js('', ''))}${cats.map(c => chip(PFIL.cat === c, c, cnt(p => p.category === c), js(c, ''))).join('')}</div>` +
+  $('prodFil').innerHTML = (cats.length < 2 && subs.length < 2 ? `<div class="pfil"><button type="button" onclick="openCats()">🏷️ จัดการหมวด</button></div>` :
+    `<div class="pfil">${chip(!PFIL.cat, 'ทั้งหมด', all.length, js('', ''))}${cats.map(c => chip(PFIL.cat === c, c, cnt(p => p.category === c), js(c, ''))).join('')}<button type="button" onclick="openCats()" title="เพิ่ม / แก้ชื่อ / ลบ / เรียงหมวด">🏷️ จัดการ</button></div>`) +
     (subs.length > 1 ? `<div class="pfil sub">${chip(!PFIL.sub, 'ทุกหมวดย่อย', inCat.length, js(PFIL.cat, ''))}${subs.map(sb => chip(PFIL.sub === sb, sb, cnt(p => (!PFIL.cat || p.category === PFIL.cat) && p.subcategory === sb), js(PFIL.cat, sb))).join('')}</div>` : '');
   return PFIL;
+}
+/* ตัวกรองหมวด / หมวดย่อยแบบเดียวกับหน้าสินค้า สำหรับรายการสินค้าในคลัง (สต็อก · ย้ายสินค้า · นับสต็อก) — จำแยกแต่ละหน้า */
+const IFIL = {}, IFIL_DRAW = { stock: () => renderStockTab(), tf: () => renderTfList(), count: () => renderCount() };
+function ifilGet(k) { if (!IFIL[k]) { try { IFIL[k] = JSON.parse(localStorage.getItem('pos_ifil_' + k)) || { cat: '', sub: '' }; } catch (e) { IFIL[k] = { cat: '', sub: '' }; } } return IFIL[k]; }
+function ifilSet(k, cat, sub) { IFIL[k] = { cat, sub }; try { localStorage.setItem('pos_ifil_' + k, JSON.stringify(IFIL[k])); } catch (e) {} IFIL_DRAW[k](); }
+/** วาดปุ่มกรองใน elId แล้วคืนรายการที่ผ่านตัวกรอง (items ต้องมี .cat .sub) */
+function ifil(k, elId, items) {
+  const F = ifilGet(k), st = D.settings || {};
+  const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return (a, b) => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
+  const defC = String(st.categories || '').split(',').map(x => x.trim()).filter(Boolean), defS = String(st.subcategories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const cats = [...new Set(items.map(x => x.cat).filter(c => defC.includes(c)))].sort(order(st.categories));
+  if (F.cat && !cats.includes(F.cat)) { F.cat = ''; F.sub = ''; }
+  const inCat = items.filter(x => !F.cat || x.cat === F.cat);
+  const subs = [...new Set(inCat.map(x => x.sub).filter(c => defS.includes(c)))].sort(order(st.subcategories));
+  if (F.sub && !subs.includes(F.sub)) F.sub = '';
+  const chip = (on, label, n, c, sb) => `<button type="button" class="${on ? 'on' : ''}" onclick="ifilSet('${k}',${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})">${esc(label)}<small>${n}</small></button>`;
+  $(elId).innerHTML = cats.length < 2 && subs.length < 2 ? '' :
+    `<div class="pfil">${chip(!F.cat, 'ทั้งหมด', items.length, '', '')}${cats.map(c => chip(F.cat === c, c, items.filter(x => x.cat === c).length, c, '')).join('')}</div>` +
+    (subs.length > 1 ? `<div class="pfil sub">${chip(!F.sub, 'ทุกหมวดย่อย', inCat.length, F.cat, '')}${subs.map(sb => chip(F.sub === sb, sb, inCat.filter(x => x.sub === sb).length, F.cat, sb)).join('')}</div>` : '');
+  return inCat.filter(x => !F.sub || x.sub === F.sub);
+}
+/* ---------- จัดการหมวด / หมวดย่อย: เพิ่ม เปลี่ยนชื่อ (แก้ในสินค้าให้ด้วย) ลบ เรียง · ชื่อที่สินค้าใช้อยู่แต่ไม่อยู่ในรายการจะขึ้นให้เพิ่ม ---------- */
+function openCats(fromEditor) {
+  const st = D.settings || {}, list = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+  const mk = (key, setKey) => {
+    const used = {}; D.products.forEach(p => { const v = (p[key] || '').trim(); if (v) used[v] = (used[v] || 0) + 1; });
+    const rows = list(st[setKey]).map(n => ({ orig: n, name: n, n: used[n] || 0 }));
+    Object.keys(used).filter(n => !rows.some(r => r.orig === n)).forEach(n => rows.push({ orig: n, name: n, n: used[n], missing: true }));
+    return rows;
+  };
+  const S = { category: mk('category', 'categories'), subcategory: mk('subcategory', 'subcategories') };
+  const LBL = { category: 'หมวดหมู่', subcategory: 'หมวดย่อย' };
+  const el = fromEditor ? null : $('subSheet');
+  const host = fromEditor ? (() => { let m = $('mCats'); if (!m) { m = document.createElement('div'); m.className = 'modal card'; m.id = 'mCats'; m.style.cssText = 'z-index:63;align-items:center'; m.innerHTML = '<div class="sheet" id="catsSheet" style="border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0"></div>'; document.body.appendChild(m); } return m; })() : $('mSub');
+  const box = fromEditor ? $('catsSheet') : el;
+  const close = () => { host.classList.remove('on'); if (!fromEditor) closeM('mSub'); };
+  const keep = () => box.querySelectorAll('[data-k]').forEach(i => { S[i.dataset.k][+i.dataset.i].name = i.value.trim(); });
+  const sec = k => `<div class="sec"><h4>${LBL[k]}</h4>
+    ${S[k].map((r, i) => r.del ? '' : `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input data-k="${k}" data-i="${i}" value="${esc(r.name)}" style="flex:1">
+      <small style="white-space:nowrap;color:${r.missing ? 'var(--bad)' : 'var(--muted)'}">${r.n} สินค้า${r.missing ? '<br>ยังไม่อยู่ในรายการ' : ''}</small>
+      <button type="button" class="btn sm line" style="width:auto;padding:6px 9px" data-up="${k}|${i}" ${i ? '' : 'disabled'}>↑</button>
+      <button type="button" class="btn sm line" style="width:auto;padding:6px 9px;color:var(--bad);border-color:var(--bad)" data-del="${k}|${i}">🗑</button></div>`).join('') || '<div class="hint">ยังไม่มี</div>'}
+    <div style="display:flex;gap:6px"><input id="catNew_${k}" placeholder="เพิ่ม${LBL[k]}ใหม่"><button type="button" class="btn sm" style="width:auto" data-add="${k}">+ เพิ่ม</button></div></div>`;
+  const render = () => {
+    box.innerHTML = `<div class="fhead"><h3>🏷️ จัดการหมวดสินค้า</h3><button class="fx" id="catX">✕</button></div>
+      <div class="hint">แก้ชื่อในช่องได้เลย — สินค้าที่ใช้ชื่อเดิมจะเปลี่ยนตามตอนบันทึก · ลำดับนี้ใช้กับปุ่มกรองและหน้าขาย · หมวดย่อยใช้ร่วมกันทุกหมวด</div>
+      ${sec('category')}${sec('subcategory')}
+      <div class="ffoot"><div></div><button class="btn" id="catSave">บันทึก</button></div>`;
+    $('catX').onclick = close;
+    box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.add, v = $('catNew_' + k).value.replace(/,/g, ' ').trim(); if (!v) return; if (S[k].some(r => !r.del && r.name === v)) return POS.toast('มีชื่อนี้แล้ว', true); S[k].push({ orig: '', name: v, n: 0 }); render(); });
+    box.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { keep(); const [k, i] = b.dataset.up.split('|'); const a = S[k]; let j = +i - 1; while (j >= 0 && a[j].del) j--; if (j < 0) return; [a[j], a[+i]] = [a[+i], a[j]]; render(); });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      keep(); const [k, i] = b.dataset.del.split('|'), r = S[k][+i];
+      if (r.n && !await confirmBox(`ลบ${LBL[k]} "${r.orig || r.name}"?`, `สินค้า ${r.n} รายการที่อยู่ใน${LBL[k]}นี้จะกลายเป็น "ไม่มี${LBL[k]}" (ตั้งใหม่ได้ที่หน้าแก้สินค้า)`, 'ลบ', true)) return;
+      r.del = true; render();
+    });
+    $('catSave').onclick = async () => {
+      keep();
+      const out = {}, renames = { category: {}, subcategory: {} };
+      for (const k of ['category', 'subcategory']) {
+        const live = S[k].filter(r => !r.del);
+        if (live.some(r => !r.name)) return POS.toast('ชื่อ' + LBL[k] + 'ห้ามว่าง', true);
+        const names = live.map(r => r.name); if (new Set(names).size !== names.length) return POS.toast(LBL[k] + 'มีชื่อซ้ำ', true);
+        out[k] = names;
+        S[k].forEach(r => { if (!r.orig || !r.n) return; if (r.del) renames[k][r.orig] = ''; else if (r.name !== r.orig) renames[k][r.orig] = r.name; });
+      }
+      const b = $('catSave'); busy(b, true);
+      try {
+        const res = await POS.call('saveCategories', { categories: out.category, subcategories: out.subcategory, renames });
+        D.settings = res.settings; POS.toast('บันทึกหมวดแล้ว' + (res.changed ? ` · แก้ในสินค้า ${res.changed} รายการ` : ''));
+        close(); await load(); renderProducts();
+        if (fromEditor && $('fCat')) { const c = $('fCat').value, sb = $('fSub').value, L = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean); $('fCat').innerHTML = opts(L(D.settings.categories), renames.category[c] !== undefined ? renames.category[c] : c); $('fSub').innerHTML = opts(L(D.settings.subcategories), renames.subcategory[sb] !== undefined ? renames.subcategory[sb] : sb); }
+      } catch (e) { POS.toast(e.message, true); busy(b, false, 'บันทึก'); }
+    };
+  };
+  render();
+  host.classList.add('on', 'card'); box.scrollTop = 0;
 }
 function renderProducts() {
   if (sorting === 'prod') {
@@ -808,6 +915,7 @@ function uniqueSku(base) {
 }
 
 /** copy = { from: product_id, data: ค่าที่คัดลอกมา } — ใช้ตอนกด "คัดลอกเป็นสินค้าใหม่" */
+let GR_NEWPROD = false;   // กำลังสร้างสินค้าใหม่จากใบรับสินค้าเข้า
 function editProduct(id, copy) {
   const p = id ? { ...P(id) } : copy ? { ...copy.data } : { name: '', sku: '', category: '', subcategory: '', unit: '', price: '', cost: '', description: '', image_url: '', active: true, weight_g: '' };
   const copyVars = copy ? varsOf(copy.from) : [];
@@ -820,7 +928,7 @@ function editProduct(id, copy) {
       ${imgBlock(p.image_url, '📦')}
       <label>ชื่อสินค้า *</label><input id="fName" value="${esc(p.name)}">
       <div class="row"><div><label>SKU</label><input id="fSku" value="${esc(p.sku)}" autocapitalize="characters"></div><div><label>หน่วย</label><select id="fUnit">${opts(list(s.units), p.unit)}</select></div></div>
-      <div class="row"><div><label>หมวดหมู่</label><select id="fCat">${opts(list(s.categories), p.category)}</select></div><div><label>หมวดย่อย</label><select id="fSub">${opts(list(s.subcategories), p.subcategory)}</select></div></div>
+      <div class="row"><div><label>หมวดหมู่ <a style="font-weight:400" onclick="openCats(true)">🏷️ จัดการ</a></label><select id="fCat">${opts(list(s.categories), p.category)}</select></div><div><label>หมวดย่อย</label><select id="fSub">${opts(list(s.subcategories), p.subcategory)}</select></div></div>
       ${p.has_variants || D.products.some(x => x.pack_of && x.pack_of === id) ? '' : `<div class="sec" style="margin-top:12px"><h4>📦 สินค้าแบบกล่อง / แพ็ก</h4>
         <div class="row"><div><label>บรรจุสินค้า (หน่วยย่อย)</label><select id="fPackOf"><option value="">— ไม่ใช่ (สินค้าชิ้นเดียว) —</option>${D.products.filter(x => x.product_id !== id && !x.has_variants && !x.pack_of).map(x => `<option value="${esc(x.product_id)}" ${x.product_id === p.pack_of ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
         <div style="flex:.45"><label>จำนวน</label><input id="fPackQty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(p.pack_qty || '')}" placeholder="7"></div></div>
@@ -887,7 +995,17 @@ function editProduct(id, copy) {
           b.innerHTML = '<span class="spin"></span> คัดลอกไซซ์/สี';
           await POS.call('saveVariant', { product_id: r.product_id, variant_id: '', size: v.size, color: v.color, sku: uniqueSku(v.sku), price: v.price == null ? '' : v.price, cost: v.cost == null ? '' : v.cost, image_url: v.image_url, active: v.active });
         }
-        await load(); editProduct(r.product_id); return;
+        await load();
+        if (GR_NEWPROD && !copyVars.length) {   // สร้างจากใบรับสินค้าเข้า → ใส่ลงใบแล้วกลับไปที่ใบ
+          GR_NEWPROD = false; closeM('mEdit');
+          if (!gr || !gr.lines) gr = grNew();
+          const blank = gr.lines.find(l => !l.item_id);
+          const line = blank || grBlank(); if (!blank) gr.lines.push(line);
+          line.item_id = r.product_id; line.unit_cost = +p.cost || line.unit_cost || '';
+          saveGr(); renderProducts(); openGr(); POS.toast('เพิ่ม "' + p.name.trim() + '" ลงใบรับเข้าแล้ว ใส่จำนวนได้เลย');
+          return;
+        }
+        editProduct(r.product_id); return;
       }
       Object.assign(P(id), { name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || 0, weight_g: +p.weight_g || 0 });
       renderProducts(); closeM('mEdit'); load();
@@ -1145,8 +1263,8 @@ function countItems(wh) {
   const a = [];
   const q = (id, total) => wh ? whQty(wh, id) : total;
   D.products.forEach(p => {
-    if (p.has_variants) varsOf(p.product_id).forEach(v => a.push({ id: v.variant_id, name: p.name + ' ' + vLabel(v), sku: v.sku, cat: p.category || 'อื่นๆ', stock: q(v.variant_id, v.stock_qty), unit: p.unit, off: !p.active || !v.active }));
-    else a.push({ id: p.product_id, name: p.name, sku: p.sku, cat: p.category || 'อื่นๆ', stock: q(p.product_id, p.stock_qty), unit: p.unit, off: !p.active });
+    if (p.has_variants) varsOf(p.product_id).forEach(v => a.push({ id: v.variant_id, name: p.name + ' ' + vLabel(v), sku: v.sku, cat: p.category || 'อื่นๆ', sub: p.subcategory || '', stock: q(v.variant_id, v.stock_qty), unit: p.unit, off: !p.active || !v.active }));
+    else a.push({ id: p.product_id, name: p.name, sku: p.sku, cat: p.category || 'อื่นๆ', sub: p.subcategory || '', stock: q(p.product_id, p.stock_qty), unit: p.unit, off: !p.active });
   });
   return a;
 }
@@ -1165,7 +1283,8 @@ function renderCount() {
   $('cProg').innerHTML = `<span>นับแล้ว <b>${done}</b> / ${all.length}</span><span style="color:var(--ok)">ตรง ${done - diff}</span><span style="color:var(--warn)">ไม่ตรง ${diff}</span>`;
   $('cBar').style.width = all.length ? (done / all.length * 100) + '%' : 0;
   $('cSave').textContent = done ? `บันทึกผลการนับ (${done} รายการ)` : 'บันทึกผลการนับ';
-  const show = st.filter(x => (f === 'all' || x.s.st === f) && (!q || (x.it.name + ' ' + (x.it.sku || '')).toLowerCase().includes(q)));
+  const inF = new Set(ifil('count', 'cFil', all).map(x => x.id));
+  const show = st.filter(x => inF.has(x.it.id) && (f === 'all' || x.s.st === f) && (!q || (x.it.name + ' ' + (x.it.sku || '')).toLowerCase().includes(q)));
   let html = '', last = null;
   show.forEach(({ it, s }) => {
     if (it.cat !== last) { html += `<div class="grp">${esc(it.cat)}</div>`; last = it.cat; }
@@ -1282,7 +1401,7 @@ function renderTfList() {
   const all = tfItems();
   // ตัดที่เลือกไว้แต่ไม่มีของแล้ว / เกินที่มี
   Object.keys(TF.sel).forEach(id => { const it = all.find(x => x.id === id); if (!it) delete TF.sel[id]; else TF.sel[id] = Math.min(TF.sel[id], it.have); });
-  const show = all.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
+  const show = ifil('tf', 'tfFil', all).filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
   let html = '', last = null;
   show.forEach(x => {
     if (x.cat !== last) { html += `<div class="grp">${esc(x.cat)}</div>`; last = x.cat; }
@@ -2119,7 +2238,7 @@ function openGr() {
       ${gr.lines.map((l, i) => `<div class="rqline grl"><div style="display:flex;gap:6px;align-items:center"><select data-f="item_id" style="flex:1"><option value="">— เลือกสินค้า —</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === l.item_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${gr.lines.length > 1 ? `<button class="x" data-rm="${i}" style="border:0;background:none;font-size:20px;color:var(--muted)">✕</button>` : ''}</div>
         <div class="row"><div><label>จำนวน</label><input data-f="qty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(l.qty)}"></div><div><label>ราคาทุน/หน่วย</label><input data-f="unit_cost" type="number" inputmode="decimal" step="0.01" value="${esc(l.unit_cost)}"></div><div style="flex:.8"><label>รวม</label><div class="lt" style="padding:10px 0;font-weight:700;text-align:right">0.00</div></div></div>
         <div class="row"><div><label>เลข lot</label><input data-f="lot_no" value="${esc(l.lot_no)}" placeholder="(ถ้ามี)" autocapitalize="characters"></div><div><label>วันหมดอายุ</label><input data-f="exp_date" type="date" value="${esc(l.exp_date)}"></div></div></div>`).join('')}
-      <button class="btn sm line" id="grAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
+      <div class="row" style="gap:8px;margin-top:6px"><button class="btn sm line" id="grAdd">+ เพิ่มรายการ</button><button class="btn sm line" id="grNewProd" title="สินค้าที่ยังไม่เคยมีในระบบ">✨ สินค้าใหม่</button></div></div>
       <div class="row" style="margin-top:8px"><div><label>ส่วนลด (บาท)</label><input id="gr_discount" type="number" inputmode="decimal" value="${esc(gr.discount)}" placeholder="0"></div><div><label>VAT (บาท) <a id="grVat" style="font-weight:400">คิด 7%</a></label><input id="gr_vat" type="number" inputmode="decimal" value="${esc(gr.vat)}" placeholder="0"></div></div>
       <div class="box" style="background:#f7f9fb;margin-top:10px"><div style="display:flex;justify-content:space-between"><span>รวมเป็นเงิน</span><b id="grSub">0.00</b></div><div style="display:flex;justify-content:space-between;font-size:18px;margin-top:4px"><b>ยอดสุทธิ</b><b id="grTot">0.00</b></div></div>
       <label>รูปบิล / ใบกำกับ (ถ้ามี)</label><div style="display:flex;gap:10px;align-items:center">${gr.bill_image ? `<img src="data:image/jpeg;base64,${gr.bill_image}" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : ''}<button class="btn sm line" id="grPic" style="width:auto;padding:8px 14px">${gr.bill_image ? 'เปลี่ยนรูป' : '📷 ถ่าย / เลือกรูปบิล'}</button>${gr.bill_image ? '<a id="grPicX">ลบรูป</a>' : ''}<input type="file" id="grFile" accept="image/*" style="display:none"></div>
@@ -2130,6 +2249,7 @@ function openGr() {
     el.querySelectorAll('.grl [data-f=item_id]').forEach((sel, i) => sel.onchange = () => { keep(); const l = gr.lines[i]; if (l.item_id && !l.unit_cost) l.unit_cost = costOf(l.item_id) || ''; saveGr(); render(); });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); gr.lines.splice(+b.dataset.rm, 1); saveGr(); render(); });
     $('grAdd').onclick = () => { keep(); gr.lines.push(grBlank()); saveGr(); render(); };
+    $('grNewProd').onclick = () => { keep(); GR_NEWPROD = true; closeM('mSub'); editProduct(''); POS.toast('กรอกข้อมูลสินค้าใหม่ แล้วกดบันทึก — จะกลับมาที่ใบรับเข้าให้เอง'); };
     $('grVat').onclick = () => { keep(); const s = grSums(); gr.vat = Math.round((s.sub - (+gr.discount || 0)) * 7) / 100; saveGr(); render(); };
     $('grPic').onclick = () => $('grFile').click();
     $('grFile').onchange = async () => { const f = $('grFile').files[0]; if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
@@ -2163,7 +2283,48 @@ function openGr() {
   $('mSub').classList.add('on', 'card');
   el.scrollTop = 0;
 }
-function openGrHist() { $('mGrH').classList.add('on'); $('mGrH').querySelector('.sheet').scrollTop = 0; if (GRS) renderGrs(); loadGrs(); }
+function openGrHist() { go('gr'); }
+/* ---------- หน้า ระบบจัดการคลังสินค้า (การ์ดเมนู) ---------- */
+const HUB_ICON = {
+  tr: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
+  gr: '<path d="M3.5 8.5 12 4l8.5 4.5v7L12 20l-8.5-4.5z"/><path d="M12 9v6m-2.8-2.6L12 15.2l2.8-2.8"/>',
+  is: '<path d="M3.5 8.5 12 4l8.5 4.5v7L12 20l-8.5-4.5z"/><path d="M12 15.5v-6m-2.8 2.6L12 9.3l2.8 2.8"/>',
+  st: '<path d="M4 20V10m5.3 10V5m5.4 15v-8M20 20V8"/><path d="M3 20.5h18"/>',
+  ct: '<rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.8 12.6l2.2 2.2 4.4-4.6"/>',
+  pr: '<path d="M7 9V3.8h10V9M7 17.5H4.8a1.8 1.8 0 0 1-1.8-1.8v-4.9A1.8 1.8 0 0 1 4.8 9h14.4a1.8 1.8 0 0 1 1.8 1.8v4.9a1.8 1.8 0 0 1-1.8 1.8H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/>',
+  ex: '<circle cx="12" cy="12.5" r="7.5"/><path d="M12 8.5v4.3l2.8 1.8M9.5 3h5"/>',
+  wh: '<path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-6h10v6M7 17h10"/>'
+};
+function renderHub() {
+  if (!$('hubGrid')) return;
+  const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${HUB_ICON[k]}</svg>`;
+  const act = whAct(), pend = (TRS || []).filter(t => t.status === 'sent').length;
+  const month = today().slice(0, 7);
+  const grM = (GRS || []).filter(g => g.status !== 'cancelled' && String(g.doc_date).slice(0, 7) === month).length;
+  const isM = (ISS || []).filter(g => g.status !== 'cancelled' && String(g.doc_date).slice(0, 7) === month).length;
+  const items = (D.products || []).length ? countItems() : [];
+  const out = items.filter(x => !x.off && x.stock <= 0).length;
+  const soon = (LOTS() || []).filter(l => l.status === 'active' && l.exp_date && (new Date(l.exp_date) - new Date()) / 864e5 < 180).length;
+  $('hubSub').textContent = act.length ? `${act.length} คลัง · ${act.map(w => w.name).join(' · ')}` : '';
+  const C = [
+    ['wh', '#2563eb', 'tr', 'ย้ายสินค้า', 'ย้ายของระหว่างคลัง ส่ง-รับ และดูใบย้าย', pend ? pend + ' รอรับ' : ''],
+    ['gr', '#16a34a', 'gr', 'รับสินค้าเข้า', 'บันทึกสินค้าซื้อเข้า ราคาทุน lot วันหมดอายุ', grM ? 'เดือนนี้ ' + grM : ''],
+    ['iss', '#f97316', 'is', 'เบิกใช้ / ตัดจ่าย', 'เบิกไปใช้ ของแถม การตลาด ชำรุด หมดอายุ', isM ? 'เดือนนี้ ' + isM : ''],
+    ['stock', '#4f46e5', 'st', 'สต็อกคงเหลือ', 'ดูจำนวนแต่ละคลัง แกะกล่อง', out ? out + ' หมด' : ''],
+    ['count', '#eab308', 'ct', 'นับสต็อก', 'นับของจริงเทียบในระบบ แล้วปรับให้ตรง', ''],
+    ['print', '#0891b2', 'pr', 'พิมพ์สต็อก', 'ใบสรุปสต็อก / ใบนับสต็อก เลือกคลังและวันที่', ''],
+    ['stock', '#e11d48', 'ex', 'ใกล้หมดอายุ', 'lot ที่หมดอายุภายใน 6 เดือน', soon ? soon + ' lot' : ''],
+    ['whedit', '#9333ea', 'wh', 'จัดการคลัง', 'เพิ่ม / แก้คลัง ตั้งคลังที่หน้าขายเลือกได้', '']
+  ];
+  $('hubGrid').innerHTML = C.map(([go_, col, ic, t, d, bd], i) => `<div class="hc" data-i="${i}">${bd ? `<span class="bd">${esc(bd)}</span>` : ''}<div class="ico" style="background:${col}">${svg(ic)}</div><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('');
+  $('hubGrid').querySelectorAll('.hc').forEach(c => c.onclick = () => {
+    const k = C[+c.dataset.i][0];
+    if (k === 'print') return openStockSum();
+    if (k === 'whedit') { go('wh'); return; }
+    go(k);
+    if (C[+c.dataset.i][2] === 'ex') setTimeout(() => { const e = $('expBox'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }, 300);
+  });
+}
 async function loadGrs() {
   try { const r = await POS.call('listPurchases'); GRS = r.purchases; SUPS = r.suppliers; renderGrs(); }
   catch (e) { $('grList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -2241,7 +2402,7 @@ function renderStockTab() {
   $('stItem').innerHTML = adj.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (เหลือ ${x.stock})</option>`).join('');
   if (sel && adj.some(x => x.id === sel)) $('stItem').value = sel;
   let html = '', last = null;
-  a.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q)).forEach(x => {
+  ifil('stock', 'stFil', a).filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q)).forEach(x => {
     if (x.cat !== last) { html += `<tr><td colspan="2" class="grp" style="padding-top:10px">${esc(x.cat)}</td></tr>`; last = x.cat; }
     const parts = vw ? '' : whAct().filter(w => whQty(w.warehouse_id, x.id)).map(w => `${esc(w.name)} ${whQty(w.warehouse_id, x.id)}`).join(' · ');
     const nl = nearestLot(x.id);
@@ -2543,7 +2704,7 @@ function renderSettings() {
   // ข้อมูลร้านที่กำลังแก้ (ร้านใหม่: เริ่มจากค่าว่าง ใบเสร็จแสดงโลโก้)
   const sh = src ? { ...src } : { shop_id: '', label: '', active: true, receipt_logo: 'on', receipt_qr: 'none' };
   const usedBy = id => WHS().filter(w => w.shop_id === id);
-  const keepG = () => ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
+  const keepG = () => ['current_event', 'units', 'department'].forEach(k => { if ($('s_' + k)) s[k] = $('s_' + k).value; });
   const keepS = () => { if ($('sh_label')) sh.label = $('sh_label').value; ['shop_name', ...RC_KEYS].forEach(k => { if ($('s_' + k)) sh[k] = $('s_' + k).value; }); };
   const render = () => {
     el.innerHTML = `
@@ -2583,8 +2744,7 @@ function renderSettings() {
       </div>
       <div class="sec"><h4>⚙️ ตั้งค่าทั่วไป</h4>
         <label>ชื่องานเริ่มต้น (พนักงานเปลี่ยนในเครื่องตัวเองได้)</label><input id="s_current_event" value="${esc(s.current_event)}">
-        <label>หมวดหมู่ (คั่นด้วย ,)</label><input id="s_categories" value="${esc(s.categories)}">
-        <label>หมวดย่อย (คั่นด้วย ,)</label><input id="s_subcategories" value="${esc(s.subcategories)}">
+        <label>หมวดหมู่ / หมวดย่อย</label><div class="hint">${esc(s.categories || '-')}<br>${esc(s.subcategories || '-')}</div><button type="button" class="btn sm line" onclick="openCats()" style="margin-top:6px">🏷️ จัดการหมวดหมู่</button>
         <label>หน่วย (คั่นด้วย ,)</label><input id="s_units" value="${esc(s.units)}">
         <label>แผนก (ใช้ในใบเบิก)</label><input id="s_department" value="${esc(s.department || '')}">
         <br><button class="btn" id="sSave">บันทึกการตั้งค่าทั่วไป</button>
@@ -2636,7 +2796,7 @@ function renderSettings() {
     $('sSave').onclick = async () => {
       keepG(); const b = $('sSave'); busy(b, true);
       try {
-        const g = {}; ['current_event', 'categories', 'subcategories', 'units', 'department'].forEach(k => g[k] = s[k]);
+        const g = {}; ['current_event', 'units', 'department'].forEach(k => g[k] = s[k]);
         const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast('บันทึกแล้ว'); busy(b, false);
       } catch (e) { POS.toast(e.message, true); busy(b, false); }
     };
@@ -2655,7 +2815,7 @@ function go(t) {
   if (b && b.style.display !== 'none') b.click();
   sideOpen(false); window.scrollTo(0, 0);
 }
-const WH_TABS = ['wh', 'stock', 'count'];
+const WH_TABS = ['whhub', 'wh', 'gr', 'iss', 'stock', 'count'];
 function navSync(t) {
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.classList.toggle('on', a.dataset.go === t));
   $('gWhHead').classList.toggle('on', WH_TABS.includes(t));
@@ -2664,9 +2824,9 @@ function navSync(t) {
   if (t !== 'home') recentAdd('t:' + t);
 }
 document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.onclick = () => go(a.dataset.go));
-$('gWhHead').onclick = () => { if (!WH_TABS.includes(curTab())) go('wh'); else $('gWh').classList.toggle('closed'); };
+$('gWhHead').onclick = () => { if (!WH_TABS.includes(curTab())) go('whhub'); else $('gWh').classList.toggle('closed'); };
 // แถบสลับ คลัง / สต็อก / นับสต็อก ด้านบนของ 3 หน้า (อยู่ในเมนูเดียวกัน)
-WH_TABS.forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['wh', '🏬 คลัง & ย้าย'], ['stock', '📊 สต็อก'], ['count', '📝 นับสต็อก']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
+WH_TABS.filter(t => t !== 'whhub').forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['whhub', '🏠'], ['wh', '🚚 ย้าย'], ['gr', '📥 รับเข้า'], ['iss', '📤 เบิกใช้'], ['stock', '📊 สต็อก'], ['count', '📝 นับ']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
 document.querySelectorAll('.whseg button').forEach(b => b.onclick = () => go(b.dataset.go));
 // ตัวเลขแจ้งเตือน (รออนุมัติ / ใบย้ายค้าง) แสดงในเมนูด้วย
 [['pendCnt', 'pendCnt2'], ['trCnt', 'trCnt2']].forEach(([a, b]) => new MutationObserver(() => { $(b).innerHTML = $(a).innerHTML; }).observe($(a), { childList: true, subtree: true, characterData: true }));
@@ -2681,7 +2841,10 @@ function searchIdx() {
   const M = [
     ['t:prod', '🏷️', 'สินค้า', 'รายการสินค้า ราคา รูป', 'เมนู', 'product sku ราคา', () => go('prod')],
     ['t:wh', '🏬', 'คลัง & ย้ายสินค้า', 'คลังทั้งหมด · ใบย้าย', 'เมนู', 'warehouse transfer โอน', () => go('wh')],
-    ['t:stock', '📊', 'สต็อกคงเหลือ', 'สต็อก · รับเข้า · เบิกใช้', 'เมนู', 'stock คงเหลือ', () => go('stock')],
+    ['t:stock', '📊', 'สต็อกคงเหลือ', 'สต็อกแต่ละคลัง · ใกล้หมดอายุ', 'เมนู', 'stock คงเหลือ', () => go('stock')],
+    ['t:whhub', '🏬', 'ระบบจัดการคลังสินค้า', 'ภาพรวม ย้าย รับเข้า เบิกใช้ สต็อก นับ', 'เมนู', 'warehouse คลัง', () => go('whhub')],
+    ['t:gr', '📥', 'รับสินค้าเข้า', 'ใบรับสินค้าเข้า (ซื้อเข้า) · ประวัติ', 'เมนู', 'goods receipt รับเข้า ซื้อ', () => go('gr')],
+    ['t:iss', '📤', 'เบิกใช้ / ตัดจ่าย', 'เบิกของไปใช้โดยไม่ได้ขาย', 'เมนู', 'issue เบิก ตัดจ่าย', () => go('iss')],
     ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
     ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
     ['t:users', '🧑‍💼', 'พนักงาน', 'ผู้ใช้ สิทธิ์ อนุมัติ', 'เมนู', 'user staff พนักงาน', () => go('users')],
@@ -2747,7 +2910,7 @@ function renderHome() {
   const rec = recentGet().map(k => idx[k]).filter(Boolean).slice(0, 6);
   $('hrecent').innerHTML = rec.length ? '<span class="rl">ใช้ล่าสุด:</span>' + rec.map(it => `<span class="chip" data-k="${esc(it.key)}">${it.ic} ${esc(it.t)}</span>`).join('') : '';
   $('hrecent').querySelectorAll('.chip').forEach(c => c.onclick = () => runItem(idx[c.dataset.k]));
-  const Q = [['c:pos', 'ขายหน้าร้าน'], ['t:stock', 'ดู/รับเข้า/เบิก'], ['c:print', 'เลือกคลังได้'], ['t:count', 'นับของจริง'], ['c:tr', 'ระหว่างคลัง'], ['t:mem', 'ลูกค้า แต้ม']];
+  const Q = [['c:pos', 'ขายหน้าร้าน'], ['t:whhub', 'ย้าย/รับเข้า/เบิก'], ['c:print', 'เลือกคลังได้'], ['t:count', 'นับของจริง'], ['c:tr', 'ระหว่างคลัง'], ['t:mem', 'ลูกค้า แต้ม']];
   $('hquick').innerHTML = Q.map(([k, d]) => idx[k] ? `<div class="qc" data-k="${k}"><span class="ic">${idx[k].ic}</span>${esc(idx[k].t)}<small>${esc(d)}</small></div>` : '').join('');
   $('hquick').querySelectorAll('.qc').forEach(c => c.onclick = () => runItem(idx[c.dataset.k]));
   drawRes();

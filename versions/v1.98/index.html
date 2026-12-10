@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.92">
+<link rel="stylesheet" href="styles.css?v=1.98">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -153,7 +153,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.92 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.98 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button id="menuBtn">☰</button></div>
@@ -281,14 +281,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.92"></script>
-<script src="config.js?v=1.92"></script>
-<script src="api.js?v=1.92"></script>
-<script src="requisition.js?v=1.92"></script>
-<script src="report.js?v=1.92"></script>
-<script src="receipt.js?v=1.92"></script>
-<script src="offline.js?v=1.92"></script>
-<script src="ship.js?v=1.92"></script>
+<script src="version.js?v=1.98"></script>
+<script src="config.js?v=1.98"></script>
+<script src="api.js?v=1.98"></script>
+<script src="requisition.js?v=1.98"></script>
+<script src="report.js?v=1.98"></script>
+<script src="receipt.js?v=1.98"></script>
+<script src="offline.js?v=1.98"></script>
+<script src="ship.js?v=1.98"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -496,7 +496,10 @@ function tab(k, b) {
 
 /* ---------- sell ---------- */
 function renderChips() {
-  const cats = [...new Set(cat.products.map(p => p.category).filter(Boolean))];
+  // เฉพาะหมวดที่สร้างไว้ (หลังบ้าน → 🏷️ จัดการหมวด) ตามลำดับที่ตั้ง
+  const defC = String(((cat && cat.settings) || {}).categories || '').split(',').map(x => x.trim()).filter(Boolean);
+  const used = new Set(cat.products.map(p => p.category));
+  const cats = defC.filter(c => used.has(c));
   const cs = ['ทั้งหมด', ...(cat.packages.length ? ['แพ็กเกจ'] : []), ...cats];
   if (!cs.includes(chip)) chip = 'ทั้งหมด';
   $('chips').innerHTML = cs.map(c => `<div class="chip ${c === chip ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</div>`).join('');
@@ -752,6 +755,7 @@ async function takeSlip() {
   } catch (e) { POS.toast(e.message, true); return false; }
 }
 function calc() {
+  affLockDisc();
   const s = cartTotal(), d = Math.max(0, +$('disc').value || 0), t = $('dtype').value;
   const da = Math.min(s, t === 'percent' ? s * Math.min(d, 100) / 100 : d);
   const aa = affCalc(s, da);
@@ -769,15 +773,23 @@ function calc0() { const s = cartTotal(), d = Math.max(0, +$('disc').value || 0)
 /* ---------- ผู้แนะนำ (affiliate): ลูกค้าได้ส่วนลด % · ผู้แนะนำได้ค่าแนะนำ (คิดที่เซิร์ฟเวอร์) ---------- */
 let affSel = null, affOpen = false;
 const affList = () => ((cat && cat.affiliates) || []);
-function affCalc(sub, da) {
-  if (!affSel) return { amt: 0, pct: 0 };
-  const left = Math.max(0, sub - da), pct = +affSel.discount_pct || 0;
-  return { amt: Math.min(left, Math.round(left * pct) / 100), pct };
+/** ใช้ได้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรไม่ร่วม) · ใช้แล้วส่วนลดท้ายบิลถูกปิด */
+const fullPriceTotal = () => cart.filter(c => c.type !== 'package').reduce((a, c) => a + c.price * c.qty, 0);
+function affCalc() {
+  if (!affSel) return { amt: 0, pct: 0, base: 0 };
+  const base = fullPriceTotal(), pct = +affSel.discount_pct || 0;
+  return { amt: Math.min(base, Math.round(base * pct) / 100), pct, base };
+}
+function affLockDisc() {
+  const on = !!affSel;
+  if (on) $('disc').value = 0;
+  $('disc').disabled = $('dtype').disabled = on;
+  $('disc').title = on ? 'ใช้รหัสผู้แนะนำแล้ว ใส่ส่วนลดท้ายบิลไม่ได้' : '';
 }
 function renderAff(aa) {
   const box = $('affBox'); if (!box) return;
   if (!affList().length) { box.innerHTML = ''; affSel = null; return; }
-  if (affSel) { box.innerHTML = `<div class="memcard" style="margin-top:6px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">🤝 <b>${esc(affSel.code)}</b> ${esc(affSel.name)}<br><small>ส่วนลดผู้แนะนำ ${affSel.discount_pct}%${aa && aa.amt ? ` <b>-${money(aa.amt)}฿</b>` : ''}</small></div><button class="x" onclick="affSel=null;calc()">✕</button></div></div>`; return; }
+  if (affSel) { box.innerHTML = `<div class="memcard" style="margin-top:6px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">🤝 <b>${esc(affSel.code)}</b> ${esc(affSel.name)}<br><small>ส่วนลดผู้แนะนำ ${affSel.discount_pct}% เฉพาะสินค้าราคาเต็ม${aa && aa.amt ? ` <b>-${money(aa.amt)}฿</b>` : ''}${aa && !aa.base ? '<br><b style="color:#d33">ในตะกร้ามีแต่แพ็กเกจ/โปร — ใช้รหัสไม่ได้</b>' : ''}<br>ปิดส่วนลดท้ายบิลแล้ว</small></div><button class="x" onclick="affSel=null;calc()">✕</button></div></div>`; return; }
   if (!affOpen) { box.innerHTML = `<button class="btn sm line" style="margin-top:6px" onclick="affOpen=true;calc();setTimeout(()=>$('affQ')&&$('affQ').focus(),50)">🤝 รหัสผู้แนะนำ (affiliate)</button>`; return; }
   if (!$('affQ')) box.innerHTML = `<div class="memcard" style="margin-top:6px"><div style="display:flex;gap:6px"><input id="affQ" placeholder="พิมพ์รหัส หรือชื่อผู้แนะนำ" autocomplete="off" style="text-transform:uppercase" oninput="affFind()"><button class="x" onclick="affOpen=false;calc()">✕</button></div><div id="affRes"></div></div>`;
   affFind();
@@ -941,7 +953,8 @@ function localBill(payload, no, when) {
   });
   const d = Math.max(0, payload.discount_value), da = Math.min(sub, payload.discount_type === 'percent' ? sub * Math.min(d, 100) / 100 : d);
   const af = payload.aff_code ? affList().find(a => a.code === payload.aff_code) : null;
-  const afAmt = af ? Math.min(Math.max(0, sub - da), Math.round(Math.max(0, sub - da) * (+af.discount_pct || 0)) / 100) : 0;
+  const afBase = cart.filter(c => c.type !== 'package').reduce((a, c) => a + c.price * c.qty, 0);
+  const afAmt = af ? Math.min(afBase, Math.round(afBase * (+af.discount_pct || 0)) / 100) : 0;
   const mc = memCalc(sub, da + afAmt);
   const mb = af ? { aff_code: af.code, aff_name: af.name, aff_discount_pct: af.discount_pct, aff_discount_amount: afAmt } : {};
   if (memSel) Object.assign(mb, { member_id: memSel.member_id, member_name: memSel.name, member_discount_pct: mc.pct, member_discount_amount: mc.md, points_earned: mc.earn });

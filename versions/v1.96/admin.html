@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.91">
+<link rel="stylesheet" href="styles.css?v=1.96">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -41,6 +41,8 @@ header.top a.back{color:#1f6fae}
 .imgEdit .bt{display:flex;flex-direction:column;gap:8px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
 .chk input{width:22px;height:22px}
+/* หน้าต่างอยู่เหนือแถบหัว (sticky z 40) และเมนูข้าง (z 60) — ไม่งั้นขอบบนถูกแถบหัวทับ */
+.modal{z-index:62}
 #mSub.card{align-items:center}
 #mSub.card .sheet{border-radius:16px;margin:0 12px;width:calc(100% - 24px);max-height:calc(100dvh - 64px);padding-top:0;padding-bottom:0;box-shadow:0 10px 40px #0005}
 .fhead{position:sticky;top:0;background:#fff;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 0 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -69,7 +71,7 @@ header.top a.back{color:#1f6fae}
 .pkgsum{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--pink-soft);font-size:14px}
 .fxrow{display:flex;gap:6px;margin-bottom:6px}.fxrow select{flex:1;min-width:0}.fxrow input{width:80px;flex:none}
 .fxrow .x{flex:none;width:36px;border:0;background:#eee;border-radius:50%}
-#mSlip{z-index:45}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
+#mSlip{z-index:64}#mSlip img{max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line)}
 .rqline{background:#fafafa;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .rqline .top{display:flex;gap:6px;align-items:center}
 .rqline .top select,.rqline .top input{flex:1;min-width:0}
@@ -80,7 +82,7 @@ header.top a.back{color:#1f6fae}
 .rqi .t{flex:1;min-width:0}.rqi .t small{color:var(--muted);font-size:12px;display:block}
 #docPages img{width:100%;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;box-shadow:0 2px 8px #0001}
 details.box summary{list-style:none}details.box summary::before{content:'▸ ';color:var(--muted)}details.box[open] summary::before{content:'▾ '}
-#mConfirm{z-index:40;align-items:center}
+#mConfirm{z-index:66;align-items:center}
 #gridSheet{min-width:0;width:100%}
 #gridSheet .gw{max-width:100%;width:100%;overflow:auto;max-height:calc(92vh - 170px);border:1px solid #e3e8ee;border-radius:10px;-webkit-overflow-scrolling:touch}
 #gridSheet table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:860px}
@@ -282,6 +284,7 @@ header.top{position:sticky;top:0;z-index:40}
   </div>
   <div class="gl">ลูกค้าและบุคลากร</div>
   <a class="mi" data-go="mem"><span class="ic">👥</span>สมาชิก (CRM)</a>
+  <a class="mi" data-go="aff"><span class="ic">🤝</span>ผู้แนะนำ (Affiliate)</a>
   <a class="mi" data-go="users"><span class="ic">🧑‍💼</span>พนักงาน <span class="cnt" id="pendCnt2"></span></a>
   <div class="gl">ระบบ</div>
   <a class="mi" data-go="rep"><span class="ic">📈</span>รายงานยอดขาย</a>
@@ -291,7 +294,7 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="wh">คลัง <span id="trCnt"></span></button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -327,6 +330,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div class="trsel"><div><label>จากคลัง</label><select id="tfFrom"></select></div><button type="button" class="swap" id="tfSwap" title="สลับ">⇄</button><div><label>ไปคลัง</label><select id="tfTo"></select></div></div>
       <div class="hint" style="margin-top:8px">ติ๊กสินค้าที่จะย้ายแล้วใส่จำนวน · แตะตัวเลข "มี" เพื่อย้ายทั้งหมด</div>
       <div class="row" style="gap:6px;margin:6px 0 4px"><input id="tfQ" placeholder="🔍 ค้นหาสินค้าในคลังต้นทาง"><button type="button" class="btn sm line" id="tfAll" style="flex:none;width:auto;padding:8px 12px">เลือกทั้งหมด</button></div>
+      <div id="tfFil"></div>
       <div id="tfList"></div>
       <label>หมายเหตุ</label><input id="tfNote" placeholder="(ถ้ามี) เช่น เติมของหน้าร้าน">
       <label class="chk"><input type="checkbox" id="tfNow"> ✅ ของถึงปลายทางแล้ว — รับเข้าทันที (ไม่ต้องกดยืนยันรับอีกรอบ)</label>
@@ -365,6 +369,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"> <b>สต็อกคงเหลือ</b><span><a onclick="openStockSum()">🖨️ พิมพ์สต็อก</a> · <a onclick="load().then(renderStockTab)">↻ รีเฟรช</a></span></div>
       <div class="row" style="gap:6px;margin:8px 0"><select id="stWh" style="flex:none;width:44%"></select><input id="stQ" placeholder="🔍 ค้นหา"></div>
       <div id="expBox"></div>
+      <div id="stFil"></div>
       <table id="stTable"></table>
       <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบเบิกใช้</div>
     </div>
@@ -381,6 +386,7 @@ header.top{position:sticky;top:0;z-index:40}
       </div>
       <div class="row" style="gap:6px"><input id="cQ" placeholder="🔍 ค้นหา"><select id="cF" style="flex:none;width:130px"><option value="all">ทั้งหมด</option><option value="todo">ยังไม่นับ</option><option value="diff">ไม่ตรง</option><option value="ok">ตรงแล้ว</option></select></div>
     </div>
+    <div id="cFil"></div>
     <div id="cList"></div>
     <div class="hint" style="margin:8px 4px">ติ๊ก ✓ ถ้านับได้ตรงกับในระบบ หรือพิมพ์จำนวนที่นับได้ถ้าไม่ตรง · ระบบจำที่นับไว้ในเครื่องนี้ ปิดแอปแล้วกลับมานับต่อได้</div>
     <button class="btn" id="cSave">บันทึกผลการนับ</button><br><br>
@@ -398,6 +404,21 @@ header.top{position:sticky;top:0;z-index:40}
       <div id="mList"></div>
     </div>
     <details class="box" id="crmSet" style="display:none"><summary style="font-weight:700;cursor:pointer">⚙️ ตั้งค่าแต้มและระดับสมาชิก</summary><div id="crmBody" style="margin-top:8px"></div></details>
+  </div>
+  <div class="page" id="p-aff">
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🤝 ผู้แนะนำ (Affiliate)</b><span><a onclick="affCsv()">⬇️ CSV ·</a> <a onclick="loadAffs()">↻</a></span></div>
+      <div class="hint" id="affCfgLine" style="margin:2px 0 8px"></div>
+      <button class="btn" onclick="openAff('')">+ เพิ่มผู้แนะนำ</button>
+      <input id="afQ" placeholder="ค้นรหัส / ชื่อ / เบอร์" style="margin-top:10px" oninput="renderAffs()">
+      <div class="pfil" id="afFil" style="margin-top:8px"></div>
+      <div id="afList"><div class="loading"><span class="spin dark"></span></div></div>
+    </div>
+    <div class="box"><b>📊 ค่าแนะนำตามช่วงวันที่</b>
+      <div class="row" style="gap:6px;margin:8px 0"><input type="date" id="afFrom"><input type="date" id="afTo"><button class="btn sm" style="flex:none;width:auto" onclick="affRep()">ดู</button></div>
+      <div id="afRep" class="hint">เลือกช่วงวันที่แล้วกด ดู</div>
+    </div>
+    <details class="box"><summary style="font-weight:700;cursor:pointer">🧾 ประวัติการจ่ายค่าแนะนำ</summary><div id="afPays" style="margin-top:8px"></div></details>
   </div>
   <div class="page" id="p-log">
     <div class="row" style="gap:6px;margin-bottom:10px"><input id="lQ" placeholder="🔍 ค้นหา ชื่อสินค้า / คน / บิล"><select id="lF" style="flex:none;width:130px"><option value="">ทั้งหมด</option><option>บิล</option><option value="@สลิป">บิลที่มีสลิป</option><option value="สต็อก">สต็อก</option><option>สินค้า</option><option>ไซซ์/สี</option><option>แพ็กเกจ</option><option>พนักงาน</option><option>ตั้งค่า</option><option value="@ลบ">เฉพาะที่ลบ</option></select></div>
@@ -438,6 +459,10 @@ header.top{position:sticky;top:0;z-index:40}
       <div class="hint" style="margin:4px 0 8px">ดึงออเดอร์ที่ชำระเงินแล้วจาก LINE MyShop มาเป็นบิล (เลขบิล LN…) และตัดสต็อกให้อัตโนมัติทุก 10 นาที</div>
       <div id="lineShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
+    <div class="box" id="affSetBox"><b>🤝 ผู้แนะนำ (Affiliate)</b>
+      <div class="hint" style="margin:4px 0 8px">ใช้กับสินค้าราคาเต็มเท่านั้น (แพ็กเกจ/โปรโมชันไม่ร่วม) · ลูกค้าได้ส่วนลด % ของสินค้าราคาเต็ม · ผู้แนะนำได้ค่าแนะนำ % ของสินค้าราคาเต็มหลังหักส่วนลดผู้แนะนำ · ใช้รหัสแล้วใส่ส่วนลดท้ายบิลไม่ได้ · ตั้งรายคนให้ต่างจากค่านี้ได้ที่เมนู ผู้แนะนำ</div>
+      <div id="affSetShow"></div>
+    </div>
     <div class="box" id="setBox"></div>
     </div>
   </div>
@@ -468,15 +493,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.91"></script>
+<script src="version.js?v=1.96"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.91"></script>
-<script src="api.js?v=1.91"></script>
-<script src="requisition.js?v=1.91"></script>
-<script src="report.js?v=1.91"></script>
-<script src="reportdash.js?v=1.91"></script>
-<script src="stockcount.js?v=1.91"></script>
-<script src="receipt.js?v=1.91"></script>
+<script src="config.js?v=1.96"></script>
+<script src="api.js?v=1.96"></script>
+<script src="requisition.js?v=1.96"></script>
+<script src="report.js?v=1.96"></script>
+<script src="reportdash.js?v=1.96"></script>
+<script src="stockcount.js?v=1.96"></script>
+<script src="receipt.js?v=1.96"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -486,7 +511,7 @@ const V = id => D.variants.find(v => v.variant_id === id);
 const varsOf = pid => D.variants.filter(v => v.product_id === pid);
 const vLabel = v => [v.size, v.color].filter(Boolean).join(' / ');
 function itemName(id) { const p = P(id); if (p) return p.name; const v = V(id); return v ? ((P(v.product_id) || {}).name || '') + ' ' + vLabel(v) : id; }
-function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); }
+function closeM(m) { $(m).classList.remove('on'); if (m === 'mSub') $(m).classList.remove('card'); if (m === 'mEdit' && typeof GR_NEWPROD !== 'undefined' && GR_NEWPROD) { GR_NEWPROD = false; openGr(); } }
 function busy(btn, on, txt) { btn.disabled = on; if (on) { btn._h = btn.innerHTML; btn.innerHTML = '<span class="spin"></span>'; } else if (txt && /<[a-z]|&[#a-z0-9]+;/i.test(txt)) btn.innerHTML = txt; else if (txt) btn.textContent = txt; else btn.innerHTML = btn._h || ''; }
 function opts(arr, cur) { const a = arr.includes(cur) || !cur ? arr : [cur, ...arr]; return '<option value="">—</option>' + a.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 
@@ -498,7 +523,7 @@ window.addEventListener('DOMContentLoaded', () => POS.requireLogin(u => { me = u
 const isMaster = () => !!me && me.role === 'master';
 const isSeller = () => !!me && !POS.isAdmin();
 /** หน้าที่แต่ละสิทธิ์เข้าได้: พนักงานขาย = สมาชิก · แอดมิน = ทุกหน้า ยกเว้น ประวัติ/ตั้งค่า · มาสเตอร์ = ทั้งหมด */
-const canTab = t => t === 'home' || t === 'set' || (t === 'ship' || t === 'rep' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
+const canTab = t => t === 'home' || t === 'set' || (t === 'ship' || t === 'rep' || t === 'aff' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
 function applyRole() {
   document.querySelectorAll('#tabs button[data-t]').forEach(b => b.style.display = canTab(b.dataset.t) ? '' : 'none');
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.style.display = canTab(a.dataset.go) ? '' : 'none');
@@ -519,9 +544,10 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'home') renderHome();
   navSync(b.dataset.t);
   if (b.dataset.t === 'mem') loadMems();
+  if (b.dataset.t === 'aff') loadAffs();
   if (b.dataset.t === 'rep') RD.open();
   if (b.dataset.t === 'ship') { loadShipments(); if (isMaster()) loadShip(); $('shipBox').style.display = isMaster() ? '' : 'none'; }
-  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); } } else clearInterval(whCodeTimer);
+  if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); renderAffSet(); } } else clearInterval(whCodeTimer);
 });
 $('qProd').oninput = renderProducts;
 
@@ -658,6 +684,25 @@ function prodFilter() {
     (subs.length > 1 ? `<div class="pfil sub">${chip(!PFIL.sub, 'ทุกหมวดย่อย', inCat.length, js(PFIL.cat, ''))}${subs.map(sb => chip(PFIL.sub === sb, sb, cnt(p => (!PFIL.cat || p.category === PFIL.cat) && p.subcategory === sb), js(PFIL.cat, sb))).join('')}</div>` : '');
   return PFIL;
 }
+/* ตัวกรองหมวด / หมวดย่อยแบบเดียวกับหน้าสินค้า สำหรับรายการสินค้าในคลัง (สต็อก · ย้ายสินค้า · นับสต็อก) — จำแยกแต่ละหน้า */
+const IFIL = {}, IFIL_DRAW = { stock: () => renderStockTab(), tf: () => renderTfList(), count: () => renderCount() };
+function ifilGet(k) { if (!IFIL[k]) { try { IFIL[k] = JSON.parse(localStorage.getItem('pos_ifil_' + k)) || { cat: '', sub: '' }; } catch (e) { IFIL[k] = { cat: '', sub: '' }; } } return IFIL[k]; }
+function ifilSet(k, cat, sub) { IFIL[k] = { cat, sub }; try { localStorage.setItem('pos_ifil_' + k, JSON.stringify(IFIL[k])); } catch (e) {} IFIL_DRAW[k](); }
+/** วาดปุ่มกรองใน elId แล้วคืนรายการที่ผ่านตัวกรอง (items ต้องมี .cat .sub) */
+function ifil(k, elId, items) {
+  const F = ifilGet(k), st = D.settings || {};
+  const order = list => { const ref = String(list || '').split(',').map(x => x.trim()); return (a, b) => (ref.indexOf(a) + 1 || 999) - (ref.indexOf(b) + 1 || 999); };
+  const cats = [...new Set(items.map(x => x.cat).filter(Boolean))].sort(order(st.categories));
+  if (F.cat && !cats.includes(F.cat)) { F.cat = ''; F.sub = ''; }
+  const inCat = items.filter(x => !F.cat || x.cat === F.cat);
+  const subs = [...new Set(inCat.map(x => x.sub).filter(Boolean))].sort(order(st.subcategories));
+  if (F.sub && !subs.includes(F.sub)) F.sub = '';
+  const chip = (on, label, n, c, sb) => `<button type="button" class="${on ? 'on' : ''}" onclick="ifilSet('${k}',${esc(JSON.stringify(c))},${esc(JSON.stringify(sb))})">${esc(label)}<small>${n}</small></button>`;
+  $(elId).innerHTML = cats.length < 2 && subs.length < 2 ? '' :
+    `<div class="pfil">${chip(!F.cat, 'ทั้งหมด', items.length, '', '')}${cats.map(c => chip(F.cat === c, c, items.filter(x => x.cat === c).length, c, '')).join('')}</div>` +
+    (subs.length > 1 ? `<div class="pfil sub">${chip(!F.sub, 'ทุกหมวดย่อย', inCat.length, F.cat, '')}${subs.map(sb => chip(F.sub === sb, sb, inCat.filter(x => x.sub === sb).length, F.cat, sb)).join('')}</div>` : '');
+  return inCat.filter(x => !F.sub || x.sub === F.sub);
+}
 function renderProducts() {
   if (sorting === 'prod') {
     $('prodFil').innerHTML = '';
@@ -787,6 +832,7 @@ function uniqueSku(base) {
 }
 
 /** copy = { from: product_id, data: ค่าที่คัดลอกมา } — ใช้ตอนกด "คัดลอกเป็นสินค้าใหม่" */
+let GR_NEWPROD = false;   // กำลังสร้างสินค้าใหม่จากใบรับสินค้าเข้า
 function editProduct(id, copy) {
   const p = id ? { ...P(id) } : copy ? { ...copy.data } : { name: '', sku: '', category: '', subcategory: '', unit: '', price: '', cost: '', description: '', image_url: '', active: true, weight_g: '' };
   const copyVars = copy ? varsOf(copy.from) : [];
@@ -866,7 +912,17 @@ function editProduct(id, copy) {
           b.innerHTML = '<span class="spin"></span> คัดลอกไซซ์/สี';
           await POS.call('saveVariant', { product_id: r.product_id, variant_id: '', size: v.size, color: v.color, sku: uniqueSku(v.sku), price: v.price == null ? '' : v.price, cost: v.cost == null ? '' : v.cost, image_url: v.image_url, active: v.active });
         }
-        await load(); editProduct(r.product_id); return;
+        await load();
+        if (GR_NEWPROD && !copyVars.length) {   // สร้างจากใบรับสินค้าเข้า → ใส่ลงใบแล้วกลับไปที่ใบ
+          GR_NEWPROD = false; closeM('mEdit');
+          if (!gr || !gr.lines) gr = grNew();
+          const blank = gr.lines.find(l => !l.item_id);
+          const line = blank || grBlank(); if (!blank) gr.lines.push(line);
+          line.item_id = r.product_id; line.unit_cost = +p.cost || line.unit_cost || '';
+          saveGr(); renderProducts(); openGr(); POS.toast('เพิ่ม "' + p.name.trim() + '" ลงใบรับเข้าแล้ว ใส่จำนวนได้เลย');
+          return;
+        }
+        editProduct(r.product_id); return;
       }
       Object.assign(P(id), { name: p.name.trim(), sku: p.sku.trim(), unit: p.unit, category: p.category, subcategory: p.subcategory, price: +p.price || 0, cost: +p.cost || 0, description: p.description.trim(), image_url: p.image_url, active: p.active, pack_of: p.pack_of || '', pack_qty: p.pack_qty || 0, weight_g: +p.weight_g || 0 });
       renderProducts(); closeM('mEdit'); load();
@@ -1124,8 +1180,8 @@ function countItems(wh) {
   const a = [];
   const q = (id, total) => wh ? whQty(wh, id) : total;
   D.products.forEach(p => {
-    if (p.has_variants) varsOf(p.product_id).forEach(v => a.push({ id: v.variant_id, name: p.name + ' ' + vLabel(v), sku: v.sku, cat: p.category || 'อื่นๆ', stock: q(v.variant_id, v.stock_qty), unit: p.unit, off: !p.active || !v.active }));
-    else a.push({ id: p.product_id, name: p.name, sku: p.sku, cat: p.category || 'อื่นๆ', stock: q(p.product_id, p.stock_qty), unit: p.unit, off: !p.active });
+    if (p.has_variants) varsOf(p.product_id).forEach(v => a.push({ id: v.variant_id, name: p.name + ' ' + vLabel(v), sku: v.sku, cat: p.category || 'อื่นๆ', sub: p.subcategory || '', stock: q(v.variant_id, v.stock_qty), unit: p.unit, off: !p.active || !v.active }));
+    else a.push({ id: p.product_id, name: p.name, sku: p.sku, cat: p.category || 'อื่นๆ', sub: p.subcategory || '', stock: q(p.product_id, p.stock_qty), unit: p.unit, off: !p.active });
   });
   return a;
 }
@@ -1144,7 +1200,8 @@ function renderCount() {
   $('cProg').innerHTML = `<span>นับแล้ว <b>${done}</b> / ${all.length}</span><span style="color:var(--ok)">ตรง ${done - diff}</span><span style="color:var(--warn)">ไม่ตรง ${diff}</span>`;
   $('cBar').style.width = all.length ? (done / all.length * 100) + '%' : 0;
   $('cSave').textContent = done ? `บันทึกผลการนับ (${done} รายการ)` : 'บันทึกผลการนับ';
-  const show = st.filter(x => (f === 'all' || x.s.st === f) && (!q || (x.it.name + ' ' + (x.it.sku || '')).toLowerCase().includes(q)));
+  const inF = new Set(ifil('count', 'cFil', all).map(x => x.id));
+  const show = st.filter(x => inF.has(x.it.id) && (f === 'all' || x.s.st === f) && (!q || (x.it.name + ' ' + (x.it.sku || '')).toLowerCase().includes(q)));
   let html = '', last = null;
   show.forEach(({ it, s }) => {
     if (it.cat !== last) { html += `<div class="grp">${esc(it.cat)}</div>`; last = it.cat; }
@@ -1261,7 +1318,7 @@ function renderTfList() {
   const all = tfItems();
   // ตัดที่เลือกไว้แต่ไม่มีของแล้ว / เกินที่มี
   Object.keys(TF.sel).forEach(id => { const it = all.find(x => x.id === id); if (!it) delete TF.sel[id]; else TF.sel[id] = Math.min(TF.sel[id], it.have); });
-  const show = all.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
+  const show = ifil('tf', 'tfFil', all).filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q));
   let html = '', last = null;
   show.forEach(x => {
     if (x.cat !== last) { html += `<div class="grp">${esc(x.cat)}</div>`; last = x.cat; }
@@ -1516,6 +1573,96 @@ async function openLineMap() {
     const b = $('lnmSave'); busy(b, true);
     try { await POS.call('saveChannelMap', { maps }); POS.toast('บันทึกการจับคู่แล้ว · กด "ดึงตอนนี้" เพื่อสร้างบิลออเดอร์ที่รอจับคู่'); closeM('mSub'); }
     catch (e) { POS.toast(e.message, true); busy(b, false, 'บันทึกการจับคู่'); }
+  };
+}
+
+/* ---------- ผู้แนะนำ (Affiliate) ---------- */
+let AFF = null, afF = 'on';
+async function loadAffs() {
+  if (!$('afFrom').value) { const d = new Date(); $('afFrom').value = today().slice(0, 8) + '01'; $('afTo').value = today(); }
+  try { AFF = await POS.call('affList', {}, { timeout: 30000 }); renderAffs(); } catch (e) { $('afList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderAffs() {
+  if (!AFF) return;
+  const c = AFF.cfg, all = AFF.affiliates;
+  $('affCfgLine').innerHTML = c.on ? `ค่าเริ่มต้น: ลูกค้าได้ส่วนลด <b>${c.discount}%</b> · ผู้แนะนำได้ค่าแนะนำ <b>${c.commission}%</b>${isMaster() ? ` · <a onclick="go('set')">แก้ที่ ตั้งค่า</a>` : ''}` : '⛔ ระบบผู้แนะนำปิดอยู่ (หน้าขายจะไม่แสดงช่องรหัส)' + (isMaster() ? ` · <a onclick="go('set')">เปิดที่ ตั้งค่า</a>` : '');
+  const FIL = [['on', 'ใช้งาน', a => a.active], ['due', 'ค้างจ่าย', a => a.unpaid > 0], ['off', 'ปิดใช้งาน', a => !a.active], ['all', 'ทั้งหมด', () => true]];
+  $('afFil').innerHTML = FIL.map(f => `<button class="${afF === f[0] ? 'on' : ''}" onclick="afF='${f[0]}';renderAffs()">${f[1]} <small>${all.filter(f[2]).length}</small></button>`).join('');
+  const q = $('afQ').value.trim().toLowerCase(), fn = (FIL.find(f => f[0] === afF) || FIL[3])[2];
+  const rows = all.filter(fn).filter(a => !q || [a.code, a.name, a.phone].join(' ').toLowerCase().includes(q)).sort((a, b) => b.unpaid - a.unpaid || b.sales - a.sales);
+  $('afList').innerHTML = rows.map(a => `<div class="rqline" style="cursor:pointer;${a.active ? '' : 'opacity:.55'}" onclick="openAff('${esc(a.aff_id)}')">
+    <div style="display:flex;justify-content:space-between;gap:8px"><div><b>${esc(a.code)}</b> ${esc(a.name)}${a.active ? '' : ' <span class="tag">ปิด</span>'}<br><small style="color:var(--muted)">ลด ${a.discount_pct}%${a.own_discount !== '' ? '*' : ''} · ค่าแนะนำ ${a.commission_pct}%${a.own_commission !== '' ? '*' : ''}${a.phone ? ' · ' + esc(a.phone) : ''}</small></div>
+    <div style="text-align:right;white-space:nowrap"><small style="color:var(--muted)">${a.bills} บิล · ขาย ${money(a.sales)}฿</small><br>${a.unpaid > 0 ? `<b style="color:var(--bad,#d33)">ค้างจ่าย ${money(a.unpaid)}฿</b>` : `<small>ค่าแนะนำรวม ${money(a.commission)}฿</small>`}</div></div></div>`).join('') || '<div class="empty">ยังไม่มีผู้แนะนำ</div>';
+  $('afPays').innerHTML = AFF.payouts.map(x => `<div class="rqline"><div style="display:flex;justify-content:space-between;gap:8px"><div><b>${esc(x.payout_id)}</b> ${esc(x.aff_name)}<br><small style="color:var(--muted)">${esc(x.created_at)} · ${x.bills} บิล · ${esc(x.date_from)} – ${esc(x.date_to)} · ${esc(x.paid_by)}${x.note ? ' · ' + esc(x.note) : ''}</small></div><div style="text-align:right"><b>${money(x.amount)}฿</b>${/^ยกเลิก/.test(x.note) ? '' : `<br><a style="font-size:12px" onclick="affUnpay('${esc(x.payout_id)}')">ยกเลิก</a>`}</div></div></div>`).join('') || '<div class="empty">ยังไม่มี</div>';
+}
+function openAff(id) {
+  const a = (AFF && AFF.affiliates.find(x => x.aff_id === id)) || { aff_id: '', code: '', name: '', phone: '', payout_info: '', note: '', own_commission: '', own_discount: '', active: true };
+  const c = (AFF && AFF.cfg) || { commission: 10, discount: 5 };
+  const el = $('subSheet');
+  el.innerHTML = `<div class="fhead"><h3>🤝 ${id ? 'แก้ไขผู้แนะนำ ' + esc(a.code) : 'เพิ่มผู้แนะนำ'}</h3><button class="fx" onclick="closeM('mSub')">✕</button></div>
+    <label>ชื่อ *</label><input id="af_name" value="${esc(a.name)}">
+    <label>รหัสผู้แนะนำ <small style="color:var(--muted)">ลูกค้าบอกรหัสนี้ตอนซื้อ · เว้นว่าง = สร้างให้ (AF001…)</small></label><input id="af_code" value="${esc(a.code)}" style="text-transform:uppercase" placeholder="เช่น MAY10, NUT">
+    <label>เบอร์โทร</label><input id="af_phone" value="${esc(a.phone)}" inputmode="tel">
+    <label>ช่องทางรับเงิน <small style="color:var(--muted)">เช่น พร้อมเพย์ / ธนาคาร</small></label><input id="af_pay" value="${esc(a.payout_info)}">
+    <div class="row" style="gap:8px"><div><label>% ส่วนลดลูกค้า</label><input id="af_disc" type="number" inputmode="decimal" min="0" max="100" value="${esc(a.own_discount)}" placeholder="ค่าเริ่มต้น ${c.discount}"></div>
+      <div><label>% ค่าแนะนำ</label><input id="af_com" type="number" inputmode="decimal" min="0" max="100" value="${esc(a.own_commission)}" placeholder="ค่าเริ่มต้น ${c.commission}"></div></div>
+    <div class="hint">เว้นว่าง = ใช้ค่าเริ่มต้นจากหน้าตั้งค่า (ถ้าเปลี่ยนค่าเริ่มต้น คนที่เว้นว่างจะเปลี่ยนตาม)</div>
+    <label>หมายเหตุ</label><input id="af_note" value="${esc(a.note)}">
+    <label class="mchk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="af_on" style="width:auto" ${a.active ? 'checked' : ''}> ใช้งาน (ปิด = หน้าขายใช้รหัสนี้ไม่ได้ ประวัติยังอยู่)</label>
+    ${id ? `<div class="hint" style="margin-top:10px">ขายแล้ว ${a.bills} บิล · ยอด ${money(a.sales)}฿ · ค่าแนะนำรวม ${money(a.commission)}฿ · ค้างจ่าย <b>${money(a.unpaid)}฿</b>${a.last_sale ? ' · ล่าสุด ' + esc(a.last_sale) : ''}</div>` : ''}
+    <div class="ffoot"><div></div><button class="btn" id="afSave">บันทึก</button></div>`;
+  $('mSub').classList.add('on', 'card'); el.scrollTop = 0;
+  $('afSave').onclick = async () => {
+    const b = $('afSave'); busy(b, true);
+    try {
+      AFF = await POS.call('affSave', { aff_id: a.aff_id, name: $('af_name').value, code: $('af_code').value, phone: $('af_phone').value.trim(), payout_info: $('af_pay').value.trim(), note: $('af_note').value.trim(), discount_pct: $('af_disc').value.trim(), commission_pct: $('af_com').value.trim(), active: $('af_on').checked });
+      POS.toast('บันทึกแล้ว'); closeM('mSub'); renderAffs();
+    } catch (e) { POS.toast(e.message, true); busy(b, false, 'บันทึก'); }
+  };
+}
+let AFREP = null;
+async function affRep() {
+  const from = $('afFrom').value, to = $('afTo').value, el = $('afRep');
+  el.innerHTML = '<div class="loading"><span class="spin dark"></span></div>';
+  try {
+    const r = await POS.call('affReport', { from, to }, { timeout: 40000 }); AFREP = r.bills;
+    const g = {}; r.bills.forEach(b => { const x = g[b.aff_id] || (g[b.aff_id] = { id: b.aff_id, code: b.aff_code, name: b.aff_name, bills: [], sales: 0, disc: 0, com: 0, due: 0 }); x.bills.push(b); x.sales += b.sales; x.disc += b.discount; x.com += b.commission; if (!b.payout_id) x.due += b.commission; });
+    const list = Object.values(g).sort((a, b) => b.com - a.com);
+    const tot = list.reduce((t, x) => (t.sales += x.sales, t.com += x.com, t.due += x.due, t.n += x.bills.length, t), { sales: 0, com: 0, due: 0, n: 0 });
+    el.innerHTML = list.length ? `<div style="margin-bottom:6px">${tot.n} บิล · ยอดขาย <b>${money(tot.sales)}฿</b> · ค่าแนะนำ <b>${money(tot.com)}฿</b> · ค้างจ่าย <b style="color:var(--bad,#d33)">${money(tot.due)}฿</b></div>` + list.map(x => `<details class="rqline"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px"><span><b>${esc(x.code)}</b> ${esc(x.name)} <small>${x.bills.length} บิล</small></span><span>ขาย ${money(x.sales)}฿ · ค่าแนะนำ <b>${money(x.com)}฿</b></span></summary>
+      <div style="font-size:13px;margin-top:6px">${x.bills.map(b => `<div style="display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-bottom:1px dashed #eee"><span>${esc(b.datetime.slice(0, 16))} · ${esc(b.bill_id)}${b.member_name ? ' · ' + esc(b.member_name) : ''}</span><span>${money(b.sales)}฿ → ${money(b.commission)}฿ ${b.payout_id ? `<small style="color:var(--muted)">จ่ายแล้ว ${esc(b.payout_id)}</small>` : '<small style="color:var(--bad,#d33)">ค้าง</small>'}</span></div>`).join('')}</div>
+      ${x.due > 0 ? `<button class="btn sm" style="margin-top:8px" onclick="affPayNow('${esc(x.id)}')">💸 บันทึกว่าจ่ายแล้ว ${money(x.due)}฿</button>` : ''}</details>`).join('') : '<div class="empty">ไม่มีบิลที่มีผู้แนะนำในช่วงนี้</div>';
+  } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function affPayNow(id) {
+  const bills = (AFREP || []).filter(b => b.aff_id === id && !b.payout_id);
+  const amt = bills.reduce((t, b) => t + b.commission, 0), a = bills[0] || {};
+  if (!await confirmBox(`จ่ายค่าแนะนำ ${a.aff_code} ${a.aff_name}?`, `${bills.length} บิล (${$('afFrom').value} – ${$('afTo').value})\nยอด ${money(amt)} บาท\n\nบันทึกหลังโอนเงินให้ผู้แนะนำแล้ว`, 'บันทึกว่าจ่ายแล้ว')) return;
+  const note = prompt('หมายเหตุ (เช่น เลขอ้างอิงการโอน) — เว้นว่างได้', '') || '';
+  try { AFF = await POS.call('affPay', { aff_id: id, bill_ids: bills.map(b => b.bill_id), note }); POS.toast('บันทึกการจ่ายแล้ว'); renderAffs(); affRep(); } catch (e) { POS.toast(e.message, true); }
+}
+async function affUnpay(pid) {
+  if (!await confirmBox('ยกเลิกรายการจ่าย ' + pid + '?', 'บิลในรายการนี้จะกลับเป็น "ค้างจ่าย"', 'ยกเลิกรายการจ่าย', true)) return;
+  try { AFF = await POS.call('affCancelPayout', { payout_id: pid }); POS.toast('ยกเลิกแล้ว'); renderAffs(); } catch (e) { POS.toast(e.message, true); }
+}
+function affCsv() {
+  if (!AFF) return;
+  const rows = [['รหัส', 'ชื่อ', 'เบอร์', 'ช่องทางรับเงิน', '% ส่วนลด', '% ค่าแนะนำ', 'ใช้งาน', 'บิล', 'ยอดขาย', 'ค่าแนะนำรวม', 'ค้างจ่าย']].concat(AFF.affiliates.map(a => [a.code, a.name, a.phone, a.payout_info, a.discount_pct, a.commission_pct, a.active ? 'ใช่' : 'ไม่', a.bills, a.sales, a.commission, a.unpaid]));
+  const csv = '\ufeff' + rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const x = document.createElement('a'); x.href = url; x.download = 'affiliates-' + today() + '.csv'; x.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function renderAffSet() {
+  const st = D.settings || {}, el = $('affSetShow'); if (!el) return;
+  el.innerHTML = `<label class="mchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="as_on" style="width:auto" ${st.aff_on !== 'off' ? 'checked' : ''}> เปิดใช้ระบบผู้แนะนำ (หน้าขายมีช่องใส่รหัส)</label>
+    <div class="row" style="gap:8px"><div><label>% ส่วนลดลูกค้า</label><input id="as_disc" type="number" inputmode="decimal" min="0" max="100" value="${esc(st.aff_discount_pct || '5')}"></div><div><label>% ค่าแนะนำผู้แนะนำ</label><input id="as_com" type="number" inputmode="decimal" min="0" max="100" value="${esc(st.aff_commission_pct || '10')}"></div></div>
+    <button class="btn sm" id="as_save" style="margin-top:8px">บันทึก</button> <a onclick="go('aff')" style="margin-left:8px">จัดการรายชื่อผู้แนะนำ →</a>`;
+  $('as_save').onclick = async () => {
+    const d = +$('as_disc').value, c = +$('as_com').value, b = $('as_save');
+    if (!(d >= 0 && d <= 100 && c >= 0 && c <= 100)) return POS.toast('% ต้องอยู่ระหว่าง 0-100', true);
+    busy(b, true);
+    try { const r = await POS.call('saveSettings', { aff_on: $('as_on').checked ? 'on' : 'off', aff_discount_pct: String(d), aff_commission_pct: String(c) }); D.settings = r.settings; POS.toast('บันทึกแล้ว · หน้าขายจะใช้ค่าใหม่หลังกด 🔄'); }
+    catch (e) { POS.toast(e.message, true); }
+    busy(b, false, 'บันทึก');
   };
 }
 
@@ -2008,7 +2155,7 @@ function openGr() {
       ${gr.lines.map((l, i) => `<div class="rqline grl"><div style="display:flex;gap:6px;align-items:center"><select data-f="item_id" style="flex:1"><option value="">— เลือกสินค้า —</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === l.item_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${gr.lines.length > 1 ? `<button class="x" data-rm="${i}" style="border:0;background:none;font-size:20px;color:var(--muted)">✕</button>` : ''}</div>
         <div class="row"><div><label>จำนวน</label><input data-f="qty" type="number" inputmode="numeric" pattern="[0-9]*" value="${esc(l.qty)}"></div><div><label>ราคาทุน/หน่วย</label><input data-f="unit_cost" type="number" inputmode="decimal" step="0.01" value="${esc(l.unit_cost)}"></div><div style="flex:.8"><label>รวม</label><div class="lt" style="padding:10px 0;font-weight:700;text-align:right">0.00</div></div></div>
         <div class="row"><div><label>เลข lot</label><input data-f="lot_no" value="${esc(l.lot_no)}" placeholder="(ถ้ามี)" autocapitalize="characters"></div><div><label>วันหมดอายุ</label><input data-f="exp_date" type="date" value="${esc(l.exp_date)}"></div></div></div>`).join('')}
-      <button class="btn sm line" id="grAdd" style="margin-top:6px">+ เพิ่มรายการ</button></div>
+      <div class="row" style="gap:8px;margin-top:6px"><button class="btn sm line" id="grAdd">+ เพิ่มรายการ</button><button class="btn sm line" id="grNewProd" title="สินค้าที่ยังไม่เคยมีในระบบ">✨ สินค้าใหม่</button></div></div>
       <div class="row" style="margin-top:8px"><div><label>ส่วนลด (บาท)</label><input id="gr_discount" type="number" inputmode="decimal" value="${esc(gr.discount)}" placeholder="0"></div><div><label>VAT (บาท) <a id="grVat" style="font-weight:400">คิด 7%</a></label><input id="gr_vat" type="number" inputmode="decimal" value="${esc(gr.vat)}" placeholder="0"></div></div>
       <div class="box" style="background:#f7f9fb;margin-top:10px"><div style="display:flex;justify-content:space-between"><span>รวมเป็นเงิน</span><b id="grSub">0.00</b></div><div style="display:flex;justify-content:space-between;font-size:18px;margin-top:4px"><b>ยอดสุทธิ</b><b id="grTot">0.00</b></div></div>
       <label>รูปบิล / ใบกำกับ (ถ้ามี)</label><div style="display:flex;gap:10px;align-items:center">${gr.bill_image ? `<img src="data:image/jpeg;base64,${gr.bill_image}" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : ''}<button class="btn sm line" id="grPic" style="width:auto;padding:8px 14px">${gr.bill_image ? 'เปลี่ยนรูป' : '📷 ถ่าย / เลือกรูปบิล'}</button>${gr.bill_image ? '<a id="grPicX">ลบรูป</a>' : ''}<input type="file" id="grFile" accept="image/*" style="display:none"></div>
@@ -2019,6 +2166,7 @@ function openGr() {
     el.querySelectorAll('.grl [data-f=item_id]').forEach((sel, i) => sel.onchange = () => { keep(); const l = gr.lines[i]; if (l.item_id && !l.unit_cost) l.unit_cost = costOf(l.item_id) || ''; saveGr(); render(); });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); gr.lines.splice(+b.dataset.rm, 1); saveGr(); render(); });
     $('grAdd').onclick = () => { keep(); gr.lines.push(grBlank()); saveGr(); render(); };
+    $('grNewProd').onclick = () => { keep(); GR_NEWPROD = true; closeM('mSub'); editProduct(''); POS.toast('กรอกข้อมูลสินค้าใหม่ แล้วกดบันทึก — จะกลับมาที่ใบรับเข้าให้เอง'); };
     $('grVat').onclick = () => { keep(); const s = grSums(); gr.vat = Math.round((s.sub - (+gr.discount || 0)) * 7) / 100; saveGr(); render(); };
     $('grPic').onclick = () => $('grFile').click();
     $('grFile').onchange = async () => { const f = $('grFile').files[0]; if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
@@ -2130,7 +2278,7 @@ function renderStockTab() {
   $('stItem').innerHTML = adj.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (เหลือ ${x.stock})</option>`).join('');
   if (sel && adj.some(x => x.id === sel)) $('stItem').value = sel;
   let html = '', last = null;
-  a.filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q)).forEach(x => {
+  ifil('stock', 'stFil', a).filter(x => !q || (x.name + ' ' + (x.sku || '')).toLowerCase().includes(q)).forEach(x => {
     if (x.cat !== last) { html += `<tr><td colspan="2" class="grp" style="padding-top:10px">${esc(x.cat)}</td></tr>`; last = x.cat; }
     const parts = vw ? '' : whAct().filter(w => whQty(w.warehouse_id, x.id)).map(w => `${esc(w.name)} ${whQty(w.warehouse_id, x.id)}`).join(' · ');
     const nl = nearestLot(x.id);
