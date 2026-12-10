@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.93'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.94'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -430,7 +430,10 @@ function auth_(token) {
   return u;
 }
 
-function me_(p, user) { return { user: publicUser_(user), server_version: SERVER_VERSION }; }
+/** เซิร์ฟเวอร์ทดสอบ: Loader.gs ของสำเนาชีตตั้ง var POS_ENV = 'staging' (ดู next/STAGING.md) */
+const IS_STAGING_ = typeof POS_ENV !== 'undefined' && POS_ENV === 'staging';
+function stagingBlock_(what) { if (IS_STAGING_) throw new Error('🧪 เซิร์ฟเวอร์ทดสอบ: ' + what + ' ถูกปิดไว้ กันกระทบของจริง'); }
+function me_(p, user) { return { user: publicUser_(user), server_version: SERVER_VERSION, env: IS_STAGING_ ? 'staging' : 'production' }; }
 
 /* ---------- โปรไฟล์ของตัวเอง + เปลี่ยน PIN (ทุกสิทธิ์) ---------- */
 const PROFILE_FIELDS = ['email', 'title_th', 'title_en', 'first_th', 'last_th', 'first_en', 'last_en', 'phone', 'license_no', 'birth_date', 'gender', 'national_id'];
@@ -3191,6 +3194,7 @@ function pruneBackups_() {
 }
 /** เรียกจาก cron: ถ้าวันนี้ยังไม่ได้สำรองอัตโนมัติ และเลยเวลาที่ตั้งแล้ว → สำรอง */
 function autoBackup_() {
+  if (IS_STAGING_) return;   // เซิร์ฟเวอร์ทดสอบไม่สำรองอัตโนมัติ (กันไฟล์สำรองปนกับของจริง)
   const cfg = backupCfg_();
   if (!cfg.enabled) return null;
   const tz = tz_(), d = new Date();
@@ -3381,6 +3385,7 @@ function shipSave_(p, user) {
 }
 /** ส่งเข้า iShip: สร้างออเดอร์ → เลขพัสดุ */
 function shipSend_(p, user) {
+  stagingBlock_('การสร้างพัสดุจริงใน iShip');
   const billId = str_(p.bill_id);
   if (p.dst_name !== undefined) shipSave_(p, user);
   const r = shipRow_(billId);
@@ -3437,6 +3442,7 @@ function shipTrack_(p) {
     traces: traces.slice(0, 20).map(function (x) { return { at: str_(x.date || x.datetime || x.time || x.created_at || x.routedAt), text: str_(x.message || x.status_desc || x.desc || x.status || x.routeAction) }; }) };
 }
 function shipCancel_(p, user) {
+  stagingBlock_('การยกเลิกพัสดุใน iShip');
   const billId = str_(p.bill_id);
   const r = shipRow_(billId);
   if (!r) throw new Error('บิลนี้ไม่มีข้อมูลจัดส่ง');
