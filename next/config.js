@@ -1,7 +1,7 @@
 // 🧪 เวอร์ชันทดสอบ (/next) — ใช้กับเซิร์ฟเวอร์ "ทดสอบ" ที่ผูกกับสำเนาชีตเท่านั้น ห้ามใส่ URL ของระบบจริง
 // ไฟล์นี้ไม่ถูกเขียนทับตอน tools/stage.py (ดู next/STAGING.md)
 window.POS_CONFIG = {
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbyCYr5joOPqFaQiUBp2hayCLrAYGZ3OGytxrqwmdfDn2qpQwFdGXXTwZyPgvKcDxuBV/exec',
   ENV: 'staging'
 };
 // โดเมนเดียวกับระบบจริง (jsungkapo.github.io) → แยกข้อมูลในเครื่อง (ล็อกอิน แคช บิลออฟไลน์) ไม่ให้ปนกัน
