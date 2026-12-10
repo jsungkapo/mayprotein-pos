@@ -24,6 +24,7 @@ window.POS_CONFIG = {
     #loginScreen .login-logo .mark{background:${c.p}!important}
     #side .shead b{color:${c.p}!important}
     .home .bolt{background:${c.soft}!important}
+    img#logo{content:url(icons/icon-192.png?stg=2)}
     #testRibbon:not(.bad){background:#1e5bc6!important;color:#fff!important}`;
   const st = document.createElement('style'); st.id = 'stgTheme'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);

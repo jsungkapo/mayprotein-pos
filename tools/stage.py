@@ -11,7 +11,7 @@
 สิ่งที่ทำ: คัดลอกไฟล์จาก <ref> ไปไว้ใน next/ ยกเว้น next/config.js และ next/apps-script/Loader.gs (ตั้งค่าของเซิร์ฟเวอร์ทดสอบ)
   · sw.js ใช้ชื่อแคชแยก (mayprotein-stg-v…) ไม่ลบแคชของระบบจริง · manifest ชื่อมี (ทดสอบ)
 """
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -42,6 +42,8 @@ def main():
             print('ข้าม (ไม่มีใน', ref + '):', path); continue
         if path == 'sw.js':
             data = data.decode('utf8').replace('mayprotein-pos-v', 'mayprotein-stg-v').encode('utf8')
+        if path.endswith('.html'):   # ไอคอนเวอร์ชันทดสอบ (น้ำเงิน) ใช้ URL ต่างจากของจริง กันเครื่องจำไอคอนเก่า
+            data = re.sub(rb'(icons/[\w-]+\.png)\?v=\w+', rb'\1?v=stg2', data)
         if path == 'manifest.json':
             m = json.loads(data.decode('utf8'))
             for k in ('name', 'short_name'):
