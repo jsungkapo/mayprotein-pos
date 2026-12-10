@@ -539,7 +539,7 @@ function envBar(text, bad) {
   const add = () => {
     let d = document.getElementById('testRibbon');
     if (!d) { d = document.createElement('div'); d.id = 'testRibbon'; document.body.appendChild(d); }
-    d.textContent = text;
+    d.textContent = text; d.className = bad ? 'bad' : '';
     d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;font:600 12px/1.6 system-ui,sans-serif;text-align:center;padding:2px 6px;pointer-events:none;opacity:.95;' + (bad ? 'background:#d32f2f;color:#fff;font-size:14px;padding:6px' : 'background:#ffd84d;color:#3a2e00');
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
