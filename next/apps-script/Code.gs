@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.96'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.97'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -109,7 +109,7 @@ function json_(o) {
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
 const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
-  shipList: shipList_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
+  shipList: shipList_, saveCategories: saveCategories_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
   stockSummary: stockSummary_,
   saveOrder: saveOrder_,
   getAdminData: getAdminData_, updateUser: updateUser_,
@@ -1357,6 +1357,32 @@ function savePackage_(p, user) {
   });
 }
 
+/** จัดการหมวด/หมวดย่อย (แอดมิน): { categories: [..], subcategories: [..], renames: { category: {เก่า: ใหม่}, subcategory: {...} } }
+ *  ใหม่ = '' → สินค้าที่ใช้ชื่อเก่าจะไม่มีหมวด · เปลี่ยนชื่อ = แก้ในสินค้าทุกตัวที่ใช้ */
+function saveCategories_(p, user) {
+  const clean = function (a) { const out = []; (a || []).forEach(function (x) { x = str_(x).replace(/,/g, ' ').trim(); if (x && out.indexOf(x) < 0) out.push(x); }); return out; };
+  const cats = clean(p.categories), subs = clean(p.subcategories);
+  const rn = p.renames || {};
+  return withLock_(function () {
+    const rows = readTable_('Products');
+    let changed = 0;
+    rows.forEach(function (r) {
+      const o = {};
+      ['category', 'subcategory'].forEach(function (k) {
+        const m = rn[k] || {}, cur = str_(r[k]);
+        if (cur && Object.prototype.hasOwnProperty.call(m, cur)) o[k] = str_(m[cur]).replace(/,/g, ' ').trim();
+      });
+      if (Object.keys(o).length && diff_(r, o)) { updateRow_('Products', r._row, o); changed++; }
+    });
+    const st = readTable_('Settings'), before = settingsMap_();
+    const put = function (k, v) { const rs = st.filter(function (x) { return x.key === k; }); if (rs.length) rs.forEach(function (r) { updateRow_('Settings', r._row, { value: v }); }); else appendRow_('Settings', { key: k, value: v }); };
+    put('categories', cats.join(',')); put('subcategories', subs.join(','));
+    catalogChanged_();
+    const ren = ['category', 'subcategory'].map(function (k) { return Object.keys(rn[k] || {}).map(function (a) { return a + ' → ' + (str_(rn[k][a]) || '(ไม่มีหมวด)'); }).join(', '); }).filter(String).join(' · ');
+    log_(user, 'แก้ไข', 'ตั้งค่า', '', 'หมวดสินค้า', 'หมวด: ' + str_(before.categories) + ' → ' + cats.join(',') + ' | หมวดย่อย: ' + str_(before.subcategories) + ' → ' + subs.join(',') + (ren ? ' | เปลี่ยนในสินค้า: ' + ren + ' (' + changed + ' รายการ)' : ''));
+    return { settings: settingsMap_(), changed: changed };
+  });
+}
 function saveSettings_(p, user) {
   const allowed = Object.keys(DEFAULT_SETTINGS);
   return withLock_(function () {
