@@ -18,7 +18,7 @@ window.POS_CONFIG = {
   const c = adm ? { p: '#ef7d00', soft: '#ffe9d1', bg: '#fff6ec', on: '#fff' } : { p: '#f2b705', soft: '#fff4c7', bg: '#fffbea', on: '#2b2200' };
   const css = `html:root{--pink:${c.p}!important;--pink-soft:${c.soft}!important;--bg:${c.bg}!important}
     header.top,header.top a,header.top .back,header.top button{color:${c.on}!important}
-    .btn:not(.line):not(.g){color:${c.on}!important}
+    .btn:not(.line):not(.g):not(.danger){color:${c.on}!important}
     header.top{background:${c.p}!important}
     header.top .who button{background:#fff3!important;color:${c.on}!important;border-color:#fff6!important}
     #loginScreen .login-logo .mark{background:${c.p}!important}
