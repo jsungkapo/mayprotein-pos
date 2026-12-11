@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.101">
+<link rel="stylesheet" href="styles.css?v=1.102">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -537,15 +537,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.101"></script>
+<script src="version.js?v=1.102"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.101"></script>
-<script src="api.js?v=1.101"></script>
-<script src="requisition.js?v=1.101"></script>
-<script src="report.js?v=1.101"></script>
-<script src="reportdash.js?v=1.101"></script>
-<script src="stockcount.js?v=1.101"></script>
-<script src="receipt.js?v=1.101"></script>
+<script src="config.js?v=1.102"></script>
+<script src="api.js?v=1.102"></script>
+<script src="requisition.js?v=1.102"></script>
+<script src="report.js?v=1.102"></script>
+<script src="reportdash.js?v=1.102"></script>
+<script src="stockcount.js?v=1.102"></script>
+<script src="receipt.js?v=1.102"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2367,7 +2367,7 @@ async function loadDocs() {
 }
 const DC_K = { tr: ['🚚', 'ใบย้าย', '#2563eb'], gr: ['📥', 'รับเข้า', '#16a34a'], is: ['📤', 'เบิกใช้', '#f97316'] };
 function renderDocs() {
-  $('dcQuick').innerHTML = [[7, '7 วัน'], [30, '30 วัน'], [90, '3 เดือน'], [365, '1 ปี'], [0, 'ทั้งหมด']].map(([d, l]) => `<button type="button" onclick="docRange(${d})">${l}</button>`).join('');
+  $('dcQuick').innerHTML = [[1, 'วันนี้'], [7, '7 วัน'], [30, '30 วัน'], [90, '3 เดือน'], [365, '1 ปี'], [0, 'ทั้งหมด']].map(([d, l]) => `<button type="button" onclick="docRange(${d})">${l}</button>`).join('');
   if (!$('dcWh').options.length || $('dcWh').dataset.n != (D.warehouses || []).length) { $('dcWh').innerHTML = '<option value="">ทุกคลัง</option>' + (D.warehouses || []).map(w => `<option value="${esc(w.warehouse_id)}">${esc(w.name)}</option>`).join(''); $('dcWh').dataset.n = (D.warehouses || []).length; }
   if (!DOCS) return;
   const cnt = k => DOCS.filter(d => !k || d.k === k).length;
