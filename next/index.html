@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=stg2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.104">
+<link rel="stylesheet" href="styles.css?v=1.105">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -281,14 +281,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.104"></script>
-<script src="config.js?v=1.104"></script>
-<script src="api.js?v=1.104"></script>
-<script src="requisition.js?v=1.104"></script>
-<script src="report.js?v=1.104"></script>
-<script src="receipt.js?v=1.104"></script>
-<script src="offline.js?v=1.104"></script>
-<script src="ship.js?v=1.104"></script>
+<script src="version.js?v=1.105"></script>
+<script src="config.js?v=1.105"></script>
+<script src="api.js?v=1.105"></script>
+<script src="requisition.js?v=1.105"></script>
+<script src="report.js?v=1.105"></script>
+<script src="receipt.js?v=1.105"></script>
+<script src="offline.js?v=1.105"></script>
+<script src="ship.js?v=1.105"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -354,10 +354,10 @@ function applyWh() {
   const shp = shopById(sellShop());
   $('whName').textContent = w ? `${WH_ICON[w.type] || '🏬'} ${w.name}${(cat.shops || []).length > 1 && shp ? ' · 🏢 ' + shp.label : ''} ▾` : '';
 }
-/** เปลี่ยนคลังที่ขาย: master เข้าได้เลย · คนอื่นต้องใส่รหัสอนุญาตจาก master (ใช้ครั้งเดียว หมดอายุ 5 นาที) */
+/** เปลี่ยนคลังที่ขาย: แอดมิน / master เข้าได้เลย · คนอื่นต้องใส่รหัสอนุญาตจาก master (ใช้ครั้งเดียว หมดอายุ 5 นาที) */
 let whGrant = '';
 function requestWh() {
-  if (POS.isMaster()) return pickWh();
+  if (POS.isAdmin()) return pickWh();   // แอดมิน / master เปลี่ยนได้เลย · พนักงานขายต้องใช้รหัส
   $('whSheet').innerHTML = `<h3>🔒 เปลี่ยนคลัง / บริษัทที่ออกบิล</h3>
     <div class="hint" style="font-size:13px;color:#666;margin-bottom:10px">ต้องใช้รหัสอนุญาต 6 หลักจาก master (ดูได้ที่หลังบ้าน → ตั้งค่า → รหัสอนุญาตเปลี่ยนคลัง) · รหัสใช้ได้ครั้งเดียว</div>
     <input id="whCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="font-size:30px;letter-spacing:10px;text-align:center">
