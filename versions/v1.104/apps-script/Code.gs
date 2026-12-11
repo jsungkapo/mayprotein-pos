@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.101'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.104'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1159,7 +1159,7 @@ function getImage_(p) {
 
 function getAdminData_() {
   const data = JSON.parse(JSON.stringify(cachedCatalog_(true)));
-  data.users = readTable_('Users').map(publicUser_);
+  data.users = readTable_('Users').map(function (u) { return Object.assign(publicUser_(u), { first_th: str_(u.first_th), last_th: str_(u.last_th), phone: normPhone_(u.phone) }); });
   data.server_version = SERVER_VERSION;
   return data;
 }
@@ -1182,6 +1182,11 @@ function updateUser_(p, admin) {
       if (u.user_id === admin.user_id && p.status !== 'active') throw new Error('ปิดบัญชีตัวเองไม่ได้');
       patch.status = p.status;
     }
+    // ชื่อ / สกุล / เบอร์โทร ของพนักงาน (แอดมินแก้ให้ได้)
+    if (p.first_th !== undefined) patch.first_th = str_(p.first_th).trim().slice(0, 60);
+    if (p.last_th !== undefined) patch.last_th = str_(p.last_th).trim().slice(0, 60);
+    if (p.phone !== undefined) { patch.phone = str_(p.phone).replace(/[^\d+]/g, ''); if (patch.phone && !/^\+?\d{9,12}$/.test(patch.phone)) throw new Error('เบอร์โทรไม่ถูกต้อง'); }
+    if (p.first_th !== undefined || p.last_th !== undefined || p.phone !== undefined) patch.profile_updated_at = now_();
     if (p.pin) {
       if (!/^\d{4,6}$/.test(str_(p.pin))) throw new Error('PIN ต้องเป็นตัวเลข 4–6 หลัก');
       patch.salt = Utilities.getUuid();
@@ -1194,8 +1199,10 @@ function updateUser_(p, admin) {
     if (patch.role && patch.role !== u.role) what.push('สิทธิ์: ' + (ROLE_LABEL[patch.role] || patch.role));
     if (patch.status && patch.status !== u.status) what.push(patch.status === 'active' ? (u.status === 'pending' ? 'อนุมัติ' : 'เปิดบัญชี') : patch.status === 'disabled' ? (u.status === 'pending' ? 'ไม่อนุมัติ' : 'ปิดบัญชี') : patch.status);
     if (patch.pin_hash) what.push('รีเซ็ต PIN');
+    ['first_th', 'last_th', 'phone'].forEach(function (k) { if (patch[k] !== undefined && patch[k] !== str_(u[k]).replace(/^'/, '')) what.push({ first_th: 'ชื่อ', last_th: 'สกุล', phone: 'เบอร์' }[k] + ': ' + (str_(u[k]) || '-') + ' → ' + (patch[k] || '-')); });
     if (what.length) log_(admin, 'แก้ไข', 'พนักงาน', u.user_id, u.display_name, what.join(' · '));
-    return { user: publicUser_(Object.assign({}, u, patch)) };
+    const nu = Object.assign({}, u, patch);
+    return { user: Object.assign(publicUser_(nu), { first_th: str_(nu.first_th), last_th: str_(nu.last_th), phone: normPhone_(nu.phone) }) };
   });
 }
 
