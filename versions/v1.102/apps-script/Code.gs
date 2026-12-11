@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.99'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.102'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -118,7 +118,7 @@ const ADMIN_ACTIONS = {
   uploadImage: uploadImage_, stockCount: stockCount_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
   setProductsActive: setProductsActive_, updateProducts: updateProducts_, listStockCounts: listStockCounts_,
-  saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
+  saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, docHistory: docHistory_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
 const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, shipConfig: shipConfig_, shipSaveConfig: shipSaveConfig_, shipCouriers: shipCouriers_, omiseConfig: omiseConfig_, omiseSaveConfig: omiseSaveConfig_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
@@ -2654,6 +2654,17 @@ function createIssue_(p, user) {
       items.map(function (o) { return o.name + ' -' + o.qty; }).join(', ') + ' · มูลค่าทุน ' + totalCost + ' บาท' + (short.length ? ' · เบิกเกินสต็อก' : ''));
     return { issue: cleanIssue_(rec), auto_hidden: autoHidden };
   });
+}
+/** ประวัติเอกสารคลัง (ใบย้าย · ใบรับเข้า · ใบเบิกใช้) ตามช่วงวันที่ — { from, to } (YYYY-MM-DD) ไม่จำกัดจำนวน */
+function docHistory_(p) {
+  const from = str_(p.from) || '0000', to = str_(p.to) || '9999';
+  const inR = function (d) { d = String(d || '').slice(0, 10); return d >= from && d <= to; };
+  const whs = loadWarehouses_();
+  return {
+    transfers: readTable_('Transfers').map(function (r) { return cleanTransfer_(r, whs); }).filter(function (t) { return inR(t.created_at); }).reverse(),
+    purchases: readTable_('Purchases').map(cleanPurchase_).filter(function (g) { return inR(g.doc_date || g.created_at); }).reverse(),
+    issues: readTable_('Issues').map(cleanIssue_).filter(function (g) { return inR(g.doc_date || g.created_at); }).reverse()
+  };
 }
 function listIssues_() {
   const rows = readTable_('Issues');

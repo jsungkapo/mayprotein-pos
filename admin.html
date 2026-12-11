@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.102">
+<link rel="stylesheet" href="styles.css?v=1.103">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -537,15 +537,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.102"></script>
+<script src="version.js?v=1.103"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.102"></script>
-<script src="api.js?v=1.102"></script>
-<script src="requisition.js?v=1.102"></script>
-<script src="report.js?v=1.102"></script>
-<script src="reportdash.js?v=1.102"></script>
-<script src="stockcount.js?v=1.102"></script>
-<script src="receipt.js?v=1.102"></script>
+<script src="config.js?v=1.103"></script>
+<script src="api.js?v=1.103"></script>
+<script src="requisition.js?v=1.103"></script>
+<script src="report.js?v=1.103"></script>
+<script src="reportdash.js?v=1.103"></script>
+<script src="stockcount.js?v=1.103"></script>
+<script src="receipt.js?v=1.103"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2709,18 +2709,35 @@ function renderUsers() {
     const self = u.user_id === me.user_id;
     const locked = u.role === 'master' && !isMaster(); // แอดมินแก้บัญชีมาสเตอร์ไม่ได้
     if (locked) return `<div class="urow"><div class="top"><div><b>${esc(u.display_name)}</b> <span class="tag">มาสเตอร์</span><br><small style="color:#888">@${esc(u.username)}</small></div><span class="tag ${ST[u.status][0]}">${ST[u.status][1]}</span></div></div>`;
-    return `<div class="urow"><div class="top"><div><b>${esc(u.display_name)}</b>${self ? ' <span class="tag">คุณ</span>' : ''}<br><small style="color:#888">@${esc(u.username)}</small></div><span class="tag ${ST[u.status][0]}">${ST[u.status][1]}</span></div>
+    const full = [u.first_th, u.last_th].filter(Boolean).join(' ');
+    return `<div class="urow"><div class="top"><div><b>${esc(u.display_name)}</b>${self ? ' <span class="tag">คุณ</span>' : ''}<br><small style="color:#888">@${esc(u.username)}</small>
+      <div style="font-size:13px;margin-top:2px">${full ? '👤 ' + esc(full) : '<span style="color:#bbb">👤 ยังไม่ได้ใส่ชื่อ-สกุล</span>'}${u.phone ? ` · 📞 <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : ''}</div></div><span class="tag ${ST[u.status][0]}">${ST[u.status][1]}</span></div>
       <div class="acts">
         <select data-role="${u.user_id}" ${self ? 'disabled' : ''}><option value="seller" ${u.role === 'seller' ? 'selected' : ''}>พนักงานขาย</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>แอดมิน</option>${isMaster() ? `<option value="master" ${u.role === 'master' ? 'selected' : ''}>มาสเตอร์</option>` : ''}</select>
         ${u.status === 'pending' ? `<button class="btn sm" data-st="${u.user_id}" data-v="active">อนุมัติ</button><button class="btn sm danger" data-st="${u.user_id}" data-v="disabled">ไม่อนุมัติ</button>` : ''}
         ${u.status === 'active' && !self ? `<button class="btn sm danger" data-st="${u.user_id}" data-v="disabled">ปิดบัญชี</button>` : ''}
         ${u.status === 'disabled' ? `<button class="btn sm line" data-st="${u.user_id}" data-v="active">เปิดบัญชี</button>` : ''}
+        <button class="btn sm line" data-info="${u.user_id}">✏️ ชื่อ-สกุล / เบอร์</button>
         <button class="btn sm g" data-pin="${u.user_id}">รีเซ็ต PIN</button>
       </div></div>`;
   }).join('') || '<div class="empty">ยังไม่มีพนักงาน</div>';
   const upd = async (payload, okMsg) => { try { await POS.call('updateUser', payload); POS.toast(okMsg); load(); } catch (e) { POS.toast(e.message, true); renderUsers(); } };
   $('userList').querySelectorAll('[data-role]').forEach(s => s.onchange = () => { if (s.value === 'master' && !confirm('ตั้งเป็นมาสเตอร์? จะเข้าถึงตั้งค่าและปรับสต็อกได้ทั้งหมด')) return renderUsers(); upd({ user_id: s.dataset.role, role: s.value }, 'เปลี่ยนสิทธิ์แล้ว'); });
   $('userList').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { if (b.dataset.v === 'disabled' && !confirm('ปิดบัญชีนี้? (จะถูกออกจากระบบทันที)')) return; busy(b, true); upd({ user_id: b.dataset.st, status: b.dataset.v }, 'อัปเดตแล้ว'); });
+  $('userList').querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
+    const u = D.users.find(x => x.user_id === b.dataset.info), el = $('subSheet');
+    el.innerHTML = `<div class="fhead"><h3>👤 ข้อมูลพนักงาน · ${esc(u.display_name)}</h3><button class="fx" onclick="closeM('mSub')">✕</button></div>
+      <div class="row" style="gap:8px"><div><label>ชื่อ</label><input id="ui_f" value="${esc(u.first_th || '')}"></div><div><label>นามสกุล</label><input id="ui_l" value="${esc(u.last_th || '')}"></div></div>
+      <label>เบอร์โทรศัพท์</label><input id="ui_p" value="${esc(u.phone || '')}" inputmode="tel" placeholder="0812345678">
+      <div class="hint">พนักงานแก้ข้อมูลตัวเองได้ด้วย (กดชื่อตัวเองมุมบนขวา → โปรไฟล์ของฉัน)</div>
+      <div class="ffoot"><div></div><button class="btn" id="ui_s">บันทึก</button></div>`;
+    $('mSub').classList.add('on', 'card');
+    $('ui_s').onclick = async () => {
+      const bb = $('ui_s'); busy(bb, true);
+      try { const r = await POS.call('updateUser', { user_id: u.user_id, first_th: $('ui_f').value, last_th: $('ui_l').value, phone: $('ui_p').value.trim() }); Object.assign(u, r.user); closeM('mSub'); renderUsers(); POS.toast('บันทึกแล้ว'); }
+      catch (e) { POS.toast(e.message, true); busy(bb, false, 'บันทึก'); }
+    };
+  });
   $('userList').querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const pin = prompt('ตั้ง PIN ใหม่ (ตัวเลข 4–6 หลัก)'); if (pin) upd({ user_id: b.dataset.pin, pin: pin.trim() }, 'ตั้ง PIN ใหม่แล้ว'); });
 }
 

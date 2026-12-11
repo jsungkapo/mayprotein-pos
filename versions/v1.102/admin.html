@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.99">
+<link rel="stylesheet" href="styles.css?v=1.102">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -117,6 +117,17 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .crow .t b{display:block;font-size:14px;line-height:1.3}
 .crow .t small{color:var(--muted);font-size:12px}
 .crow input{width:72px;flex:none;text-align:center;font-size:18px;font-weight:700;padding:8px 4px}
+.crow .cexpr{display:block;color:#7a5a00!important;font-size:12px;word-break:break-all}
+.crow input{cursor:pointer;caret-color:transparent}
+#mCalc{z-index:64;align-items:flex-end}#mCalc .sheet{max-width:420px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.calc .nm{font-weight:700;font-size:15px}.calc .sys{color:var(--muted);font-size:13px}
+.calc .scr{background:#f4f6f9;border-radius:12px;padding:10px 12px;margin:10px 0;text-align:right;min-height:74px}
+.calc .ex{font-size:16px;color:#555;word-break:break-all;min-height:22px}.calc .tt{font-size:34px;font-weight:800;line-height:1.2}
+.calc .df{font-size:13px;font-weight:700}
+.calc .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.calc .keys button{height:58px;border-radius:12px;border:1px solid #e3e7ee;background:#fff;font-size:24px;font-weight:700;color:#222;touch-action:manipulation}
+.calc .keys button.op{background:#eef4fb;color:var(--pink)}.calc .keys button.fn{background:#f2f2f2;font-size:18px}
+.calc .keys button.eq{grid-column:span 2;background:var(--pink);color:#fff;font-size:19px;border:0}
 .crow .tick{width:44px;height:44px;flex:none;border-radius:50%;border:2px solid #ccc;background:#fff;font-size:22px;color:#ccc;line-height:1}
 .crow.ok{border-color:#bfe6cf;background:#f3fbf6}.crow.ok .tick{background:var(--ok);border-color:var(--ok);color:#fff}
 .crow.diff{border-color:#f5d48a;background:#fffaf0}
@@ -291,6 +302,7 @@ header.top{position:sticky;top:0;z-index:40}
     <a class="mi sub" data-go="wh">คลัง &amp; ย้ายสินค้า</a>
     <a class="mi sub" data-go="gr">รับสินค้าเข้า</a>
     <a class="mi sub" data-go="iss">เบิกใช้ / ตัดจ่าย</a>
+    <a class="mi sub" data-go="docs">ประวัติเอกสาร</a>
     <a class="mi sub" data-go="stock">สต็อกคงเหลือ</a>
     <a class="mi sub" data-go="count">นับสต็อก</a>
   </div>
@@ -306,7 +318,7 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">ย้ายสินค้า <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">เบิกใช้</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">ย้ายสินค้า <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">เบิกใช้</button><button data-t="docs">ประวัติเอกสาร</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -352,6 +364,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🚚 ใบย้ายสินค้า</b><a onclick="loadTransfers()">↻ รีเฟรช</a></div>
       <select id="trF" style="margin:8px 0"><option value="sent">รอปลายทางยืนยันรับ</option><option value="">ทั้งหมด</option><option value="received">รับของแล้ว</option><option value="cancelled">ยกเลิก</option></select>
       <div id="trList"><div class="empty">-</div></div>
+      <a onclick="go('docs')" style="display:block;text-align:center;margin-top:8px">📜 ดูใบย้าย / พิมพ์ซ้ำ ย้อนหลังทั้งหมด →</a>
     </div>
   </div>
   <div class="page" id="p-whhub">
@@ -377,6 +390,18 @@ header.top{position:sticky;top:0;z-index:40}
       <button class="btn" onclick="openIs()">+ สร้างใบเบิกใช้</button>
       <div id="isList" style="margin-top:10px"></div>
     </div>
+  </div>
+  <div class="page" id="p-docs">
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📜 ประวัติเอกสารคลัง</b><a onclick="loadDocs()">↻</a></div>
+      <div class="hint" style="margin:4px 0 8px">ใบย้าย · ใบรับสินค้าเข้า · ใบเบิกใช้ ย้อนหลัง — กด 📄 เพื่อเปิด / พิมพ์ซ้ำ</div>
+      <div class="row" style="gap:6px"><input type="date" id="dcFrom"><input type="date" id="dcTo"><button class="btn sm" style="flex:none;width:auto" onclick="loadDocs()">ดู</button></div>
+      <div class="pfil" id="dcQuick" style="margin-top:8px"></div>
+      <div class="pfil" id="dcType" style="margin-top:4px"></div>
+      <div class="row" style="gap:6px;margin-top:8px"><select id="dcWh"></select><select id="dcSt"><option value="">ทุกสถานะ</option><option value="open">รอดำเนินการ</option><option value="done">เสร็จแล้ว</option><option value="cancelled">ยกเลิก</option></select></div>
+      <input id="dcQ" placeholder="🔍 ค้นหา เลขเอกสาร / สินค้า / ผู้ขาย / คนทำ" style="margin-top:8px">
+    </div>
+    <div id="dcList"><div class="empty">เลือกช่วงวันที่แล้วกด ดู</div></div>
   </div>
   <div class="page" id="p-stock">
     <details class="box" id="stAdjBox" style="display:none">
@@ -413,7 +438,7 @@ header.top{position:sticky;top:0;z-index:40}
     </div>
     <div id="cFil"></div>
     <div id="cList"></div>
-    <div class="hint" style="margin:8px 4px">ติ๊ก ✓ ถ้านับได้ตรงกับในระบบ หรือพิมพ์จำนวนที่นับได้ถ้าไม่ตรง · ระบบจำที่นับไว้ในเครื่องนี้ ปิดแอปแล้วกลับมานับต่อได้</div>
+    <div class="hint" style="margin:8px 4px">ติ๊ก ✓ ถ้านับได้ตรงกับในระบบ หรือแตะช่องตัวเลขเพื่อนับแบบบวกทีละกอง (เช่น 5+5+7) ถ้าไม่ตรง · ระบบจำที่นับไว้ในเครื่องนี้ ปิดแอปแล้วกลับมานับต่อได้</div>
     <button class="btn" id="cSave">บันทึกผลการนับ</button><br><br>
     <button class="btn g" id="cClear">ล้างที่นับไว้ทั้งหมด</button><br><br>
     <div class="box"><h4 style="margin:0 0 8px;display:flex;justify-content:space-between">ประวัติการนับสต็อก <a onclick="loadCounts()" style="font-weight:400">↻</a></h4><div id="scList"><div class="empty">-</div></div></div>
@@ -512,15 +537,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.99"></script>
+<script src="version.js?v=1.102"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.99"></script>
-<script src="api.js?v=1.99"></script>
-<script src="requisition.js?v=1.99"></script>
-<script src="report.js?v=1.99"></script>
-<script src="reportdash.js?v=1.99"></script>
-<script src="stockcount.js?v=1.99"></script>
-<script src="receipt.js?v=1.99"></script>
+<script src="config.js?v=1.102"></script>
+<script src="api.js?v=1.102"></script>
+<script src="requisition.js?v=1.102"></script>
+<script src="report.js?v=1.102"></script>
+<script src="reportdash.js?v=1.102"></script>
+<script src="stockcount.js?v=1.102"></script>
+<script src="receipt.js?v=1.102"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -559,6 +584,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'stock') { renderStockTab(); load().then(renderStockTab); }
   if (b.dataset.t === 'gr') { renderGrs(); loadGrs(); }
   if (b.dataset.t === 'iss') { renderIss(); loadIss(); }
+  if (b.dataset.t === 'docs') { if (!DOCS) docRange(30); else renderDocs(); }
   if (b.dataset.t === 'whhub') { renderHub(); load().then(renderHub); if (!GRS) loadGrs().then(renderHub); if (!ISS) loadIss().then(renderHub); }
   if (b.dataset.t === 'count') { renderCount(); load().then(renderCount); loadCounts(); }
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
@@ -1289,8 +1315,8 @@ function renderCount() {
   show.forEach(({ it, s }) => {
     if (it.cat !== last) { html += `<div class="grp">${esc(it.cat)}</div>`; last = it.cat; }
     const dv = s.st === 'diff' ? (s.counted - s.sys > 0 ? '+' : '') + (s.counted - s.sys) : '';
-    html += `<div class="crow ${s.st}" data-id="${esc(it.id)}"><div class="t"><b>${esc(it.name)}</b><small>ในระบบ ${s.sys}${s.st !== 'todo' && s.sys !== it.stock ? ` (ตอนนี้ ${it.stock})` : ''}</small> ${dv ? `<span class="dv">ต่าง ${dv}</span>` : ''}</div>
-      <input type="number" inputmode="numeric" pattern="[0-9]*" placeholder="นับได้" value="${s.counted}"><button class="tick" title="ตรงกับในระบบ">✓</button></div>`;
+    html += `<div class="crow ${s.st}" data-id="${esc(it.id)}"><div class="t"><b>${esc(it.name)}</b><small>ในระบบ ${s.sys}${s.st !== 'todo' && s.sys !== it.stock ? ` (ตอนนี้ ${it.stock})` : ''}</small> ${dv ? `<span class="dv">ต่าง ${dv}</span>` : ''}${draft.items[it.id] && draft.items[it.id].expr ? `<small class="cexpr">🧮 ${esc(draft.items[it.id].expr)}</small>` : ''}</div>
+      <input type="text" readonly inputmode="none" placeholder="นับได้" value="${s.counted}" title="แตะเพื่อนับแบบบวกทีละกอง"><button class="tick" title="ตรงกับในระบบ">✓</button></div>`;
   });
   $('cList').innerHTML = html || '<div class="empty">ไม่มีรายการ</div>';
   $('cList').querySelectorAll('.crow').forEach(row => {
@@ -1300,7 +1326,7 @@ function renderCount() {
       else draft.items[id] = { system_qty: draft.items[id] ? draft.items[id].system_qty : it.stock, counted: Math.max(0, Math.round(+v)) };
       saveDraft();
     };
-    row.querySelector('input').onchange = e => { set(e.target.value.trim()); renderCount(); };
+    row.querySelector('input').onclick = () => openCalc(it, draft.items[id] || null, (v, expr) => { set(v); if (v !== '' && expr) draft.items[id].expr = expr; saveDraft(); renderCount(); });
     row.querySelector('.tick').onclick = () => {
       const s = cState(it);
       if (s.st === 'ok') set(''); else { delete draft.items[id]; set(it.stock); }
@@ -1308,6 +1334,43 @@ function renderCount() {
     };
   });
 }
+/** เครื่องคิดเลขนับสต็อก: นับทีละกอง 5+5+7+2+1 → รวม · มี − ไว้แก้ · กดรวมแล้วบันทึกเป็นจำนวนที่นับได้ */
+function openCalc(it, cur, done) {
+  let m = $('mCalc');
+  if (!m) { m = document.createElement('div'); m.className = 'modal'; m.id = 'mCalc'; m.innerHTML = '<div class="sheet calc" id="calcSheet"></div>'; document.body.appendChild(m); m.onclick = e => { if (e.target === m) closeCalc(); }; }
+  let ex = cur && cur.expr ? cur.expr : cur && cur.counted !== '' && cur.counted != null ? String(cur.counted) : '';
+  const total = () => { const t = ex.replace(/[+−-]+$/, ''); if (!t) return null; let v = 0; (t.match(/[+−-]?\d+/g) || []).forEach(x => { v += x[0] === '−' || x[0] === '-' ? -(+x.slice(1)) : +x.replace('+', ''); }); return v; };
+  const draw = () => {
+    const t = total(), d = t == null ? null : t - it.stock;
+    $('calcSheet').innerHTML = `<div class="nm">${esc(it.name)}</div><div class="sys">ในระบบ ${it.stock} ${esc(it.unit || '')}</div>
+      <div class="scr"><div class="ex">${esc(ex) || '<span style="color:#aaa">นับทีละกอง เช่น 5 + 5 + 7</span>'}</div><div class="tt">${t == null ? 0 : t}</div>
+      ${d == null ? '' : `<div class="df" style="color:${d === 0 ? 'var(--ok)' : 'var(--warn)'}">${d === 0 ? '✓ ตรงกับในระบบ' : 'ต่าง ' + (d > 0 ? '+' : '') + d}</div>`}</div>
+      <div class="keys">${['7', '8', '9', '⌫', '4', '5', '6', '+', '1', '2', '3', '−', 'C', '0'].map(k => `<button type="button" class="${'+−'.includes(k) ? 'op' : '⌫C'.includes(k) ? 'fn' : ''}" data-k="${k}">${k}</button>`).join('')}<button type="button" class="eq" data-k="=">= รวม · บันทึก</button></div>
+      <div class="row" style="margin-top:10px;gap:8px"><button type="button" class="btn g" data-k="x">ยกเลิก</button>${cur ? '<button type="button" class="btn danger" data-k="clr">ล้างที่นับ</button>' : ''}</div>`;
+    $('calcSheet').querySelectorAll('[data-k]').forEach(b => b.onclick = () => key(b.dataset.k));
+  };
+  const key = k => {
+    if (/^\d$/.test(k)) { if (/(^|[+−])0$/.test(ex)) ex = ex.slice(0, -1); if ((ex.match(/\d+$/) || [''])[0].length < 6) ex += k; }
+    else if (k === '+' || k === '−' || k === '-') { const o = k === '-' ? '−' : k; if (!ex) { if (o === '−') return; return; } ex = /[+−]$/.test(ex) ? ex.slice(0, -1) + o : ex + o; }
+    else if (k === '⌫' || k === 'Backspace') ex = ex.slice(0, -1);
+    else if (k === 'C') ex = '';
+    else if (k === 'x' || k === 'Escape') return closeCalc();
+    else if (k === 'clr') { closeCalc(); return done('', ''); }
+    else if (k === '=' || k === 'Enter') {
+      const t = total(); if (t == null) return closeCalc();
+      if (t < 0) return POS.toast('ผลรวมติดลบไม่ได้', true);
+      const e2 = ex.replace(/[+−]+$/, '');
+      closeCalc(); return done(String(t), /[+−]/.test(e2) ? e2 + ' = ' + t : '');
+    } else return;
+    draw();
+  };
+  window._calcKey = e => { if (!$('mCalc').classList.contains('on')) return; const k = e.key === '*' ? '' : e.key; if (/^[\d+\-]$|^(Backspace|Enter|Escape)$/.test(k)) { e.preventDefault(); key(k === '-' ? '−' : k); } };
+  document.addEventListener('keydown', window._calcKey);
+  // นับต่อจากของเดิม: ถ้ามีนิพจน์เก่า (เช่น "5+5 = 10") ใช้เฉพาะส่วนก่อน =
+  ex = ex.split(' = ')[0];
+  draw(); m.classList.add('on');
+}
+function closeCalc() { const m = $('mCalc'); if (m) m.classList.remove('on'); if (window._calcKey) document.removeEventListener('keydown', window._calcKey); }
 $('cQ').oninput = renderCount; $('cF').onchange = renderCount;
 $('cWh').onchange = () => { whPref('count', $('cWh').value); loadDraft(); renderCount(); };
 $('cNote').oninput = () => { draft.note = $('cNote').value; saveDraft(); };
@@ -2284,6 +2347,47 @@ function openGr() {
   el.scrollTop = 0;
 }
 function openGrHist() { go('gr'); }
+/* ---------- ประวัติเอกสารคลัง: ใบย้าย / ใบรับเข้า / ใบเบิกใช้ · พิมพ์ซ้ำ ---------- */
+let DOCS = null, dcT = '';
+function docRange(days) {
+  const t = new Date(), f = new Date(Date.now() - (days - 1) * 864e5), iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  $('dcFrom').value = days ? iso(f) : '2020-01-01'; $('dcTo').value = iso(t); loadDocs();
+}
+async function loadDocs() {
+  $('dcList').innerHTML = '<div class="loading"><span class="spin dark"></span>กำลังโหลด</div>';
+  try {
+    const r = await POS.call('docHistory', { from: $('dcFrom').value, to: $('dcTo').value }, { timeout: 45000 });
+    DOCS = [].concat(
+      r.transfers.map(t => ({ k: 'tr', id: t.transfer_id, date: t.created_at, st: t.status === 'sent' ? 'open' : t.status === 'cancelled' ? 'cancelled' : 'done', whs: [t.from_wh, t.to_wh], by: t.created_by, o: t })),
+      r.purchases.map(g => ({ k: 'gr', id: g.gr_id, date: g.doc_date || g.created_at, st: g.status === 'cancelled' ? 'cancelled' : 'done', whs: [g.warehouse_id], by: g.created_by, o: g })),
+      r.issues.map(g => ({ k: 'is', id: g.issue_id, date: g.doc_date || g.created_at, st: g.status === 'cancelled' ? 'cancelled' : 'done', whs: [g.warehouse_id], by: g.created_by, o: g }))
+    ).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id.localeCompare(a.id));
+    renderDocs();
+  } catch (e) { $('dcList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+const DC_K = { tr: ['🚚', 'ใบย้าย', '#2563eb'], gr: ['📥', 'รับเข้า', '#16a34a'], is: ['📤', 'เบิกใช้', '#f97316'] };
+function renderDocs() {
+  $('dcQuick').innerHTML = [[1, 'วันนี้'], [7, '7 วัน'], [30, '30 วัน'], [90, '3 เดือน'], [365, '1 ปี'], [0, 'ทั้งหมด']].map(([d, l]) => `<button type="button" onclick="docRange(${d})">${l}</button>`).join('');
+  if (!$('dcWh').options.length || $('dcWh').dataset.n != (D.warehouses || []).length) { $('dcWh').innerHTML = '<option value="">ทุกคลัง</option>' + (D.warehouses || []).map(w => `<option value="${esc(w.warehouse_id)}">${esc(w.name)}</option>`).join(''); $('dcWh').dataset.n = (D.warehouses || []).length; }
+  if (!DOCS) return;
+  const cnt = k => DOCS.filter(d => !k || d.k === k).length;
+  $('dcType').innerHTML = [['', 'ทั้งหมด'], ['tr', '🚚 ใบย้าย'], ['gr', '📥 รับเข้า'], ['is', '📤 เบิกใช้']].map(([k, l]) => `<button type="button" class="${dcT === k ? 'on' : ''}" onclick="dcT='${k}';renderDocs()">${l}<small>${cnt(k)}</small></button>`).join('');
+  const wh = $('dcWh').value, st = $('dcSt').value, q = $('dcQ').value.trim().toLowerCase();
+  const rows = DOCS.filter(d => (!dcT || d.k === dcT) && (!wh || d.whs.includes(wh)) && (!st || d.st === st) && (!q || JSON.stringify(d.o).toLowerCase().includes(q)));
+  const stTag = d => d.st === 'cancelled' ? '<span class="tag">✖ ยกเลิก</span>' : d.k === 'tr' ? `<span class="tag ${TR_ST[d.o.status][0]}">${TR_ST[d.o.status][1]}</span>` : '<span class="tag ok">✓</span>';
+  const its = d => d.o.items.map(i => `${esc(i.name)} ×${d.k === 'tr' ? i.qty_sent : i.qty}`).join(' · ');
+  const det = d => d.k === 'tr' ? `${whPill(d.o.from_wh)} → ${whPill(d.o.to_wh)}` : d.k === 'gr' ? `${esc(d.o.supplier || '-')}${d.o.bill_no ? ' · บิล ' + esc(d.o.bill_no) : ''} → ${whPill(d.o.warehouse_id)}` : `${whPill(d.o.warehouse_id)} · ${esc(d.o.purpose || '')}${d.o.campaign ? ' · ' + esc(d.o.campaign) : ''}`;
+  const money2 = d => d.k === 'gr' ? ` · ${money(d.o.total)}฿` : d.k === 'is' && d.o.total_cost ? ` · ทุน ${money(d.o.total_cost)}฿` : '';
+  $('dcList').innerHTML = `<div class="hint" style="margin:0 4px 8px">${rows.length} เอกสาร${rows.length > 200 ? ' (แสดง 200 รายการแรก — ใช้ตัวกรองให้แคบลง)' : ''}</div>` + rows.slice(0, 200).map((d, i) => `<div class="trow" style="${d.st === 'cancelled' ? 'opacity:.6' : ''}">
+    <div class="t1"><b><span style="color:${DC_K[d.k][2]}">${DC_K[d.k][0]} ${DC_K[d.k][1]}</span> ${esc(d.id)}</b>${stTag(d)}</div>
+    <div class="rt">${det(d)}</div>
+    <div class="its" style="color:#666">${its(d)}</div>
+    <small style="color:var(--muted)">${esc(String(d.date).slice(0, 16))} · ${esc(d.by || '')}${money2(d)}${d.k === 'tr' && d.o.received_at ? ` · รับ ${esc(d.o.received_at.slice(0, 16))} โดย ${esc(d.o.received_by)}` : ''}${d.o.cancel_reason ? ' · ยกเลิก: ' + esc(d.o.cancel_reason) : ''}</small>
+    <div class="acts"><button class="btn sm line" data-dc="${i}">📄 เปิด / พิมพ์ซ้ำ</button>${d.k === 'tr' && d.st === 'open' ? `<button class="btn sm" data-dcr="${i}">ยืนยันรับ</button>` : ''}</div></div>`).join('') || '<div class="empty">ไม่มีเอกสารในช่วงนี้</div>';
+  $('dcList').querySelectorAll('[data-dc]').forEach(b => b.onclick = () => { const d = rows[+b.dataset.dc]; (d.k === 'tr' ? openTransferDoc : d.k === 'gr' ? openGrDoc : openIsDoc)(d.o); });
+  $('dcList').querySelectorAll('[data-dcr]').forEach(b => b.onclick = () => { if (!TRS) TRS = []; const t = rows[+b.dataset.dcr].o; if (!TRS.find(x => x.transfer_id === t.transfer_id)) TRS.unshift(t); openReceive(t); });
+}
+['dcWh', 'dcSt'].forEach(id => $(id).onchange = renderDocs); $('dcQ').oninput = renderDocs;
 /* ---------- หน้า ระบบจัดการคลังสินค้า (การ์ดเมนู) ---------- */
 const HUB_ICON = {
   tr: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
@@ -2293,6 +2397,7 @@ const HUB_ICON = {
   ct: '<rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.8 12.6l2.2 2.2 4.4-4.6"/>',
   pr: '<path d="M7 9V3.8h10V9M7 17.5H4.8a1.8 1.8 0 0 1-1.8-1.8v-4.9A1.8 1.8 0 0 1 4.8 9h14.4a1.8 1.8 0 0 1 1.8 1.8v4.9a1.8 1.8 0 0 1-1.8 1.8H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/>',
   ex: '<circle cx="12" cy="12.5" r="7.5"/><path d="M12 8.5v4.3l2.8 1.8M9.5 3h5"/>',
+  dc: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h5"/>',
   wh: '<path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-6h10v6M7 17h10"/>'
 };
 function renderHub() {
@@ -2314,6 +2419,7 @@ function renderHub() {
     ['count', '#eab308', 'ct', 'นับสต็อก', 'นับของจริงเทียบในระบบ แล้วปรับให้ตรง', ''],
     ['print', '#0891b2', 'pr', 'พิมพ์สต็อก', 'ใบสรุปสต็อก / ใบนับสต็อก เลือกคลังและวันที่', ''],
     ['stock', '#e11d48', 'ex', 'ใกล้หมดอายุ', 'lot ที่หมดอายุภายใน 6 เดือน', soon ? soon + ' lot' : ''],
+    ['docs', '#64748b', 'dc', 'ประวัติเอกสาร', 'ใบย้าย ใบรับเข้า ใบเบิก ย้อนหลัง พิมพ์ซ้ำได้', ''],
     ['whedit', '#9333ea', 'wh', 'จัดการคลัง', 'เพิ่ม / แก้คลัง ตั้งคลังที่หน้าขายเลือกได้', '']
   ];
   $('hubGrid').innerHTML = C.map(([go_, col, ic, t, d, bd], i) => `<div class="hc" data-i="${i}">${bd ? `<span class="bd">${esc(bd)}</span>` : ''}<div class="ico" style="background:${col}">${svg(ic)}</div><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('');
@@ -2815,7 +2921,7 @@ function go(t) {
   if (b && b.style.display !== 'none') b.click();
   sideOpen(false); window.scrollTo(0, 0);
 }
-const WH_TABS = ['whhub', 'wh', 'gr', 'iss', 'stock', 'count'];
+const WH_TABS = ['whhub', 'wh', 'gr', 'iss', 'docs', 'stock', 'count'];
 function navSync(t) {
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.classList.toggle('on', a.dataset.go === t));
   $('gWhHead').classList.toggle('on', WH_TABS.includes(t));
@@ -2826,7 +2932,7 @@ function navSync(t) {
 document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.onclick = () => go(a.dataset.go));
 $('gWhHead').onclick = () => { if (!WH_TABS.includes(curTab())) go('whhub'); else $('gWh').classList.toggle('closed'); };
 // แถบสลับ คลัง / สต็อก / นับสต็อก ด้านบนของ 3 หน้า (อยู่ในเมนูเดียวกัน)
-WH_TABS.filter(t => t !== 'whhub').forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['whhub', '🏠'], ['wh', '🚚 ย้าย'], ['gr', '📥 รับเข้า'], ['iss', '📤 เบิกใช้'], ['stock', '📊 สต็อก'], ['count', '📝 นับ']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
+WH_TABS.filter(t => t !== 'whhub').forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['whhub', '🏠'], ['wh', '🚚 ย้าย'], ['gr', '📥 รับเข้า'], ['iss', '📤 เบิกใช้'], ['docs', '📜 ประวัติ'], ['stock', '📊 สต็อก'], ['count', '📝 นับ']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
 document.querySelectorAll('.whseg button').forEach(b => b.onclick = () => go(b.dataset.go));
 // ตัวเลขแจ้งเตือน (รออนุมัติ / ใบย้ายค้าง) แสดงในเมนูด้วย
 [['pendCnt', 'pendCnt2'], ['trCnt', 'trCnt2']].forEach(([a, b]) => new MutationObserver(() => { $(b).innerHTML = $(a).innerHTML; }).observe($(a), { childList: true, subtree: true, characterData: true }));
@@ -2844,6 +2950,7 @@ function searchIdx() {
     ['t:stock', '📊', 'สต็อกคงเหลือ', 'สต็อกแต่ละคลัง · ใกล้หมดอายุ', 'เมนู', 'stock คงเหลือ', () => go('stock')],
     ['t:whhub', '🏬', 'ระบบจัดการคลังสินค้า', 'ภาพรวม ย้าย รับเข้า เบิกใช้ สต็อก นับ', 'เมนู', 'warehouse คลัง', () => go('whhub')],
     ['t:gr', '📥', 'รับสินค้าเข้า', 'ใบรับสินค้าเข้า (ซื้อเข้า) · ประวัติ', 'เมนู', 'goods receipt รับเข้า ซื้อ', () => go('gr')],
+    ['t:docs', '📜', 'ประวัติเอกสารคลัง', 'ใบย้าย ใบรับเข้า ใบเบิก ย้อนหลัง · พิมพ์ซ้ำ', 'เมนู', 'history ประวัติ ใบย้าย พิมพ์ซ้ำ reprint', () => go('docs')],
     ['t:iss', '📤', 'เบิกใช้ / ตัดจ่าย', 'เบิกของไปใช้โดยไม่ได้ขาย', 'เมนู', 'issue เบิก ตัดจ่าย', () => go('iss')],
     ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
     ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
