@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.105">
+<link rel="stylesheet" href="styles.css?v=1.108">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -146,6 +146,8 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .list .it.sel{outline:2px solid var(--pink);outline-offset:-2px}
 .list .it.sel .ck{background:var(--pink);border-color:var(--pink)}
 .list .it.sel.off{opacity:.8}
+#pkgBar{position:sticky;bottom:0;z-index:6;background:#fff;border-radius:14px;box-shadow:0 -2px 12px #0002;padding:10px;margin-top:8px;display:none}#pkgBar.on{display:block}
+#pkgBar .row1{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px}#pkgBar .row2{display:flex;gap:8px}#pkgBar .row2 .btn{flex:1}
 #bulkBar{position:sticky;bottom:0;z-index:6;background:#fff;border-radius:14px;box-shadow:0 -2px 12px #0002;padding:10px;margin-top:8px;display:none}
 #bulkBar.on{display:block}
 #bulkBar .row1{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px}
@@ -341,8 +343,11 @@ header.top{position:sticky;top:0;z-index:40}
       <button class="btn line" id="bulkEd" onclick="bulkEdit()" style="margin-top:6px">✏️ แก้ไขพร้อมกัน (ราคา / น้ำหนัก / หมวด …)</button></div>
     </div>
     <div id="pkgView" style="display:none">
-    <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm line" onclick="sortMode('pkg')">↕ จัดลำดับ</button><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
+    <div class="toolbar"><input id="qPkg" placeholder="🔍 ค้นหาชื่อแพ็กเกจ" oninput="renderPackages()"><button class="btn sm line" onclick="sortMode('pkg')">↕ ลำดับ</button><button class="btn sm line" id="pkgToggle" onclick="pkgMode(!pkB.on)">☑ เลือก</button><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
+        <div class="pfil" id="pkgFil" style="margin-bottom:6px"></div>
         <div class="list" id="pkgList"></div>
+        <div id="pkgBar" class="bbar"><div class="row1"><b id="pkgBCnt">แตะแพ็กเกจเพื่อเลือก</b><span><a onclick="pkgAll()" id="pkgAllBtn">เลือกทั้งหมด</a> · <a onclick="pkgMode(false)">ยกเลิก</a></span></div>
+          <div class="row2"><button class="btn" id="pkgOn" onclick="pkgSet(true)">✅ เปิดขาย</button><button class="btn danger" id="pkgOff" onclick="pkgSet(false)">🙈 ซ่อน</button></div></div>
     </div>
   </div>
 
@@ -537,15 +542,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.105"></script>
+<script src="version.js?v=1.108"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.105"></script>
-<script src="api.js?v=1.105"></script>
-<script src="requisition.js?v=1.105"></script>
-<script src="report.js?v=1.105"></script>
-<script src="reportdash.js?v=1.105"></script>
-<script src="stockcount.js?v=1.105"></script>
-<script src="receipt.js?v=1.105"></script>
+<script src="config.js?v=1.108"></script>
+<script src="api.js?v=1.108"></script>
+<script src="requisition.js?v=1.108"></script>
+<script src="report.js?v=1.108"></script>
+<script src="reportdash.js?v=1.108"></script>
+<script src="stockcount.js?v=1.108"></script>
+<script src="receipt.js?v=1.108"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1089,12 +1094,37 @@ function sellables() {
   });
   return a;
 }
+/* เลือกแพ็กเกจหลายอัน → เปิดขาย / ซ่อน · ตัวกรอง ขายอยู่ / ซ่อน */
+const pkB = { on: false, ids: new Set(), shown: [] };
+let pkF = 'all';
+function pkgMode(on) { pkB.on = on; pkB.ids.clear(); renderPackages(); }
+function pkgPick(id) { pkB.ids.has(id) ? pkB.ids.delete(id) : pkB.ids.add(id); renderPackages(); }
+function pkgAll() { const all = pkB.shown.length && pkB.shown.every(id => pkB.ids.has(id)); pkB.shown.forEach(id => all ? pkB.ids.delete(id) : pkB.ids.add(id)); renderPackages(); }
+async function pkgSet(active) {
+  const ids = [...pkB.ids]; if (!ids.length) return POS.toast('ยังไม่ได้เลือกแพ็กเกจ', true);
+  const b = $(active ? 'pkgOn' : 'pkgOff'); busy(b, true);
+  try {
+    const r = await POS.call('setPackagesActive', { ids, active });
+    ids.forEach(id => { const k = D.packages.find(x => x.package_id === id); if (k) k.active = active; });
+    try { localStorage.setItem(ADMIN_CACHE, JSON.stringify(D)); } catch (e) {}
+    busy(b, false); POS.toast(`${active ? 'เปิดขาย' : 'ซ่อน'}แล้ว ${r.changed} แพ็กเกจ`); pkgMode(false);
+  } catch (e) { busy(b, false); POS.toast(e.message, true); }
+}
 function renderPackages() {
   $('pkgCnt').textContent = D.packages.length ? `(${D.packages.length})` : '';
   const so = sorting === 'pkg';
-  $('pkgList').innerHTML = (so ? sortBar('pkg') : '') + D.packages.map(k => `<div class="it ${k.active ? '' : 'off'}" data-id="${esc(k.package_id)}" ${so ? '' : `onclick="editPackage('${k.package_id}')"`}>${so ? '<div class="hd">⠿</div>' : ''}<div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
-    <div class="t"><b>${esc(k.name)}${k.active ? '' : '<span class="tag">ปิดขาย</span>'}</b><small>${(d => `รวม ${d.total} ชิ้น · ติดแพ็กเกจ ${d.fixed.reduce((a, f) => a + f.qty, 0)} · ให้เลือก ${d.pool.length} รายการ`)(pkgDef(k))}</small></div><div class="r"><b>${money(k.price)}฿</b></div></div>`).join('') || '<div class="empty">ยังไม่มีแพ็กเกจ</div>';
+  const nOn = D.packages.filter(k => k.active).length, nOff = D.packages.length - nOn;
+  $('pkgFil').innerHTML = so ? '' : [['all', 'ทั้งหมด', D.packages.length], ['on', 'ขายอยู่', nOn], ['off', '🙈 ซ่อนอยู่', nOff]].map(([k, l, n]) => `<button type="button" class="${pkF === k ? 'on' : ''}" onclick="pkF='${k}';renderPackages()">${l}<small>${n}</small></button>`).join('');
+  $('pkgToggle').textContent = pkB.on ? '✕ เลิกเลือก' : '☑ เลือก';
+  const pq = ($('qPkg').value || '').trim().toLowerCase();
+  const list = so ? D.packages : D.packages.filter(k => (pkF === 'all' || (pkF === 'on' ? k.active : !k.active)) && (!pq || String(k.name).toLowerCase().includes(pq) || String(k.package_id).toLowerCase().includes(pq)));
+  pkB.shown = list.map(k => k.package_id);
+  const sel = id => pkB.ids.has(id);
+  $('pkgList').innerHTML = (so ? sortBar('pkg') : '') + list.map(k => `<div class="it ${k.active ? '' : 'off'} ${pkB.on && sel(k.package_id) ? 'sel' : ''}" data-id="${esc(k.package_id)}" ${so ? '' : `onclick="${pkB.on ? `pkgPick('${k.package_id}')` : `editPackage('${k.package_id}')`}"`}>${so ? '<div class="hd">⠿</div>' : ''}${pkB.on && !so ? `<div class="ck">${sel(k.package_id) ? '✓' : ''}</div>` : ''}<div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
+    <div class="t"><b>${esc(k.name)}${k.active ? '' : '<span class="tag">🙈 ซ่อนอยู่</span>'}</b><small>${(d => `รวม ${d.total} ชิ้น · ติดแพ็กเกจ ${d.fixed.reduce((a, f) => a + f.qty, 0)} · ให้เลือก ${d.pool.length} รายการ`)(pkgDef(k))}</small></div><div class="r"><b>${money(k.price)}฿</b></div></div>`).join('') || '<div class="empty">ยังไม่มีแพ็กเกจ</div>';
   if (so) POS.sortable($('pkgList'), { item: '.it', handle: '.hd', onEnd: ids => saveOrderList('package', ids) });
+  $('pkgBar').classList.toggle('on', pkB.on && !so);
+  if (pkB.on) { $('pkgBCnt').textContent = pkB.ids.size ? `เลือก ${pkB.ids.size} แพ็กเกจ` : 'แตะแพ็กเกจเพื่อเลือก'; $('pkgAllBtn').textContent = pkB.shown.length && pkB.shown.every(id => pkB.ids.has(id)) ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด'; }
 }
 /** แปลงแพ็กเกจเป็นรูปแบบใหม่: fixed = ติดแพ็กเกจ, pool = ให้ลูกค้าเลือกเอง, total = จำนวนชิ้นทั้งหมด */
 function pkgDef(k) {
