@@ -23,7 +23,8 @@ h2{font-size:17px;margin:22px 0 10px}
 .lnk{background:none;border:0;color:var(--pink-d);font:600 14px Sarabun,sans-serif;cursor:pointer;padding:10px;text-decoration:underline}
 .box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}
 label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
-input{width:100%;height:48px;border:1px solid #e3c9d3;border-radius:12px;padding:0 14px;font:17px Sarabun,sans-serif;background:#fff;color:var(--text)}
+input[type=date]{text-align:left;line-height:48px}
+input{display:block;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;width:100%;height:48px;border:1px solid #e3c9d3;border-radius:12px;padding:0 14px;font:17px Sarabun,sans-serif;background:#fff;color:var(--text)}
 input:focus{outline:2px solid #f5a3c0;border-color:var(--pink)}
 .hint{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.5}
 .err{background:#fdecea;color:var(--bad);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px}
@@ -107,38 +108,52 @@ async function refresh() {
   if (r.linked) { S = r; renderCard(); } else renderLink(r);
 }
 
-/* ---------- เชื่อมบัญชี: รหัส 6 หลัก ให้พนักงานกรอก ---------- */
-let pollT = null, tickT = null, code = '', codeExp = 0;
-function stopPoll() { clearInterval(pollT); clearInterval(tickT); pollT = tickT = null; }
+/* ---------- เชื่อมบัตรสมาชิกเดิม: ใส่เบอร์ → ส่งคำขอ → ร้านกดอนุมัติในหลังบ้าน ---------- */
+let pollT = null;
+function stopPoll() { clearInterval(pollT); pollT = null; }
 function renderLink(r) {
   stopPoll();
-  code = r.link_code; codeExp = Date.now() + (r.code_ttl || 600) * 1000;
+  if (r.pending) return renderPending(r.pending);
+  renderRegister();
+}
+function renderAskLink(phone) {
+  stopPoll();
   $('app').innerHTML = `<div class="logo">M</div>
-    <h1 class="center">เชื่อมบัตรสมาชิกกับ LINE</h1>
-    <p class="center muted" style="margin:6px 0 16px">ทำครั้งเดียว ครั้งต่อไปเปิดจาก LINE แล้วเห็นแต้มทันที</p>
-    <div class="box center">
+    <h1 class="center">เชื่อมบัตรสมาชิกเดิม</h1>
+    <p class="center muted" style="margin:6px 0 16px">ใส่เบอร์ที่ใช้สะสมแต้มกับร้าน แล้วรอร้านยืนยัน ทำครั้งเดียว</p>
+    <form class="box" id="fLk">
       ${lineName ? `<div class="hint" style="margin:0 0 6px">เข้าสู่ระบบ LINE แล้ว: <b>${esc(lineName)}</b></div>` : ''}
-      <div style="font-weight:700">แจ้งรหัสนี้กับพนักงานที่ร้าน</div>
-      <div id="code" style="font-size:46px;font-weight:800;letter-spacing:8px;color:var(--pink-d);margin:6px 0" aria-live="polite">${esc(code.slice(0, 3) + ' ' + code.slice(3))}</div>
-      <div class="hint" style="margin:0" id="ttl"></div>
-      <div class="hint">พนักงานกรอกรหัสในข้อมูลสมาชิกของคุณ แล้วหน้านี้จะเปลี่ยนเป็นบัตรสมาชิกเอง</div>
-    </div>
-    <p class="center" style="margin-top:18px"><button class="btn line" id="lkNew" type="button">ยังไม่เป็นสมาชิก? สมัครเองเลย</button></p>
-    <p class="center hint">ไม่ต้องใช้วันเกิดหรือข้อมูลส่วนตัว — พนักงานยืนยันตัวตนที่ร้าน</p>`;
-  $('lkNew').onclick = () => { stopPoll(); renderRegister(); };
-  const tick = () => {
-    const left = Math.max(0, Math.round((codeExp - Date.now()) / 1000));
-    $('ttl').textContent = left ? `ใช้ได้อีก ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} นาที` : 'รหัสหมดอายุ — กำลังขอรหัสใหม่…';
+      <label for="lkPhone">เบอร์โทรที่เป็นสมาชิก</label><input id="lkPhone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(phone || '')}" required>
+      <div id="lkErr" class="err hide"></div>
+      <button class="btn" id="lkGo" style="margin-top:16px">ส่งคำขอเชื่อมบัตร</button>
+    </form>
+    <p class="center"><button class="lnk" id="lkReg" type="button">ยังไม่เป็นสมาชิก? สมัครใหม่</button></p>`;
+  $('lkReg').onclick = () => renderRegister();
+  $('fLk').onsubmit = async e => {
+    e.preventDefault();
+    const b = $('lkGo'); b.disabled = true; b.textContent = 'กำลังส่ง…'; $('lkErr').classList.add('hide');
+    try { const x = await call('mbRequestLink', { phone: $('lkPhone').value }); renderPending(x.pending); }
+    catch (err) { $('lkErr').textContent = err.message; $('lkErr').classList.remove('hide'); b.disabled = false; b.textContent = 'ส่งคำขอเชื่อมบัตร'; }
   };
-  tick(); tickT = setInterval(tick, 1000);
+}
+function renderPending(pd) {
+  stopPoll();
+  $('app').innerHTML = `<div class="logo">M</div>
+    <h1 class="center">ส่งคำขอแล้ว</h1>
+    <div class="box center" style="margin-top:14px">
+      <div style="font-size:40px">⏳</div>
+      <div style="font-weight:700;margin-top:4px">รอร้านยืนยันการเชื่อมบัตร</div>
+      <div class="hint">เบอร์ ${esc(pd.phone || '')} · ถ้าอยู่ที่ร้าน บอกพนักงานให้กดยืนยันได้เลย</div>
+      <div class="hint">ร้านยืนยันแล้วหน้านี้จะเปลี่ยนเป็นบัตรสมาชิกเอง</div>
+    </div>
+    <p class="center" style="margin-top:18px"><button class="btn line" id="pdRe" type="button">↻ ตรวจอีกครั้ง</button></p>
+    <p class="center"><button class="lnk" id="pdCx" type="button">ใส่เบอร์ผิด? ยกเลิกคำขอ</button></p>`;
+  $('pdRe').onclick = () => refresh().catch(e => fatal(e.message));
+  $('pdCx').onclick = async () => { try { await call('mbCancelLink'); renderAskLink(); } catch (e) { alert(e.message); } };
   pollT = setInterval(async () => {
     if (document.hidden) return;
-    try {
-      const x = await call('mbMe');
-      if (x.linked) { stopPoll(); S = x; renderCard('เชื่อมบัญชีเรียบร้อย'); }
-      else if (x.link_code !== code) renderLink(x);
-    } catch (e) { /* ลองใหม่รอบหน้า */ }
-  }, 4000);
+    try { const x = await call('mbMe'); if (x.linked) { stopPoll(); S = x; renderCard('เชื่อมบัตรสมาชิกเรียบร้อย'); } else if (!x.pending) { stopPoll(); renderAskLink(); } } catch (e) { /* รอบหน้า */ }
+  }, 6000);
 }
 function renderRegister(prefill, note) {
   prefill = prefill || {};
@@ -153,16 +168,16 @@ function renderRegister(prefill, note) {
       <div id="rgErr" class="err hide"></div>
       <button class="btn" id="rgGo" style="margin-top:16px">สมัครสมาชิก</button>
     </form>
-    <p class="center"><button class="lnk" id="rgBack" type="button">เป็นสมาชิกอยู่แล้ว? เชื่อมด้วยรหัสที่ร้าน</button></p>`;
-  $('rgBack').onclick = () => refresh().catch(e => fatal(e.message));
+    <p class="center"><button class="lnk" id="rgBack" type="button">เป็นสมาชิกอยู่แล้ว? ขอเชื่อมบัตรเดิม</button></p>`;
+  $('rgBack').onclick = () => renderAskLink($('rgPhone').value);
   $('fReg').onsubmit = async e => {
     e.preventDefault();
     const b = $('rgGo'); b.disabled = true; b.textContent = 'กำลังสมัคร…'; $('rgErr').classList.add('hide');
     try { S = await call('mbRegister', { name: $('rgName').value.trim(), phone: $('rgPhone').value, birthday: $('rgBday').value }); renderCard('สมัครสมาชิกเรียบร้อย ยินดีต้อนรับ!'); }
     catch (err) {
-      $('rgErr').innerHTML = esc(err.message) + (/เป็นสมาชิกอยู่แล้ว/.test(err.message) ? ' — <a href="#" id="rgToLink">ดูรหัสเชื่อมบัญชี</a>' : '');
+      $('rgErr').innerHTML = esc(err.message) + (/เป็นสมาชิกอยู่แล้ว/.test(err.message) ? '<br><button class="btn" type="button" id="rgToLink" style="margin-top:10px">ขอเชื่อมบัตรเดิม</button>' : '');
       $('rgErr').classList.remove('hide'); b.disabled = false; b.textContent = 'สมัครสมาชิก';
-      const l = $('rgToLink'); if (l) l.onclick = ev => { ev.preventDefault(); refresh().catch(e => fatal(e.message)); };
+      const l = $('rgToLink'); if (l) l.onclick = ev => { ev.preventDefault(); renderAskLink($('rgPhone').value); };
     }
   };
 }

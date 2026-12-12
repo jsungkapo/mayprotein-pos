@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.106">
+<link rel="stylesheet" href="styles.css?v=1.112">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -120,6 +120,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .shipcard button{border:1px solid #ccd;background:#fff;border-radius:8px;padding:3px 8px;font-size:12px}
 #shipSheet .btn{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
 #shipSheet .btn.sm{display:inline-flex}
+#memSheet .mpaste{background:#fff8e6;border:1px dashed #f0b44c;border-radius:12px;padding:10px;margin:6px 0 4px}#memSheet .mpaste textarea{width:100%;font-size:15px;line-height:1.45}
 #shipSheet .shpaste{background:#fff8e6;border:1px dashed #f0b44c;border-radius:12px;padding:10px;margin:6px 0 10px}#shipSheet .shpaste textarea{width:100%;font-size:15px;line-height:1.45}
 .omst{margin:6px 0;font-size:14px;color:#555;display:flex;gap:8px;align-items:center;justify-content:center}.omst.ok{color:var(--ok);font-weight:800;font-size:16px}.omst.bad{color:var(--bad)}
 .shipok{background:#eefaf2;border:1px solid #bfe6cc;border-radius:10px;padding:10px;text-align:center;line-height:1.6;margin-bottom:6px}
@@ -154,7 +155,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.106 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.112 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button id="menuBtn">☰</button></div>
@@ -282,14 +283,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.106"></script>
-<script src="config.js?v=1.106"></script>
-<script src="api.js?v=1.106"></script>
-<script src="requisition.js?v=1.106"></script>
-<script src="report.js?v=1.106"></script>
-<script src="receipt.js?v=1.106"></script>
-<script src="offline.js?v=1.106"></script>
-<script src="ship.js?v=1.106"></script>
+<script src="version.js?v=1.112"></script>
+<script src="config.js?v=1.112"></script>
+<script src="api.js?v=1.112"></script>
+<script src="requisition.js?v=1.112"></script>
+<script src="report.js?v=1.112"></script>
+<script src="receipt.js?v=1.112"></script>
+<script src="offline.js?v=1.112"></script>
+<script src="ship.js?v=1.112"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -1159,20 +1160,28 @@ function openMemPick() {
 function memForm(q) {
   const el = $('memSheet'), d = digits(q);
   el.innerHTML = `<h3>สมัครสมาชิกใหม่</h3>
+    <div class="mpaste"><label>📋 วางข้อความจากลูกค้า แล้วกดแยก</label><textarea id="mfPaste" rows="4" placeholder="คุณ อ๋อย&#10;081-5388537&#10;288/109 ซ.6 แขวงดอกไม้ เขตประเวศ กทม. 10250"></textarea><button class="btn sm" id="mfParse" type="button" style="margin-top:6px">✨ แยกชื่อ เบอร์ ที่อยู่ ให้</button></div>
     <label>ชื่อ *</label><input id="mfName" value="${d.length >= 3 ? '' : esc(q)}" placeholder="ชื่อ-นามสกุล หรือชื่อเล่น">
     <label>เบอร์โทร *</label><input id="mfPhone" type="tel" inputmode="tel" value="${d.length >= 3 ? esc(d) : ''}" placeholder="0812345678">
     <div class="row"><div><label>วันเกิด</label><input id="mfBday" type="date"></div><div><label>LINE ID</label><input id="mfLine" autocapitalize="off"></div></div>
     <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--pink)">ข้อมูลเพิ่มเติม (ที่อยู่ / เลขภาษี / แท็ก)</summary>
-      <label>ที่อยู่</label><textarea id="mfAddr" rows="2"></textarea>
+      ${addrFormHtml('mfA', {})}
       <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="mfTax" inputmode="numeric" maxlength="17"></div><div style="flex:.7"><label>สาขา</label><input id="mfBr"></div></div>
       <label>แท็ก (คั่นด้วย ,)</label><input id="mfTags" placeholder="เช่น ลูกค้าคลินิก, สายฟิต">
       <label>หมายเหตุ</label><input id="mfNote"></details>
     <br><button class="btn" id="mfSave">สมัครและเลือกสมาชิกนี้</button><br><br><button class="btn g" onclick="openMemPick()">ย้อนกลับ</button>`;
+  $('mfParse').onclick = () => {
+    const c = parseContact($('mfPaste').value); if (!$('mfPaste').value.trim()) return POS.toast('วางข้อความก่อน', true);
+    if (c.name) $('mfName').value = c.name; if (c.phone) $('mfPhone').value = c.phone;
+    if (c.address || c.tax_id) { el.querySelector('details').open = true; addrFill('mfA', addrFromParsed(c.parts)); if (c.tax_id) $('mfTax').value = c.tax_id; }
+    const miss = [['name', 'ชื่อ'], ['phone', 'เบอร์']].filter(k => !c[k[0]]).map(k => k[1]);
+    POS.toast(miss.length ? 'แยกแล้ว · หาไม่เจอ: ' + miss.join(', ') : 'แยกแล้ว ✓ ตรวจอีกครั้งก่อนบันทึก', !!miss.length);
+  };
   $('mfSave').onclick = async () => {
     const b = $('mfSave'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังบันทึก';
     try {
       const r = await POS.call('saveMember', { name: $('mfName').value.trim(), phone: $('mfPhone').value, birthday: $('mfBday').value, line_id: $('mfLine').value.trim(),
-        address: $('mfAddr').value.trim(), tax_id: $('mfTax').value, branch: $('mfBr').value.trim(), tags: $('mfTags').value, note: $('mfNote').value.trim() });
+        ...addrRead('mfA'), tax_id: $('mfTax').value, branch: $('mfBr').value.trim(), tags: $('mfTags').value, note: $('mfNote').value.trim() });
       memUpsert(r.member); memSel = MEM.members.find(m => m.member_id === r.member.member_id); memDisc = true; redeemUnits = 0;
       closeM('mMem'); calc(); POS.toast('สมัครสมาชิกแล้ว · ' + r.member.member_id);
     } catch (e) { POS.toast(e.network ? 'สมัครสมาชิกต้องมีอินเทอร์เน็ต' : e.message, true); b.disabled = false; b.textContent = 'สมัครและเลือกสมาชิกนี้'; }
@@ -1193,6 +1202,7 @@ async function openA5(id) {
     <label>ชื่อลูกค้า / บริษัท <small style="color:#999">(ว่าง = ลูกค้า)</small></label><input id="a5Name" value="${esc(b.customer_name || '')}" placeholder="ลูกค้า">
     <label>ที่อยู่ <small style="color:#999">(ว่าง = ที่อยู่ตามนี้)</small></label><textarea id="a5Addr" rows="3" placeholder="${esc(Receipt.a5DefaultAddress(st))}">${esc(b.customer_address || '')}</textarea>
     <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="a5Tax" inputmode="numeric" maxlength="17" value="${esc(b.customer_tax_id || '')}" placeholder="13 หลัก (ถ้ามี)"></div><div style="flex:.7"><label>สาขา</label><input id="a5Br" value="${esc(b.customer_branch || '')}" placeholder="เช่น สำนักงานใหญ่"></div></div>
+    ${b.slip_url ? `<label class="a5slip" style="display:flex;gap:8px;align-items:center;margin-top:12px;background:#eef7ee;border-radius:10px;padding:10px;font-weight:600"><input type="checkbox" id="a5Slip" checked style="width:22px;height:22px;flex:none"> 📎 แนบรูปสลิปโอนเป็นหน้า A5 ต่อท้าย (พิมพ์ + PDF)</label>` : ''}
     <br><button class="btn" id="a5Go">สร้างใบเสร็จ A5</button>
     <div id="a5Out" style="margin-top:12px"></div>
     <br><button class="btn g" onclick="closeM('mA5')">ปิด</button>`;
@@ -1209,6 +1219,11 @@ async function openA5(id) {
     }
     try {
       const pages = await Receipt.renderA5(b, st, cu);
+      // แนบสลิปโอนเป็นหน้า A5 ต่อท้าย (ค่าเริ่มต้น: แนบ)
+      if (b.slip_url && $('a5Slip') && $('a5Slip').checked) {
+        try { pages.push(await slipPageA5(b, pages[0])); }
+        catch (e) { POS.toast('แนบสลิปไม่ได้: ' + (e.network ? 'ไม่มีอินเทอร์เน็ต' : e.message) + ' — สร้างใบเสร็จโดยไม่มีสลิป', true); }
+      }
       const name = 'ใบเสร็จ-' + String(b.bill_id).replace(/[^\w\u0E00-\u0E7F-]+/g, '') + (cu.name ? '-' + cu.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 30) : '') + '.pdf';
       let pdf = null;
       const getPdf = () => pdf || (pdf = PdfKit.buildPdf(pages));
@@ -1227,6 +1242,25 @@ async function openA5(id) {
   };
 }
 
+/** หน้า A5 รูปสลิป: หัวเรื่อง + รูปย่อให้พอดีหน้า (ขนาดเท่าหน้าใบเสร็จ A5) */
+const SLIP_CACHE = {};
+async function slipPageA5(b, ref) {
+  const r = SLIP_CACHE[b.bill_id] || (SLIP_CACHE[b.bill_id] = await POS.call('getBillSlip', { bill_id: b.bill_id }, { timeout: 40000 }));
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('เปิดรูปสลิปไม่ได้')); i.src = `data:${r.mime};base64,${r.data}`; });
+  const W = ref ? ref.width : 1240, H = ref ? ref.height : 1748, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), u = W / 148;   // 1 มม.
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#222'; g.font = `700 ${6 * u}px Sarabun,"Noto Sans Thai",sans-serif`; g.textBaseline = 'top';
+  g.fillText('หลักฐานการชำระเงิน (สลิปโอน)', 10 * u, 10 * u);
+  g.font = `${4 * u}px Sarabun,"Noto Sans Thai",sans-serif`; g.fillStyle = '#555';
+  g.fillText(`บิล ${b.bill_id} · ${String(b.datetime || '').slice(0, 16)} · ยอด ${money(b.total)} บาท`, 10 * u, 18.5 * u);
+  g.strokeStyle = '#ccc'; g.lineWidth = Math.max(1, u * 0.3); g.beginPath(); g.moveTo(10 * u, 25 * u); g.lineTo(W - 10 * u, 25 * u); g.stroke();
+  const bx = 10 * u, by = 29 * u, bw = W - 20 * u, bh = H - by - 10 * u, sc = Math.min(bw / img.width, bh / img.height);
+  const w = img.width * sc, h = img.height * sc;
+  g.drawImage(img, bx + (bw - w) / 2, by + (bh - h) / 2, w, h);
+  g.strokeStyle = '#ddd'; g.strokeRect(bx + (bw - w) / 2, by + (bh - h) / 2, w, h);
+  return c;
+}
 /* ---------- slip viewer ---------- */
 /* ---------- ใบเสร็จ (รูป) ---------- */
 let rcBlob = null, rcName = '';

@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.107'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.113'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -36,7 +36,7 @@ const SCHEMA = {
   AffPayouts: ['payout_id', 'created_at', 'aff_id', 'aff_name', 'bills', 'sales', 'amount', 'date_from', 'date_to', 'note', 'paid_by'],
   ChannelMap: ['channel', 'ext_key', 'ext_name', 'item_id', 'qty_mult', 'updated_at'],
   ChannelOrders: ['channel', 'order_no', 'status', 'bill_id', 'order_date', 'total', 'note', 'items_json', 'updated_at'],
-  Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at', 'line_uid', 'line_name', 'line_linked_at'],
+  Members: ['member_id', 'created_at', 'name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note', 'points', 'total_spent', 'visits', 'last_visit', 'tier', 'active', 'created_by', 'updated_at', 'line_uid', 'line_name', 'line_linked_at', 'addr_line', 'addr_sub', 'addr_dist', 'addr_prov', 'addr_zip'],
   WhCodes: ['code_id', 'code', 'created_at', 'expires_ms', 'issued_by', 'status', 'used_at', 'used_by', 'from_wh', 'to_wh'],
   PointsLog: ['pt_id', 'datetime', 'member_id', 'bill_id', 'type', 'points', 'balance', 'note', 'staff'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
@@ -107,7 +107,7 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, getBillSlip: getBillSlip_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
   shipList: shipList_, saveCategories: saveCategories_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
   stockSummary: stockSummary_,
@@ -188,7 +188,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n18')) return;
+  if (cache.get('setup_ok_n19')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -218,13 +218,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n18')) return;
+    if (cache.get('setup_ok_n19')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n18', '1', 21600);
+    cache.put('setup_ok_n19', '1', 21600);
   });
 }
 
@@ -1130,6 +1130,14 @@ function cancelBillCore_(billId, reason, user, system) {
 }
 
 /** ส่งรูปสลิปของบิลกลับมาเป็น base64 ให้แอดมินดูในแอปได้ (ไฟล์ใน Drive ไม่ได้แชร์สาธารณะ) */
+/** รูปสลิปสำหรับแนบท้ายใบเสร็จ A5 — แอดมินได้ทุกบิล · พนักงานขายได้เฉพาะบิลของวันนี้ */
+function getBillSlip_(p, user) {
+  if (!isAdmin_(user)) {
+    const bill = readTable_('Sales').filter(function (r) { return str_(r.bill_id) === str_(p.bill_id); })[0];
+    if (!bill || str_(bill.datetime).slice(0, 10) !== now_().slice(0, 10)) throw new Error('ดูสลิปย้อนหลังได้เฉพาะแอดมิน');
+  }
+  return getSlip_(p);
+}
 function getSlip_(p) {
   const bill = readTable_('Sales').filter(function (r) { return str_(r.bill_id) === str_(p.bill_id); })[0];
   if (!bill) throw new Error('ไม่พบบิล');
@@ -1729,7 +1737,9 @@ function saveWarehouse_(p, user) {
         if (readTable_('Transfers').some(function (t) { return str_(t.status) === 'sent' && (str_(t.from_wh) === id || str_(t.to_wh) === id); })) throw new Error('มีใบย้ายที่ยังไม่รับของของคลังนี้');
       }
       const obj = { name: name, type: type, note: str_(p.note), active: active, sort: p.sort === undefined ? old.sort : num_(p.sort) };
-      if (p.pos_sell !== undefined) obj.pos_sell = !!p.pos_sell;
+      // เปิด/ปิด "ให้หน้าขายเลือกคลังนี้" — มาสเตอร์เท่านั้น
+      const oldPos = str_(old.pos_sell) === '' ? true : bool_(old.pos_sell);
+      if (p.pos_sell !== undefined && !!p.pos_sell !== oldPos) { if (!isMaster_(user)) throw new Error('เปิด/ปิดการขายจากหน้าขาย (POS) ของคลัง ทำได้เฉพาะมาสเตอร์'); obj.pos_sell = !!p.pos_sell; }
       if (p.shop_id !== undefined) obj.shop_id = validShop_(p.shop_id);
       updateRow_('Warehouses', old._row, obj);
       const d = diff_(old, obj);
@@ -1737,7 +1747,7 @@ function saveWarehouse_(p, user) {
     } else {
       id = nextId_(rows, 'warehouse_id', 'W', 2);
       const maxSort = rows.reduce(function (m, r) { return Math.max(m, num_(r.sort)); }, 0);
-      appendRow_('Warehouses', { warehouse_id: id, name: name, type: type, note: str_(p.note), active: true, sort: maxSort + 1, created_at: now_(), shop_id: validShop_(p.shop_id), pos_sell: p.pos_sell !== false });
+      appendRow_('Warehouses', { warehouse_id: id, name: name, type: type, note: str_(p.note), active: true, sort: maxSort + 1, created_at: now_(), shop_id: validShop_(p.shop_id), pos_sell: isMaster_(user) ? p.pos_sell !== false : false });   // แอดมินสร้างคลังใหม่ = ยังไม่เปิดให้หน้าขาย จนมาสเตอร์เปิด
       log_(user, 'เพิ่ม', 'คลัง', id, name, WH_TYPES[type]);
     }
     if (p.make_default) {
@@ -2251,7 +2261,7 @@ function cleanMember_(r, cfg) {
   const t = tierOf_(spent, cfg || crmCfg_());
   return {
     member_id: str_(r.member_id), created_at: str_(r.created_at), name: str_(r.name), phone: normPhone_(r.phone), birthday: dateStr_(r.birthday) || str_(r.birthday),
-    line_id: str_(r.line_id), address: str_(r.address), tax_id: normTax_(r.tax_id), branch: str_(r.branch), tags: str_(r.tags), note: str_(r.note),
+    line_id: str_(r.line_id), address: str_(r.address), addr_line: str_(r.addr_line), addr_sub: str_(r.addr_sub), addr_dist: str_(r.addr_dist), addr_prov: str_(r.addr_prov), addr_zip: str_(r.addr_zip).replace(/^'/, ''), tax_id: normTax_(r.tax_id), branch: str_(r.branch), tags: str_(r.tags), note: str_(r.note),
     points: num_(r.points), total_spent: spent, visits: num_(r.visits), last_visit: str_(r.last_visit), tier: t.name, discount: t.discount,
     active: r.active === '' || r.active === undefined ? true : bool_(r.active), created_by: str_(r.created_by), updated_at: str_(r.updated_at),
     line_linked: !!str_(r.line_uid), line_name: str_(r.line_name), line_linked_at: str_(r.line_linked_at)
@@ -2282,8 +2292,17 @@ function saveMember_(p, user) {
     const id = str_(p.member_id);
     const dup = rows.filter(function (r) { return normPhone_(r.phone) === phone && str_(r.member_id) !== id; })[0];
     if (dup) throw new Error('เบอร์ ' + phone + ' เป็นสมาชิกอยู่แล้ว (' + str_(dup.name) + ')');
-    const data = { name: name, phone: phone, birthday: bday, line_id: str_(p.line_id), address: str_(p.address), tax_id: taxId, branch: str_(p.branch),
-      tags: str_(p.tags).split(',').map(function (x) { return x.trim(); }).filter(Boolean).join(', '), note: str_(p.note), updated_at: now_() };
+    // ที่อยู่แยกช่อง (เลขที่/ซอย/ถนน · ตำบล/แขวง · อำเภอ/เขต · จังหวัด · รหัสไปรษณีย์) → ประกอบเป็น address บรรทัดเดียวไว้ใช้ในใบเสร็จ
+    const AP = ['addr_line', 'addr_sub', 'addr_dist', 'addr_prov', 'addr_zip'], parts = {};
+    const hasParts = AP.some(function (k) { return p[k] !== undefined; });
+    if (hasParts) {
+      AP.forEach(function (k) { parts[k] = str_(p[k]).replace(/\s+/g, ' ').trim(); });
+      parts.addr_zip = parts.addr_zip.replace(/\D/g, '').slice(0, 5);
+      const bkk = /กรุงเทพ/.test(parts.addr_prov);
+      p.address = [parts.addr_line, parts.addr_sub && (bkk ? 'แขวง' : 'ต.') + parts.addr_sub, parts.addr_dist && (bkk ? 'เขต' : 'อ.') + parts.addr_dist, parts.addr_prov && (bkk ? '' : 'จ.') + parts.addr_prov, parts.addr_zip].filter(String).join(' ');
+    }
+    const data = Object.assign({ name: name, phone: phone, birthday: bday, line_id: str_(p.line_id), address: str_(p.address), tax_id: taxId, branch: str_(p.branch),
+      tags: str_(p.tags).split(',').map(function (x) { return x.trim(); }).filter(Boolean).join(', '), note: str_(p.note), updated_at: now_() }, parts);
     if (p.active !== undefined && isAdmin_(user)) data.active = !!p.active;
     if (id) {
       const r = rows.filter(function (x) { return str_(x.member_id) === id; })[0];
@@ -3200,7 +3219,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n18');
+  CacheService.getScriptCache().remove('setup_ok_n19');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
