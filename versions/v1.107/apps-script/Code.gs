@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.104'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.107'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -117,7 +117,7 @@ const ADMIN_ACTIONS = {
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
   uploadImage: uploadImage_, stockCount: stockCount_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
-  setProductsActive: setProductsActive_, updateProducts: updateProducts_, listStockCounts: listStockCounts_,
+  setProductsActive: setProductsActive_, setPackagesActive: setPackagesActive_, updateProducts: updateProducts_, listStockCounts: listStockCounts_,
   saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, docHistory: docHistory_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
@@ -1215,6 +1215,22 @@ function revokeSessions_(userId) {
 }
 
 /** เปิด/ปิดขายสินค้าหลายรายการพร้อมกัน: { ids: [product_id...], active: true/false } */
+/** เปิดขาย / ซ่อนแพ็กเกจหลายอันพร้อมกัน { ids, active } */
+function setPackagesActive_(p, user) {
+  const ids = (p.ids || []).map(str_).filter(String);
+  if (!ids.length) throw new Error('ยังไม่ได้เลือกแพ็กเกจ');
+  const active = p.active === true || String(p.active) === 'true';
+  return withLock_(function () {
+    const want = {}; ids.forEach(function (id) { want[id] = true; });
+    const changed = readTable_('Packages').filter(function (r) { return want[str_(r.package_id)] && bool_(r.active) !== active; });
+    changed.forEach(function (r) { updateRow_('Packages', r._row, { active: active }); });
+    if (changed.length) {
+      catalogChanged_();
+      log_(user, 'แก้ไข', 'แพ็กเกจ', changed.map(function (r) { return r.package_id; }).join(','), changed.length + ' รายการ', (active ? 'เปิดขาย: ' : 'ซ่อน: ') + changed.map(function (r) { return r.name; }).join(', '));
+    }
+    return { changed: changed.length };
+  });
+}
 function setProductsActive_(p, user) {
   const ids = (p.ids || []).map(str_).filter(String);
   if (!ids.length) throw new Error('ยังไม่ได้เลือกสินค้า');
@@ -2104,10 +2120,11 @@ function verifyWhCode_(p, user) {
     return { grant: str_(r.code_id) };
   });
 }
-/** บันทึกว่าเปลี่ยนคลังจากไหนไปไหน (master ไม่ต้องมีรหัส) */
+/** บันทึกว่าเปลี่ยนคลังจากไหนไปไหน (แอดมิน / master ไม่ต้องมีรหัส · พนักงานขายต้องมีรหัสอนุญาต) */
 function logWhChange_(p, user) {
   const from = str_(p.from), to = str_(p.to), grant = str_(p.grant);
-  if (!isMaster_(user)) {
+  const free = isMaster_(user) || str_(user.role) === 'admin';
+  if (!free) {
     const cache = CacheService.getScriptCache();
     if (!grant || cache.get('whgrant_' + grant) !== str_(user.username).toLowerCase()) throw new Error('ไม่มีสิทธิ์เปลี่ยนคลัง — ขอรหัสอนุญาตใหม่');
     withLock_(function () {
@@ -2117,7 +2134,7 @@ function logWhChange_(p, user) {
   }
   const shopName = function (id) { return (loadShops_().filter(function (x) { return x.shop_id === id; })[0] || {}).label || '-'; };
   log_(user, 'เปลี่ยนคลัง', 'จุดขาย', to, whName_(to), 'คลัง ' + (whName_(from) || '-') + ' → ' + whName_(to) +
-    (str_(p.shop_to) && str_(p.shop_to) !== str_(p.shop_from) ? ' · บริษัท ' + shopName(str_(p.shop_from)) + ' → ' + shopName(str_(p.shop_to)) : '') + (grant ? ' · รหัส ' + grant : ' · master'));
+    (str_(p.shop_to) && str_(p.shop_to) !== str_(p.shop_from) ? ' · บริษัท ' + shopName(str_(p.shop_from)) + ' → ' + shopName(str_(p.shop_to)) : '') + (grant ? ' · รหัส ' + grant : ' · ' + (ROLE_LABEL[user.role] || user.role)));
   return { ok: true };
 }
 
