@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.111">
+<link rel="stylesheet" href="styles.css?v=1.112">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -542,15 +542,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.111"></script>
+<script src="version.js?v=1.112"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.111"></script>
-<script src="api.js?v=1.111"></script>
-<script src="requisition.js?v=1.111"></script>
-<script src="report.js?v=1.111"></script>
-<script src="reportdash.js?v=1.111"></script>
-<script src="stockcount.js?v=1.111"></script>
-<script src="receipt.js?v=1.111"></script>
+<script src="config.js?v=1.112"></script>
+<script src="api.js?v=1.112"></script>
+<script src="requisition.js?v=1.112"></script>
+<script src="report.js?v=1.112"></script>
+<script src="reportdash.js?v=1.112"></script>
+<script src="stockcount.js?v=1.112"></script>
+<script src="receipt.js?v=1.112"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2070,7 +2070,7 @@ async function openMem(id) {
       <label>ชื่อ *</label><input id="mf_name" value="${esc(m.name)}">
       <div class="row"><div><label>เบอร์โทร *</label><input id="mf_phone" type="tel" inputmode="tel" value="${esc(m.phone)}"></div><div><label>วันเกิด</label><input id="mf_birthday" type="date" value="${esc(m.birthday)}"></div></div>
       <label>LINE ID</label><input id="mf_line_id" value="${esc(m.line_id)}" autocapitalize="off">
-      <label>ที่อยู่ (ใช้ในใบเสร็จ A5)</label><textarea id="mf_address" rows="2">${esc(m.address)}</textarea>
+      <div class="sec" style="margin-top:10px"><h4 style="margin:0">🏠 ที่อยู่ <small style="font-weight:400;color:var(--muted)">(ใช้ในใบเสร็จ A5 และจัดส่ง)</small></h4>${addrFormHtml('mfA', memberAddrParts(m))}</div>
       <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="mf_tax_id" inputmode="numeric" maxlength="17" value="${esc(m.tax_id)}"></div><div style="flex:.7"><label>สาขา</label><input id="mf_branch" value="${esc(m.branch)}"></div></div>
       <label>แท็ก (คั่นด้วย ,)</label><input id="mf_tags" list="mTagList" value="${esc(m.tags)}" placeholder="เช่น ลูกค้าคลินิก, สายฟิต"><datalist id="mTagList">${tags.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
       <label>หมายเหตุ</label><textarea id="mf_note" rows="2">${esc(m.note)}</textarea>
@@ -2082,14 +2082,16 @@ async function openMem(id) {
     $('mf_parse').onclick = () => {
       if (!$('mf_paste').value.trim()) return POS.toast('วางข้อความก่อน', true);
       const c = parseContact($('mf_paste').value);
-      [['name', 'name'], ['phone', 'phone'], ['address', 'address'], ['tax_id', 'tax_id']].forEach(([f, k]) => { if (c[k]) $('mf_' + f).value = c[k]; });
+      [['name', 'name'], ['phone', 'phone'], ['tax_id', 'tax_id']].forEach(([f, k]) => { if (c[k]) $('mf_' + f).value = c[k]; });
+      addrFill('mfA', addrFromParsed(c.parts));
       const miss = [['name', 'ชื่อ'], ['phone', 'เบอร์']].filter(k => !c[k[0]]).map(k => k[1]);
       POS.toast(miss.length ? 'แยกแล้ว · หาไม่เจอ: ' + miss.join(', ') : 'แยกแล้ว ✓ ตรวจอีกครั้งก่อนบันทึก', !!miss.length);
     };
     $('mfSave').onclick = async () => {
       const b = $('mfSave'); busy(b, true);
       const data = { member_id: id };
-      ['name', 'phone', 'birthday', 'line_id', 'address', 'tax_id', 'branch', 'tags', 'note'].forEach(k => data[k] = $('mf_' + k).value.trim());
+      ['name', 'phone', 'birthday', 'line_id', 'tax_id', 'branch', 'tags', 'note'].forEach(k => data[k] = $('mf_' + k).value.trim());
+      Object.assign(data, addrRead('mfA'));
       if (id && $('mf_active')) data.active = $('mf_active').checked;
       try {
         const r = await POS.call('saveMember', data);
