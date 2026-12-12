@@ -600,3 +600,26 @@ function parseContact(text) {
   const address = [a.address, a.district && (bkk ? 'แขวง' : 'ต.') + a.district, a.amphure && (bkk ? 'เขต' : 'อ.') + a.amphure, a.province && (bkk ? '' : 'จ.') + a.province, a.zipcode].filter(Boolean).join(' ');
   return { name: a.name, phone: a.phone, tax_id: tax, address: address, parts: a };
 }
+/* ---------- ช่องที่อยู่แยกส่วน (ใช้ร่วม: ฟอร์มสมาชิก หน้าขาย/หลังบ้าน) ---------- */
+const ADDR_P = ['addr_line', 'addr_sub', 'addr_dist', 'addr_prov', 'addr_zip'];
+const _ae = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** ที่อยู่ของสมาชิกแบบแยกช่อง — ถ้ายังไม่มี (ข้อมูลเก่า) แยกจาก address บรรทัดเดียวให้ */
+function memberAddrParts(m) {
+  m = m || {};
+  if (ADDR_P.some(k => m[k])) return Object.fromEntries(ADDR_P.map(k => [k, m[k] || '']));
+  if (!m.address) return { addr_line: '', addr_sub: '', addr_dist: '', addr_prov: '', addr_zip: '' };
+  const a = parseThaiAddr(m.address, true);
+  return { addr_line: a.address, addr_sub: a.district, addr_dist: a.amphure, addr_prov: a.province, addr_zip: a.zipcode };
+}
+/** แปลงผลจาก parseThaiAddr → ช่องที่อยู่สมาชิก */
+const addrFromParsed = a => ({ addr_line: a.address || '', addr_sub: a.district || '', addr_dist: a.amphure || '', addr_prov: a.province || '', addr_zip: a.zipcode || '' });
+function addrFormHtml(idp, a) {
+  a = a || {};
+  const f = (k, label, extra) => `<div><label>${label}</label><input id="${idp}_${k}" value="${_ae(a[k])}" ${extra || ''}></div>`;
+  return `<label>ที่อยู่ (เลขที่ หมู่บ้าน ซอย ถนน)</label><input id="${idp}_addr_line" value="${_ae(a.addr_line)}">
+    <div class="row">${f('addr_sub', 'ตำบล / แขวง')}${f('addr_dist', 'อำเภอ / เขต')}</div>
+    <div class="row">${f('addr_prov', 'จังหวัด', `list="${idp}_provs"`)}<div style="flex:.6"><label>รหัสไปรษณีย์</label><input id="${idp}_addr_zip" inputmode="numeric" maxlength="5" value="${_ae(a.addr_zip)}"></div></div>
+    <datalist id="${idp}_provs">${TH_PROV.map(p => `<option value="${p}">`).join('')}</datalist>`;
+}
+function addrRead(idp) { const o = {}; ADDR_P.forEach(k => { const el = document.getElementById(idp + '_' + k); o[k] = el ? el.value.trim() : ''; }); return o; }
+function addrFill(idp, a) { ADDR_P.forEach(k => { const el = document.getElementById(idp + '_' + k); if (el && a[k]) el.value = a[k]; }); }
