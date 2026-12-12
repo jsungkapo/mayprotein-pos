@@ -87,7 +87,8 @@ async function openShip(mode, billId) {
 }
 function fillFromMember(d, m) {
   d.member_id = m.member_id; d.dst_name = m.name || d.dst_name; d.dst_phone = digits(m.phone) || d.dst_phone;
-  if (m.address) { const a = parseThaiAddr(m.address, true); ['address', 'district', 'amphure', 'province', 'zipcode'].forEach(k => { if (a[k]) d['dst_' + k] = a[k]; }); }
+  const a = memberAddrParts(m);
+  [['address', 'addr_line'], ['district', 'addr_sub'], ['amphure', 'addr_dist'], ['province', 'addr_prov'], ['zipcode', 'addr_zip']].forEach(([k, s]) => { if (a[s]) d['dst_' + k] = a[s]; });
 }
 function drawShip(mode, d, bill, C) {
   const el = $('shipSheet');
@@ -167,7 +168,7 @@ function drawShip(mode, d, bill, C) {
     if ($('shMem')) $('shMem').onclick = () => act('shMem', async () => {
       keep();
       if (!d.dst_name || !d.dst_phone) throw new Error('ใส่ชื่อและเบอร์ผู้รับก่อน');
-      const r = await POS.call('saveMember', { name: d.dst_name, phone: d.dst_phone, address: addrLine(d), tags: 'ลูกค้าจัดส่ง' });
+      const r = await POS.call('saveMember', { name: d.dst_name, phone: d.dst_phone, addr_line: d.dst_address, addr_sub: d.dst_district, addr_dist: d.dst_amphure, addr_prov: d.dst_province, addr_zip: d.dst_zipcode, tags: 'ลูกค้าจัดส่ง' });
       memUpsert(r.member); d.member_id = r.member.member_id;
       if (mode === 'cart' && !memSel) { memSel = MEM.members.find(m => m.member_id === r.member.member_id); memDisc = true; redeemUnits = 0; calc(); }
       POS.toast('บันทึกเป็นสมาชิกแล้ว · ' + r.member.member_id); redraw();

@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.111">
+<link rel="stylesheet" href="styles.css?v=1.112">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -283,14 +283,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.111"></script>
-<script src="config.js?v=1.111"></script>
-<script src="api.js?v=1.111"></script>
-<script src="requisition.js?v=1.111"></script>
-<script src="report.js?v=1.111"></script>
-<script src="receipt.js?v=1.111"></script>
-<script src="offline.js?v=1.111"></script>
-<script src="ship.js?v=1.111"></script>
+<script src="version.js?v=1.112"></script>
+<script src="config.js?v=1.112"></script>
+<script src="api.js?v=1.112"></script>
+<script src="requisition.js?v=1.112"></script>
+<script src="report.js?v=1.112"></script>
+<script src="receipt.js?v=1.112"></script>
+<script src="offline.js?v=1.112"></script>
+<script src="ship.js?v=1.112"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -1165,7 +1165,7 @@ function memForm(q) {
     <label>เบอร์โทร *</label><input id="mfPhone" type="tel" inputmode="tel" value="${d.length >= 3 ? esc(d) : ''}" placeholder="0812345678">
     <div class="row"><div><label>วันเกิด</label><input id="mfBday" type="date"></div><div><label>LINE ID</label><input id="mfLine" autocapitalize="off"></div></div>
     <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--pink)">ข้อมูลเพิ่มเติม (ที่อยู่ / เลขภาษี / แท็ก)</summary>
-      <label>ที่อยู่</label><textarea id="mfAddr" rows="2"></textarea>
+      ${addrFormHtml('mfA', {})}
       <div class="row"><div><label>เลขประจำตัวผู้เสียภาษี</label><input id="mfTax" inputmode="numeric" maxlength="17"></div><div style="flex:.7"><label>สาขา</label><input id="mfBr"></div></div>
       <label>แท็ก (คั่นด้วย ,)</label><input id="mfTags" placeholder="เช่น ลูกค้าคลินิก, สายฟิต">
       <label>หมายเหตุ</label><input id="mfNote"></details>
@@ -1173,7 +1173,7 @@ function memForm(q) {
   $('mfParse').onclick = () => {
     const c = parseContact($('mfPaste').value); if (!$('mfPaste').value.trim()) return POS.toast('วางข้อความก่อน', true);
     if (c.name) $('mfName').value = c.name; if (c.phone) $('mfPhone').value = c.phone;
-    if (c.address || c.tax_id) { el.querySelector('details').open = true; if (c.address) $('mfAddr').value = c.address; if (c.tax_id) $('mfTax').value = c.tax_id; }
+    if (c.address || c.tax_id) { el.querySelector('details').open = true; addrFill('mfA', addrFromParsed(c.parts)); if (c.tax_id) $('mfTax').value = c.tax_id; }
     const miss = [['name', 'ชื่อ'], ['phone', 'เบอร์']].filter(k => !c[k[0]]).map(k => k[1]);
     POS.toast(miss.length ? 'แยกแล้ว · หาไม่เจอ: ' + miss.join(', ') : 'แยกแล้ว ✓ ตรวจอีกครั้งก่อนบันทึก', !!miss.length);
   };
@@ -1181,7 +1181,7 @@ function memForm(q) {
     const b = $('mfSave'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังบันทึก';
     try {
       const r = await POS.call('saveMember', { name: $('mfName').value.trim(), phone: $('mfPhone').value, birthday: $('mfBday').value, line_id: $('mfLine').value.trim(),
-        address: $('mfAddr').value.trim(), tax_id: $('mfTax').value, branch: $('mfBr').value.trim(), tags: $('mfTags').value, note: $('mfNote').value.trim() });
+        ...addrRead('mfA'), tax_id: $('mfTax').value, branch: $('mfBr').value.trim(), tags: $('mfTags').value, note: $('mfNote').value.trim() });
       memUpsert(r.member); memSel = MEM.members.find(m => m.member_id === r.member.member_id); memDisc = true; redeemUnits = 0;
       closeM('mMem'); calc(); POS.toast('สมัครสมาชิกแล้ว · ' + r.member.member_id);
     } catch (e) { POS.toast(e.network ? 'สมัครสมาชิกต้องมีอินเทอร์เน็ต' : e.message, true); b.disabled = false; b.textContent = 'สมัครและเลือกสมาชิกนี้'; }

@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.108">
+<link rel="stylesheet" href="styles.css?v=1.111">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -542,15 +542,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.108"></script>
+<script src="version.js?v=1.111"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.108"></script>
-<script src="api.js?v=1.108"></script>
-<script src="requisition.js?v=1.108"></script>
-<script src="report.js?v=1.108"></script>
-<script src="reportdash.js?v=1.108"></script>
-<script src="stockcount.js?v=1.108"></script>
-<script src="receipt.js?v=1.108"></script>
+<script src="config.js?v=1.111"></script>
+<script src="api.js?v=1.111"></script>
+<script src="requisition.js?v=1.111"></script>
+<script src="report.js?v=1.111"></script>
+<script src="reportdash.js?v=1.111"></script>
+<script src="stockcount.js?v=1.111"></script>
+<script src="receipt.js?v=1.111"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1642,8 +1642,8 @@ function editWh(id) {
     <label>ประเภท</label><div class="seg" id="whT">${Object.keys(WH_TYPE).map(k => `<button type="button" data-k="${k}" class="${w.type === k ? 'on' : ''}">${WH_ICON[k]} ${WH_TYPE[k]}</button>`).join('')}</div>
     <label>หมายเหตุ</label><input id="whNote" value="${esc(w.note || '')}" placeholder="(ถ้ามี) เช่น ที่อยู่ ผู้ดูแล">
 
-    <label class="chk" style="margin-top:10px"><input type="checkbox" id="whPos" ${(id ? w.pos_sell !== false : w.type !== 'main') ? 'checked' : ''}> 🛒 ให้หน้าขาย (POS) เลือกขายจากคลังนี้ได้</label>
-    <div class="hint" style="margin:-2px 0 4px 28px">ไม่ติ๊ก = คลังนี้ไม่ขึ้นให้เลือกที่หน้าขาย ใช้กับคลังเก็บของ / คลังหลัก กันคนเลือกผิด</div>
+    <label class="chk" style="margin-top:10px;${isMaster() ? '' : 'opacity:.6'}"><input type="checkbox" id="whPos" ${(id ? w.pos_sell !== false : isMaster() && w.type !== 'main') ? 'checked' : ''} ${isMaster() ? '' : 'disabled'}> 🛒 ให้หน้าขาย (POS) เลือกขายจากคลังนี้ได้${isMaster() ? '' : ' 🔒'}</label>
+    <div class="hint" style="margin:-2px 0 4px 28px">ไม่ติ๊ก = คลังนี้ไม่ขึ้นให้เลือกที่หน้าขาย ใช้กับคลังเก็บของ / คลังหลัก กันคนเลือกผิด${isMaster() ? '' : '<br>🔒 เปลี่ยนได้เฉพาะมาสเตอร์'}</div>
     <label class="chk"><input type="checkbox" id="whDef" ${id && id === D.default_warehouse ? 'checked disabled' : ''}> ⭐ ตั้งเป็นคลังเริ่มต้นของ POS (เครื่องที่ยังไม่ได้เลือกคลัง)</label>
     ${id ? `<label class="chk"><input type="checkbox" id="whAct" ${w.active ? 'checked' : ''}> เปิดใช้งาน${n ? ` <small style="color:var(--muted)">(ปิดได้เมื่อย้ายสินค้าออกหมด — ตอนนี้มี ${n} รายการ)</small>` : ''}</label>` : ''}
     <br><button class="btn" id="whOk">บันทึก</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
@@ -2066,6 +2066,7 @@ async function openMem(id) {
         ${next ? `<div class="hint" style="margin:6px 0 0">อีก ${money(next.min - m.total_spent)}฿ เป็น ${esc(next.name)} (ลด ${next.discount}%)</div><div class="bar"><i style="width:${Math.min(100, (m.total_spent - tiers[ti].min) / (next.min - tiers[ti].min) * 100)}%"></i></div>` : ''}
         <div class="hint" style="margin:8px 0 0">${m.line_linked ? `🟢 เชื่อม LINE แล้ว${m.line_name ? ' (' + esc(m.line_name) + ')' : ''} · ลูกค้าดูแต้มเองได้${POS.isAdmin() ? ' · <a id="mfUnlink">ยกเลิกการเชื่อม</a>' : ''}` : '⚪ ยังไม่เชื่อม LINE'} · <a id="mfLink">🔗 ${m.line_linked ? 'เปลี่ยน LINE' : 'เชื่อม LINE ด้วยรหัส 6 หลัก'}</a></div>
         <div id="mfLineBox" style="display:none;margin-top:8px"><div class="hint" style="margin:0 0 6px">ให้ลูกค้าเปิดหน้าสมาชิกใน LINE ของร้าน แล้วอ่านรหัส 6 หลักให้ฟัง</div><div class="row" style="gap:6px"><input id="mfCode" inputmode="numeric" maxlength="7" placeholder="รหัส 6 หลัก" style="font-size:20px;letter-spacing:4px"><button class="btn sm" id="mfCodeGo" style="flex:none;width:auto;padding:0 16px">ตรวจรหัส</button></div><div id="mfCodeRes"></div></div></div>` : ''}
+      <div style="background:#fff8e6;border:1px dashed #f0b44c;border-radius:12px;padding:10px;margin:8px 0 4px"><label style="margin-top:0">📋 วางข้อความจากลูกค้า แล้วกดแยก</label><textarea id="mf_paste" rows="3" placeholder="คุณ อ๋อย / 081-5388537 / ที่อยู่ … / เลขผู้เสียภาษี 13 หลัก"></textarea><button class="btn sm" id="mf_parse" type="button" style="margin-top:6px;width:auto">✨ แยกชื่อ เบอร์ ที่อยู่ เลขภาษี ให้</button></div>
       <label>ชื่อ *</label><input id="mf_name" value="${esc(m.name)}">
       <div class="row"><div><label>เบอร์โทร *</label><input id="mf_phone" type="tel" inputmode="tel" value="${esc(m.phone)}"></div><div><label>วันเกิด</label><input id="mf_birthday" type="date" value="${esc(m.birthday)}"></div></div>
       <label>LINE ID</label><input id="mf_line_id" value="${esc(m.line_id)}" autocapitalize="off">
@@ -2078,6 +2079,13 @@ async function openMem(id) {
       ${id ? `${isSeller() ? '' : `<div class="sec"><h4>ปรับแต้ม</h4><div class="row"><div style="flex:.6"><input id="apPts" type="number" inputmode="numeric" placeholder="+10 / -10"></div><div><input id="apWhy" placeholder="เหตุผล เช่น ชดเชย / โปรวันเกิด"></div></div><button class="btn sm line" id="apGo" style="margin-top:6px">บันทึกปรับแต้ม</button></div>`}
         <div class="sec"><h4>ประวัติการซื้อ</h4><div id="mBills">${det ? det.bills.map(b => `<div class="lrow"><span>${mDmy(b.datetime)} <small>${esc(b.bill_id)}</small>${b.status === 'cancelled' ? ' <span class="tag">ยกเลิก</span>' : ''}</span><span>${money(b.total)}฿ <small>+${b.points_earned}${b.points_redeemed ? ' / -' + b.points_redeemed : ''}</small></span></div>`).join('') || '<div class="hint">ยังไม่มี</div>' : '<span class="spin"></span>'}</div></div>
         <div class="sec"><h4>ประวัติแต้ม</h4><div>${det ? det.log.map(x => `<div class="lrow"><span>${mDmy(x.datetime)} <small>${esc({ earn: 'ได้แต้ม', redeem: 'แลกแต้ม', adjust: 'ปรับ', cancel: 'ยกเลิกบิล' }[x.type] || x.type)}${x.bill_id ? ' ' + esc(x.bill_id) : ''} · ${esc(x.note)}</small></span><span><b style="color:${x.points < 0 ? '#c5221f' : '#137333'}">${x.points > 0 ? '+' : ''}${x.points}</b> <small>= ${x.balance}</small></span></div>`).join('') || '<div class="hint">ยังไม่มี</div>' : ''}</div></div>` : ''}<br>`;
+    $('mf_parse').onclick = () => {
+      if (!$('mf_paste').value.trim()) return POS.toast('วางข้อความก่อน', true);
+      const c = parseContact($('mf_paste').value);
+      [['name', 'name'], ['phone', 'phone'], ['address', 'address'], ['tax_id', 'tax_id']].forEach(([f, k]) => { if (c[k]) $('mf_' + f).value = c[k]; });
+      const miss = [['name', 'ชื่อ'], ['phone', 'เบอร์']].filter(k => !c[k[0]]).map(k => k[1]);
+      POS.toast(miss.length ? 'แยกแล้ว · หาไม่เจอ: ' + miss.join(', ') : 'แยกแล้ว ✓ ตรวจอีกครั้งก่อนบันทึก', !!miss.length);
+    };
     $('mfSave').onclick = async () => {
       const b = $('mfSave'); busy(b, true);
       const data = { member_id: id };
