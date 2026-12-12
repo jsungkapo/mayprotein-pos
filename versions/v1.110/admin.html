@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.107">
+<link rel="stylesheet" href="styles.css?v=1.110">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -343,7 +343,7 @@ header.top{position:sticky;top:0;z-index:40}
       <button class="btn line" id="bulkEd" onclick="bulkEdit()" style="margin-top:6px">✏️ แก้ไขพร้อมกัน (ราคา / น้ำหนัก / หมวด …)</button></div>
     </div>
     <div id="pkgView" style="display:none">
-    <div class="toolbar"><div style="flex:1;color:var(--muted);font-size:13px;align-self:center">เซตโปรโมชันที่ลูกค้าเลือกสินค้าในแต่ละช่องได้</div><button class="btn sm line" onclick="sortMode('pkg')">↕ จัดลำดับ</button><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
+    <div class="toolbar"><input id="qPkg" placeholder="🔍 ค้นหาชื่อแพ็กเกจ" oninput="renderPackages()"><button class="btn sm line" onclick="sortMode('pkg')">↕ ลำดับ</button><button class="btn sm line" id="pkgToggle" onclick="pkgMode(!pkB.on)">☑ เลือก</button><button class="btn sm" onclick="editPackage()">+ เพิ่มแพ็กเกจ</button></div>
         <div class="pfil" id="pkgFil" style="margin-bottom:6px"></div>
         <div class="list" id="pkgList"></div>
         <div id="pkgBar" class="bbar"><div class="row1"><b id="pkgBCnt">แตะแพ็กเกจเพื่อเลือก</b><span><a onclick="pkgAll()" id="pkgAllBtn">เลือกทั้งหมด</a> · <a onclick="pkgMode(false)">ยกเลิก</a></span></div>
@@ -542,15 +542,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.107"></script>
+<script src="version.js?v=1.110"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.107"></script>
-<script src="api.js?v=1.107"></script>
-<script src="requisition.js?v=1.107"></script>
-<script src="report.js?v=1.107"></script>
-<script src="reportdash.js?v=1.107"></script>
-<script src="stockcount.js?v=1.107"></script>
-<script src="receipt.js?v=1.107"></script>
+<script src="config.js?v=1.110"></script>
+<script src="api.js?v=1.110"></script>
+<script src="requisition.js?v=1.110"></script>
+<script src="report.js?v=1.110"></script>
+<script src="reportdash.js?v=1.110"></script>
+<script src="stockcount.js?v=1.110"></script>
+<script src="receipt.js?v=1.110"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -1114,8 +1114,10 @@ function renderPackages() {
   $('pkgCnt').textContent = D.packages.length ? `(${D.packages.length})` : '';
   const so = sorting === 'pkg';
   const nOn = D.packages.filter(k => k.active).length, nOff = D.packages.length - nOn;
-  $('pkgFil').innerHTML = so ? '' : [['all', 'ทั้งหมด', D.packages.length], ['on', 'ขายอยู่', nOn], ['off', '🙈 ซ่อนอยู่', nOff]].map(([k, l, n]) => `<button type="button" class="${pkF === k ? 'on' : ''}" onclick="pkF='${k}';renderPackages()">${l}<small>${n}</small></button>`).join('') + `<button type="button" class="${pkB.on ? 'on' : ''}" onclick="pkgMode(${!pkB.on})">${pkB.on ? '✕ เลิกเลือก' : '☑ เลือกหลายอัน'}</button>`;
-  const list = so ? D.packages : D.packages.filter(k => pkF === 'all' || (pkF === 'on' ? k.active : !k.active));
+  $('pkgFil').innerHTML = so ? '' : [['all', 'ทั้งหมด', D.packages.length], ['on', 'ขายอยู่', nOn], ['off', '🙈 ซ่อนอยู่', nOff]].map(([k, l, n]) => `<button type="button" class="${pkF === k ? 'on' : ''}" onclick="pkF='${k}';renderPackages()">${l}<small>${n}</small></button>`).join('');
+  $('pkgToggle').textContent = pkB.on ? '✕ เลิกเลือก' : '☑ เลือก';
+  const pq = ($('qPkg').value || '').trim().toLowerCase();
+  const list = so ? D.packages : D.packages.filter(k => (pkF === 'all' || (pkF === 'on' ? k.active : !k.active)) && (!pq || String(k.name).toLowerCase().includes(pq) || String(k.package_id).toLowerCase().includes(pq)));
   pkB.shown = list.map(k => k.package_id);
   const sel = id => pkB.ids.has(id);
   $('pkgList').innerHTML = (so ? sortBar('pkg') : '') + list.map(k => `<div class="it ${k.active ? '' : 'off'} ${pkB.on && sel(k.package_id) ? 'sel' : ''}" data-id="${esc(k.package_id)}" ${so ? '' : `onclick="${pkB.on ? `pkgPick('${k.package_id}')` : `editPackage('${k.package_id}')`}"`}>${so ? '<div class="hd">⠿</div>' : ''}${pkB.on && !so ? `<div class="ck">${sel(k.package_id) ? '✓' : ''}</div>` : ''}<div class="thumb" style="background:#fff3c4">${k.image_url ? `<img src="${esc(k.image_url)}" onerror="POS.imgFix(this)">` : '🎁'}</div>
@@ -1640,8 +1642,8 @@ function editWh(id) {
     <label>ประเภท</label><div class="seg" id="whT">${Object.keys(WH_TYPE).map(k => `<button type="button" data-k="${k}" class="${w.type === k ? 'on' : ''}">${WH_ICON[k]} ${WH_TYPE[k]}</button>`).join('')}</div>
     <label>หมายเหตุ</label><input id="whNote" value="${esc(w.note || '')}" placeholder="(ถ้ามี) เช่น ที่อยู่ ผู้ดูแล">
 
-    <label class="chk" style="margin-top:10px"><input type="checkbox" id="whPos" ${(id ? w.pos_sell !== false : w.type !== 'main') ? 'checked' : ''}> 🛒 ให้หน้าขาย (POS) เลือกขายจากคลังนี้ได้</label>
-    <div class="hint" style="margin:-2px 0 4px 28px">ไม่ติ๊ก = คลังนี้ไม่ขึ้นให้เลือกที่หน้าขาย ใช้กับคลังเก็บของ / คลังหลัก กันคนเลือกผิด</div>
+    <label class="chk" style="margin-top:10px;${isMaster() ? '' : 'opacity:.6'}"><input type="checkbox" id="whPos" ${(id ? w.pos_sell !== false : isMaster() && w.type !== 'main') ? 'checked' : ''} ${isMaster() ? '' : 'disabled'}> 🛒 ให้หน้าขาย (POS) เลือกขายจากคลังนี้ได้${isMaster() ? '' : ' 🔒'}</label>
+    <div class="hint" style="margin:-2px 0 4px 28px">ไม่ติ๊ก = คลังนี้ไม่ขึ้นให้เลือกที่หน้าขาย ใช้กับคลังเก็บของ / คลังหลัก กันคนเลือกผิด${isMaster() ? '' : '<br>🔒 เปลี่ยนได้เฉพาะมาสเตอร์'}</div>
     <label class="chk"><input type="checkbox" id="whDef" ${id && id === D.default_warehouse ? 'checked disabled' : ''}> ⭐ ตั้งเป็นคลังเริ่มต้นของ POS (เครื่องที่ยังไม่ได้เลือกคลัง)</label>
     ${id ? `<label class="chk"><input type="checkbox" id="whAct" ${w.active ? 'checked' : ''}> เปิดใช้งาน${n ? ` <small style="color:var(--muted)">(ปิดได้เมื่อย้ายสินค้าออกหมด — ตอนนี้มี ${n} รายการ)</small>` : ''}</label>` : ''}
     <br><button class="btn" id="whOk">บันทึก</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;

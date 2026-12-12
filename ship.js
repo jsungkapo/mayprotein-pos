@@ -43,45 +43,7 @@ function billWeight(b) { return weighItems((b.items || []).filter(i => !(i.packa
 const kgOf = (g, packG) => Math.max(0.01, Math.ceil((g + packG) / 10) / 100);
 
 /** แยกที่อยู่ไทยแบบคร่าวๆ: บ้านเลขที่ … ต./แขวง … อ./เขต … จ. … 12345 */
-const TH_PROV = 'กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร ขอนแก่น จันทบุรี ฉะเชิงเทรา ชลบุรี ชัยนาท ชัยภูมิ ชุมพร เชียงราย เชียงใหม่ ตรัง ตราด ตาก นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน บึงกาฬ บุรีรัมย์ ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี พระนครศรีอยุธยา พะเยา พังงา พัทลุง พิจิตร พิษณุโลก เพชรบุรี เพชรบูรณ์ แพร่ ภูเก็ต มหาสารคาม มุกดาหาร แม่ฮ่องสอน ยโสธร ยะลา ร้อยเอ็ด ระนอง ระยอง ราชบุรี ลพบุรี ลำปาง ลำพูน เลย ศรีสะเกษ สกลนคร สงขลา สตูล สมุทรปราการ สมุทรสงคราม สมุทรสาคร สระแก้ว สระบุรี สิงห์บุรี สุโขทัย สุพรรณบุรี สุราษฎร์ธานี สุรินทร์ หนองคาย หนองบัวลำภู อ่างทอง อำนาจเจริญ อุดรธานี อุตรดิตถ์ อุทัยธานี อุบลราชธานี'.split(' ');
-/**
- * แยกข้อความที่ลูกค้าส่งมา (หลายบรรทัดหรือบรรทัดเดียว) → ชื่อ เบอร์ ที่อยู่ ตำบล/แขวง อำเภอ/เขต จังหวัด รหัสไปรษณีย์
- * เช่น "คุณ อ๋อย\n081-5388537\nที่อยู่ 288/109 ซ.6\nThe Grand\nบางนา-วงแหวน\nแขวงดอกไม้\nเขตประเวศ\nกทม.10250"
- */
-function parseThaiAddr(text, noName) {
-  const o = { name: '', address: '', district: '', amphure: '', province: '', zipcode: '', phone: '' };
-  let lines = String(text || '').replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean);
-  // เบอร์โทร (มีขีด / เว้นวรรค / +66 ได้)
-  const PH = /(?:\+?66[\s-]?|0)(?:\d[\s-]?){8,9}\d?/;
-  for (let i = 0; i < lines.length && !o.phone; i++) {
-    const m = lines[i].replace(/(โทร|tel|Tel|เบอร์|ติดต่อ)\.?\s*:?/g, ' ').match(PH);
-    if (m) { let d = m[0].replace(/\D/g, ''); if (d.startsWith('66')) d = '0' + d.slice(2); if (/^0\d{8,9}$/.test(d)) { o.phone = d; lines[i] = lines[i].replace(m[0], ' ').replace(/(โทร|tel|Tel|เบอร์โทร|เบอร์|ติดต่อ)\.?\s*:?/g, ' ').trim(); } }
-  }
-  // ชื่อ: บรรทัดที่ขึ้นต้น คุณ/ชื่อ/ผู้รับ หรือบรรทัดแรกที่ไม่มีตัวเลขและไม่ใช่คำที่อยู่
-  const ADDR_W = /(ที่อยู่|เลขที่|หมู่|ม\.|ซ\.|ซอย|ถ\.|ถนน|ตำบล|ต\.|แขวง|อำเภอ|อ\.|เขต|จังหวัด|จ\.|กทม|กรุงเทพ|หมู่บ้าน|คอนโด|อาคาร|ชั้น|ห้อง)/;
-  let ni = noName ? -1 : lines.findIndex(l => /^(คุณ|ชื่อ|ผู้รับ|K\.|นาย|นาง|น\.ส\.|นางสาว)/i.test(l));
-  if (!noName && ni < 0 && lines.length > 1) ni = lines.findIndex(l => l && !/\d/.test(l) && !ADDR_W.test(l) && !TH_PROV.some(p => l.includes(p)));
-  if (ni >= 0 && (lines.length > 1 || /^(คุณ|ชื่อ|ผู้รับ)/.test(lines[ni]))) {
-    o.name = lines[ni].replace(/^(ชื่อผู้รับ|ผู้รับ|ชื่อ)\s*:?\s*/, '').trim();
-    lines.splice(ni, 1);
-  }
-  // บรรทัดเดียว เช่น "สมหมาย ขายหมอน 12/34 แขวง…" → ข้อความก่อนตัวเลขแรกคือชื่อ
-  if (!noName && !o.name && lines.length === 1) { const m = lines[0].match(/^([^\d]{2,40}?)\s+(?=\d)/); if (m && !ADDR_W.test(m[1])) { o.name = m[1].trim(); lines[0] = lines[0].slice(m[0].length); } }
-  let t = ' ' + lines.join(' ').replace(/^\s*ที่อยู่\s*:?\s*/, ' ').replace(/\s*ที่อยู่\s*:?\s*/g, ' ') + ' ';
-  const grab = re => { const m = t.match(re); if (!m) return ''; t = t.replace(m[0], ' '); return m[1].trim(); };
-  o.zipcode = grab(/(?:^|\D)(\d{5})(?!\d)(?![\s\S]*\d{5})/);
-  if (/กรุงเทพ|กทม/.test(t)) { o.province = 'กรุงเทพมหานคร'; t = t.replace(/(จังหวัด|จ\.)?\s*(กรุงเทพมหานคร|กรุงเทพฯ?|กทม\.?)/, ' '); }
-  else {
-    o.province = grab(/(?:จังหวัด|จ\.)\s*([^\s,]+)/);
-    if (!o.province) { const p = TH_PROV.filter(p => t.includes(p)).sort((a, b) => t.lastIndexOf(b) - t.lastIndexOf(a))[0]; if (p) { o.province = p; t = t.replace(new RegExp('(.*)' + p), '$1 '); } }
-  }
-  if (o.province === 'อยุธยา') o.province = 'พระนครศรีอยุธยา';
-  o.amphure = grab(/(?:อำเภอ|อ\.|เขต)\s*([^\s,]+)/);
-  o.district = grab(/(?:ตำบล|ต\.|แขวง)\s*([^\s,]+)/);
-  if (o.amphure === 'เมือง' && o.province && o.province !== 'กรุงเทพมหานคร') o.amphure = 'เมือง' + o.province;
-  o.address = t.replace(/\s*,\s*/g, ' ').replace(/\s+/g, ' ').trim();
-  return o;
-}
+/* parseThaiAddr / TH_PROV ย้ายไป api.js (ใช้ร่วมกับฟอร์มสมาชิก) */
 const addrLine = d => [d.dst_address, d.dst_district && (d.dst_province === 'กรุงเทพมหานคร' ? 'แขวง' : 'ต.') + d.dst_district, d.dst_amphure && (d.dst_province === 'กรุงเทพมหานคร' ? 'เขต' : 'อ.') + d.dst_amphure, d.dst_province && (d.dst_province === 'กรุงเทพมหานคร' ? '' : 'จ.') + d.dst_province, d.dst_zipcode].filter(Boolean).join(' ');
 
 /* ---------- สรุปใต้ช่องค่าจัดส่ง (หน้าชำระเงิน) ---------- */
