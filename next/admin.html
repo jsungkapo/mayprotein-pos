@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.112">
+<link rel="stylesheet" href="styles.css?v=1.113">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -240,6 +240,10 @@ header.top{position:sticky;top:0;z-index:40}
   #sideOv{display:none!important}
   .wrap{max-width:980px}
 }
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.kpis div{background:#fff;border:1px solid #eef1f5;border-radius:14px;padding:10px 12px}.kpis small{display:block;color:var(--muted);font-size:12.5px}.kpis b{font-size:20px}.kpis .big{grid-column:span 2;background:var(--pink);color:#fff;border:0}.kpis .big small{color:#fff;opacity:.85}.kpis .big b{font-size:28px}
+.stbl{width:100%;border-collapse:collapse;font-size:14px}.stbl th,.stbl td{padding:6px 4px;border-bottom:1px solid #eef1f5;text-align:left}.stbl .n{text-align:right;white-space:nowrap}
+.dbill{background:#fff;border:1px solid #eef1f5;border-radius:12px;padding:10px 12px;margin-bottom:8px}.dbill.cx{opacity:.55}.dbill .h{display:flex;justify-content:space-between;gap:8px}.dbill .it{color:#555;font-size:13.5px;margin-top:3px}
 .whseg{margin-bottom:12px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.whseg::-webkit-scrollbar{display:none}.whseg button{flex:none;white-space:nowrap;padding-left:12px;padding-right:12px}
 .hubhead{text-align:center;margin:10px 0 18px}.hubhead h2{margin:0;font-size:26px}.hubhead div{color:var(--muted);margin-top:4px;font-size:14px}
 .hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
@@ -312,15 +316,18 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" data-go="mem"><span class="ic">👥</span>สมาชิก (CRM)</a>
   <a class="mi" data-go="aff"><span class="ic">🤝</span>ผู้แนะนำ (Affiliate)</a>
   <a class="mi" data-go="users"><span class="ic">🧑‍💼</span>พนักงาน <span class="cnt" id="pendCnt2"></span></a>
+  <div class="gl">ยอดขาย</div>
+  <a class="mi" data-go="day"><span class="ic">📅</span>ขายรายวัน</a>
+  <a class="mi" data-go="sum"><span class="ic">🧾</span>สรุปการขาย</a>
+  <a class="mi" data-go="rep"><span class="ic">📈</span>รายงานเชิงลึก</a>
   <div class="gl">ระบบ</div>
-  <a class="mi" data-go="rep"><span class="ic">📈</span>รายงานยอดขาย</a>
   <a class="mi" data-go="ship"><span class="ic">🚚</span>จัดส่ง</a>
   <a class="mi" data-go="log"><span class="ic">🕘</span>ประวัติ</a>
   <a class="mi" data-go="set" id="sideSet"><span class="ic">⚙️</span>ตั้งค่า</a>
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">ย้ายสินค้า <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">เบิกใช้</button><button data-t="docs">ประวัติเอกสาร</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="day">ขายรายวัน</button><button data-t="sum">สรุปการขาย</button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">ย้ายสินค้า <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">เบิกใช้</button><button data-t="docs">ประวัติเอกสาร</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -479,6 +486,25 @@ header.top{position:sticky;top:0;z-index:40}
     <div class="row" style="gap:6px;margin-bottom:10px"><input id="lQ" placeholder="🔍 ค้นหา ชื่อสินค้า / คน / บิล"><select id="lF" style="flex:none;width:130px"><option value="">ทั้งหมด</option><option>บิล</option><option value="@สลิป">บิลที่มีสลิป</option><option value="สต็อก">สต็อก</option><option>สินค้า</option><option>ไซซ์/สี</option><option>แพ็กเกจ</option><option>พนักงาน</option><option>ตั้งค่า</option><option value="@ลบ">เฉพาะที่ลบ</option></select></div>
     <div id="logList"></div>
   </div>
+  <div class="page" id="p-day">
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📅 ขายรายวัน</b><a onclick="loadDay()">↻</a></div>
+      <div class="row" style="gap:6px;margin-top:8px;align-items:center"><button class="btn sm line" style="flex:none;width:auto" onclick="dayStep(-1)">‹</button><input type="date" id="dyDate" onchange="loadDay()"><button class="btn sm line" style="flex:none;width:auto" onclick="dayStep(1)">›</button><button class="btn sm line" style="flex:none;width:auto" onclick="$('dyDate').value=today();loadDay()">วันนี้</button></div>
+      <div class="row" style="gap:6px;margin-top:8px"><select id="dyWh" onchange="renderDay()"></select><select id="dyCh" onchange="renderDay()"></select></div>
+      <input id="dyQ" placeholder="🔍 ค้นหา เลขบิล / สินค้า / สมาชิก / พนักงาน" style="margin-top:8px" oninput="renderDay()">
+    </div>
+    <div class="kpis" id="dyK"></div>
+    <div id="dyList"><div class="empty">เลือกวันที่</div></div>
+  </div>
+  <div class="page" id="p-sum">
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🧾 สรุปการขาย</b><span><a onclick="smPdf()">⬇️ PDF</a> · <a onclick="smCsv()">CSV</a></span></div>
+      <div class="pfil" id="smQuick" style="margin-top:8px"></div>
+      <div class="row" style="gap:6px;margin-top:6px"><input type="date" id="smFrom"><input type="date" id="smTo"><button class="btn sm" style="flex:none;width:auto" onclick="loadSum()">ดู</button></div>
+      <div class="pfil" id="smCh" style="margin-top:8px"></div>
+    </div>
+    <div id="smBody"><div class="empty">เลือกช่วงวันที่</div></div>
+  </div>
   <div class="page" id="p-rep"><div id="rpBody"></div></div>
   <div class="page" id="p-ship">
     <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><b>📦 พัสดุ</b><button class="btn sm line" id="shpReload">🔄</button></div>
@@ -542,15 +568,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.112"></script>
+<script src="version.js?v=1.113"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.112"></script>
-<script src="api.js?v=1.112"></script>
-<script src="requisition.js?v=1.112"></script>
-<script src="report.js?v=1.112"></script>
-<script src="reportdash.js?v=1.112"></script>
-<script src="stockcount.js?v=1.112"></script>
-<script src="receipt.js?v=1.112"></script>
+<script src="config.js?v=1.113"></script>
+<script src="api.js?v=1.113"></script>
+<script src="requisition.js?v=1.113"></script>
+<script src="report.js?v=1.113"></script>
+<script src="reportdash.js?v=1.113"></script>
+<script src="stockcount.js?v=1.113"></script>
+<script src="receipt.js?v=1.113"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -572,7 +598,7 @@ window.addEventListener('DOMContentLoaded', () => POS.requireLogin(u => { me = u
 const isMaster = () => !!me && me.role === 'master';
 const isSeller = () => !!me && !POS.isAdmin();
 /** หน้าที่แต่ละสิทธิ์เข้าได้: พนักงานขาย = สมาชิก · แอดมิน = ทุกหน้า ยกเว้น ประวัติ/ตั้งค่า · มาสเตอร์ = ทั้งหมด */
-const canTab = t => t === 'home' || t === 'set' || (t === 'ship' || t === 'rep' || t === 'aff' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
+const canTab = t => t === 'home' || t === 'set' || (t === 'ship' || t === 'rep' || t === 'aff' || t === 'day' || t === 'sum' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
 function applyRole() {
   document.querySelectorAll('#tabs button[data-t]').forEach(b => b.style.display = canTab(b.dataset.t) ? '' : 'none');
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.style.display = canTab(a.dataset.go) ? '' : 'none');
@@ -599,6 +625,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'mem') loadMems();
   if (b.dataset.t === 'aff') loadAffs();
   if (b.dataset.t === 'rep') RD.open();
+  if (b.dataset.t === 'day') { if (!$('dyDate').value) $('dyDate').value = today(); loadDay(); }
+  if (b.dataset.t === 'sum') { if (!SM) smRange('today'); else renderSum(); }
   if (b.dataset.t === 'ship') { loadShipments(); if (isMaster()) loadShip(); $('shipBox').style.display = isMaster() ? '' : 'none'; }
   if (b.dataset.t === 'set') { $('myInfo').textContent = `${me.display_name} · @${me.username} · ${POS.roleLabel(me.role)}`; if (isMaster()) { loadBugs(); loadWhCode(); loadLine(); loadBackup(); renderAffSet(); } } else clearInterval(whCodeTimer);
 });
@@ -2387,6 +2415,96 @@ function openGr() {
   el.scrollTop = 0;
 }
 function openGrHist() { go('gr'); }
+/* ---------- ยอดขาย: ขายรายวัน + สรุปการขาย (แอดมิน / มาสเตอร์) ---------- */
+const bNet = b => +b.total || 0;
+const chName = b => SalesReport.chLabel(SalesReport.chOf(b));
+function salesPacks() { const o = {}; (D.products || []).forEach(p => { if (p.pack_of && +p.pack_qty > 1) { const of = D.products.find(x => x.product_id === p.pack_of); o[p.product_id] = { of: p.pack_of, qty: +p.pack_qty, box_name: p.name, name: of ? of.name : p.pack_of, unit: of ? of.unit : '' }; } }); return o; }
+let DY = null;
+function dayStep(n) { const d = new Date($('dyDate').value || today()); d.setDate(d.getDate() + n); $('dyDate').value = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); loadDay(); }
+async function loadDay() {
+  const d = $('dyDate').value || today();
+  $('dyList').innerHTML = '<div class="loading"><span class="spin dark"></span>กำลังโหลด</div>'; $('dyK').innerHTML = '';
+  try { DY = await POS.call('todaySales', { from: d, to: d }, { timeout: 60000 }); renderDay(); }
+  catch (e) { $('dyList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderDay() {
+  if (!DY) return;
+  const all = DY.bills || [];
+  const sel = (id, opts, cur) => { $(id).innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join(''); };
+  const wh = $('dyWh').value, ch = $('dyCh').value;
+  sel('dyWh', [['', 'ทุกคลัง / จุดขาย'], ...[...new Set(all.map(b => b.warehouse_id).filter(Boolean))].map(w => [w, whName(w)])], wh);
+  sel('dyCh', [['', 'ทุกช่องทาง'], ...[...new Set(all.map(SalesReport.chOf))].map(c => [c, SalesReport.chLabel(c)])], ch);
+  const q = $('dyQ').value.trim().toLowerCase();
+  const bs = all.filter(b => (!wh || b.warehouse_id === wh) && (!ch || SalesReport.chOf(b) === ch) && (!q || JSON.stringify(b).toLowerCase().includes(q)));
+  const g = SalesReport.aggregate(bs);
+  $('dyK').innerHTML = `<div class="big"><small>ยอดขายสุทธิ · ${esc(PdfKit.thaiDate($('dyDate').value))}</small><b>${money(g.net)} ฿</b></div>
+    <div><small>บิล</small><b>${g.bills}</b>${g.cancelled ? `<small>ยกเลิก ${g.cancelled}</small>` : ''}</div><div><small>เงินสด</small><b>${money(g.cash)}</b></div><div><small>โอน</small><b>${money(g.transfer)}</b></div>
+    <div><small>ส่วนลดรวม</small><b>${money(g.discount)}</b></div><div><small>ค่าส่ง</small><b>${money(g.shipping)}</b></div><div><small>เฉลี่ย/บิล</small><b>${money(g.bills ? Math.round(g.net / g.bills) : 0)}</b></div>`;
+  $('dyList').innerHTML = (g.channels.length > 1 ? `<div class="box"><b>แยกช่องทาง</b><table class="stbl">${g.channels.map(c => `<tr><td>${esc(c.label)}</td><td class="n">${c.bills} บิล</td><td class="n"><b>${money(c.net)}</b></td></tr>`).join('')}</table></div>` : '') +
+    bs.slice().sort((a, b) => String(b.datetime).localeCompare(String(a.datetime))).map(b => `<details class="dbill ${b.status === 'cancelled' ? 'cx' : ''}"><summary style="list-style:none;cursor:pointer">
+      <div class="h"><span><b>${esc(String(b.datetime).slice(11, 16))}</b> · ${esc(b.bill_id)} ${b.status === 'cancelled' ? '<span class="tag">ยกเลิก</span>' : ''}</span><b>${money(bNet(b))} ฿</b></div>
+      <div class="it">${b.items.filter(i => !i.slot).map(i => `${esc(i.item_name)} ×${i.qty}`).join(' · ')}</div>
+      <small style="color:var(--muted)">${esc(chName(b))} · ${esc(whName(b.warehouse_id))} · ${SalesReport.normMethod(b.payment_method) === 'cash' ? 'เงินสด' : 'โอน'} · ${esc(b.staff || '')}${b.member_name ? ' · 👤 ' + esc(b.member_name) : ''}${b.aff_code ? ' · 🤝 ' + esc(b.aff_code) : ''}</small></summary>
+      <table class="stbl" style="margin-top:6px">${b.items.map(i => `<tr><td>${i.slot ? '&nbsp;&nbsp;↳ ' : ''}${esc(i.item_name)}</td><td class="n">×${i.qty}</td><td class="n">${i.slot ? '' : money(i.line_total)}</td></tr>`).join('')}
+      <tr><td>รวม</td><td></td><td class="n">${money(b.subtotal)}</td></tr>${b.discount_amount ? `<tr><td>ส่วนลดท้ายบิล</td><td></td><td class="n">-${money(b.discount_amount)}</td></tr>` : ''}${b.aff_discount_amount ? `<tr><td>ส่วนลดผู้แนะนำ ${esc(b.aff_code)}</td><td></td><td class="n">-${money(b.aff_discount_amount)}</td></tr>` : ''}${b.member_discount_amount ? `<tr><td>ส่วนลดสมาชิก</td><td></td><td class="n">-${money(b.member_discount_amount)}</td></tr>` : ''}${b.points_discount ? `<tr><td>ใช้แต้ม</td><td></td><td class="n">-${money(b.points_discount)}</td></tr>` : ''}${b.shipping_fee ? `<tr><td>ค่าส่ง</td><td></td><td class="n">${money(b.shipping_fee)}</td></tr>` : ''}
+      <tr><td><b>สุทธิ</b></td><td></td><td class="n"><b>${money(b.total)}</b></td></tr></table>
+      ${b.note ? `<div class="hint">📝 ${esc(b.note)}</div>` : ''}${b.cancel_reason ? `<div class="hint">ยกเลิก: ${esc(b.cancel_reason)} (${esc(b.cancelled_by || '')})</div>` : ''}${b.slip_url ? `<a href="${esc(b.slip_url)}" target="_blank" rel="noopener">🧾 ดูสลิป</a>` : ''}</details>`).join('') || '<div class="empty">ไม่มีบิลในวันนี้</div>';
+}
+let SM = null, smC = '';
+function smRange(k) {
+  const d = new Date(), iso = x => new Date(x.getTime() - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  let f = new Date(d), t = new Date(d);
+  if (k === '7') f.setDate(d.getDate() - 6);
+  if (k === '30') f.setDate(d.getDate() - 29);
+  if (k === 'm') f = new Date(d.getFullYear(), d.getMonth(), 1);
+  if (k === 'pm') { f = new Date(d.getFullYear(), d.getMonth() - 1, 1); t = new Date(d.getFullYear(), d.getMonth(), 0); }
+  if (k === 'y') f = new Date(d.getFullYear(), 0, 1);
+  $('smFrom').value = iso(f); $('smTo').value = iso(t); loadSum();
+}
+async function loadSum() {
+  const from = $('smFrom').value, to = $('smTo').value;
+  if (!from || !to || from > to) return POS.toast('เลือกช่วงวันที่ให้ถูก', true);
+  $('smBody').innerHTML = '<div class="loading"><span class="spin dark"></span>กำลังโหลด</div>';
+  try { SM = await POS.call('todaySales', { from, to }, { timeout: 90000 }); SM.from = from; SM.to = to; renderSum(); }
+  catch (e) { $('smBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+const smBills = () => (SM.bills || []).filter(b => !smC || SalesReport.chOf(b) === smC);
+function renderSum() {
+  $('smQuick').innerHTML = [['today', 'วันนี้'], ['7', '7 วัน'], ['30', '30 วัน'], ['m', 'เดือนนี้'], ['pm', 'เดือนที่แล้ว'], ['y', 'ปีนี้']].map(([k, l]) => `<button type="button" onclick="smRange('${k}')">${l}</button>`).join('');
+  if (!SM) return;
+  SalesReport.packs = salesPacks();
+  const ga = SalesReport.aggregate(SM.bills || []), g = SalesReport.aggregate(smBills());
+  $('smCh').innerHTML = ga.channels.length > 1 ? [['', 'ทุกช่องทาง', ga.net], ...ga.channels.map(c => [c.key, c.label, c.net])].map(([k, l, n]) => `<button type="button" class="${smC === k ? 'on' : ''}" onclick="smC='${esc(k)}';renderSum()">${esc(l)}<small>${money(n)}</small></button>`).join('') : '';
+  const rows = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+  const range = SM.from === SM.to ? PdfKit.thaiDate(SM.from) : PdfKit.thaiDate(SM.from) + ' – ' + PdfKit.thaiDate(SM.to);
+  $('smBody').innerHTML = `<div class="kpis"><div class="big"><small>ยอดขายสุทธิ · ${esc(range)}</small><b>${money(g.net)} ฿</b></div>
+      <div><small>บิล</small><b>${g.bills}</b>${g.cancelled ? `<small>ไม่รวมยกเลิก ${g.cancelled}</small>` : ''}</div><div><small>เงินสด</small><b>${money(g.cash)}</b></div><div><small>โอน</small><b>${money(g.transfer)}</b></div>
+      <div><small>ส่วนลดรวม</small><b>${money(g.discount)}</b></div><div><small>ค่าส่ง</small><b>${money(g.shipping)}</b></div><div><small>เฉลี่ย/บิล</small><b>${money(g.bills ? Math.round(g.net / g.bills) : 0)}</b></div></div>
+    ${g.days.length > 1 ? `<div class="box"><b>ยอดรายวัน</b><div id="smBar" style="margin-top:8px"></div></div>` : ''}
+    ${!smC && ga.channels.length > 1 ? `<div class="box"><b>แยกช่องทาง</b><table class="stbl">${ga.channels.map(c => `<tr><td>${esc(c.label)}</td><td class="n">${c.bills} บิล</td><td class="n">${c.pct.toFixed(1)}%</td><td class="n"><b>${money(c.net)}</b></td></tr>`).join('')}</table></div>` : ''}
+    <div class="box"><b>รายวัน</b><div style="overflow-x:auto"><table class="stbl"><tr><th>วันที่</th><th class="n">บิล</th><th class="n">เงินสด</th><th class="n">โอน</th><th class="n">สุทธิ</th></tr>
+      ${g.days.map(d => `<tr><td><a onclick="$('dyDate').value='${d.date}';go('day');loadDay()">${esc(PdfKit.thaiDate(d.date))}</a></td><td class="n">${d.bills}</td><td class="n">${money(d.cash)}</td><td class="n">${money(d.transfer)}</td><td class="n"><b>${money(d.net)}</b></td></tr>`).join('') || '<tr><td colspan="5">-</td></tr>'}
+      ${g.days.length > 1 ? `<tr><td><b>รวม</b></td><td class="n"><b>${g.bills}</b></td><td class="n"><b>${money(g.cash)}</b></td><td class="n"><b>${money(g.transfer)}</b></td><td class="n"><b>${money(g.net)}</b></td></tr>` : ''}</table></div></div>
+    <div class="box"><b>สินค้าที่ขาย</b><table class="stbl">${rows(g.items).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('') || '<tr><td>-</td></tr>'}
+      ${g.eq.length ? `<tr><td colspan="2" style="padding-top:12px"><b>เทียบเป็นหน่วยย่อย (กล่อง + ชิ้น)</b></td></tr>` + g.eq.map(o => `<tr><td>${esc(o.name)}</td><td class="n"><b>${o.total} ${esc(o.unit || '')}</b></td></tr>`).join('') : ''}</table></div>
+    ${Object.keys(g.packages).length ? `<div class="box"><b>แพ็กเกจ / เซต</b><table class="stbl">${rows(g.packages).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v} เซต</td></tr>`).join('')}</table></div>` : ''}`;
+  if ($('smBar')) $('smBar').replaceChildren(SalesReport.chartCanvas('bar', SalesReport.dayData(g, SM.from, SM.to), $('smBar').clientWidth || 600));
+}
+async function smPdf() {
+  if (!SM) return POS.toast('เลือกช่วงวันที่ก่อน', true);
+  POS.toast('กำลังสร้าง PDF…');
+  try {
+    SalesReport.packs = salesPacks();
+    const blob = await SalesReport.pdf({ title: 'สรุปยอดขาย' + (smC ? ' · ' + SalesReport.chLabel(smC) : ''), from: SM.from, to: SM.to, bills: smBills(), stock: [], shop: (D.settings || {}).shop_name || 'MayProtein', by: me.display_name, printedAt: new Date().toLocaleString('th-TH') });
+    const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `sales-${SM.from}_${SM.to}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (e) { POS.toast(e.message, true); }
+}
+function smCsv() {
+  if (!SM) return POS.toast('เลือกช่วงวันที่ก่อน', true);
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"', out = [['บิล', 'วันเวลา', 'ช่องทาง', 'คลัง', 'พนักงาน', 'ชำระ', 'สินค้า', 'จำนวน', 'ราคา/หน่วย', 'รวมรายการ', 'ส่วนลด', 'ค่าส่ง', 'สุทธิ', 'สมาชิก', 'ผู้แนะนำ', 'สถานะ']];
+  smBills().forEach(b => b.items.forEach((i, n) => out.push([b.bill_id, b.datetime, chName(b), whName(b.warehouse_id), b.staff, SalesReport.normMethod(b.payment_method) === 'cash' ? 'เงินสด' : 'โอน', i.item_name, i.qty, i.unit_price, i.line_total, n ? '' : (+b.discount_amount || 0) + (+b.aff_discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0), n ? '' : (b.shipping_fee || 0), n ? '' : b.total, n ? '' : b.member_name || '', n ? '' : b.aff_code || '', b.status === 'cancelled' ? 'ยกเลิก' : ''])));
+  const url = URL.createObjectURL(new Blob(['\ufeff' + out.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' })), a = document.createElement('a'); a.href = url; a.download = `sales-${SM.from}_${SM.to}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
 /* ---------- ประวัติเอกสารคลัง: ใบย้าย / ใบรับเข้า / ใบเบิกใช้ · พิมพ์ซ้ำ ---------- */
 let DOCS = null, dcT = '';
 function docRange(days) {
@@ -3020,6 +3138,8 @@ function searchIdx() {
     ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
     ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
     ['t:users', '🧑‍💼', 'พนักงาน', 'ผู้ใช้ สิทธิ์ อนุมัติ', 'เมนู', 'user staff พนักงาน', () => go('users')],
+    ['t:day', '📅', 'ขายรายวัน', 'บิลทั้งหมดของวันที่เลือก · ยอดเงินสด / โอน / ช่องทาง', 'เมนู', 'daily sales ขายวันนี้ บิล', () => go('day')],
+    ['t:sum', '🧾', 'สรุปการขาย', 'สรุปยอดตามช่วงวันที่ · สินค้า · แพ็กเกจ · PDF', 'เมนู', 'sales summary สรุป ยอดขาย pdf', () => go('sum')],
     ['t:rep', '📈', 'รายงานยอดขาย', 'สินค้าขายดี · หน้าร้าน · ออกบูธ · LINE · เทียบช่วงก่อน', 'เมนู', 'report sales รายงาน ยอดขาย ขายดี', () => go('rep')],
     ['t:ship', '📦', 'จัดส่ง', 'พัสดุ iShip · ตั้งค่าการจัดส่ง', 'เมนู', 'ship iship ขนส่ง พัสดุ tracking', () => go('ship')],
     ['t:log', '🕘', 'ประวัติ', 'บันทึกการใช้งาน บิล', 'เมนู', 'log history บิล', () => go('log')],
