@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.103'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.106'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -2104,10 +2104,11 @@ function verifyWhCode_(p, user) {
     return { grant: str_(r.code_id) };
   });
 }
-/** บันทึกว่าเปลี่ยนคลังจากไหนไปไหน (master ไม่ต้องมีรหัส) */
+/** บันทึกว่าเปลี่ยนคลังจากไหนไปไหน (แอดมิน / master ไม่ต้องมีรหัส · พนักงานขายต้องมีรหัสอนุญาต) */
 function logWhChange_(p, user) {
   const from = str_(p.from), to = str_(p.to), grant = str_(p.grant);
-  if (!isMaster_(user)) {
+  const free = isMaster_(user) || str_(user.role) === 'admin';
+  if (!free) {
     const cache = CacheService.getScriptCache();
     if (!grant || cache.get('whgrant_' + grant) !== str_(user.username).toLowerCase()) throw new Error('ไม่มีสิทธิ์เปลี่ยนคลัง — ขอรหัสอนุญาตใหม่');
     withLock_(function () {
@@ -2117,7 +2118,7 @@ function logWhChange_(p, user) {
   }
   const shopName = function (id) { return (loadShops_().filter(function (x) { return x.shop_id === id; })[0] || {}).label || '-'; };
   log_(user, 'เปลี่ยนคลัง', 'จุดขาย', to, whName_(to), 'คลัง ' + (whName_(from) || '-') + ' → ' + whName_(to) +
-    (str_(p.shop_to) && str_(p.shop_to) !== str_(p.shop_from) ? ' · บริษัท ' + shopName(str_(p.shop_from)) + ' → ' + shopName(str_(p.shop_to)) : '') + (grant ? ' · รหัส ' + grant : ' · master'));
+    (str_(p.shop_to) && str_(p.shop_to) !== str_(p.shop_from) ? ' · บริษัท ' + shopName(str_(p.shop_from)) + ' → ' + shopName(str_(p.shop_to)) : '') + (grant ? ' · รหัส ' + grant : ' · ' + (ROLE_LABEL[user.role] || user.role)));
   return { ok: true };
 }
 

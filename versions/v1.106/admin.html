@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.103">
+<link rel="stylesheet" href="styles.css?v=1.106">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -493,7 +493,7 @@ header.top{position:sticky;top:0;z-index:40}
     </div>
     <div id="sysSet">
     <div class="box" id="whCodeBox"><div style="display:flex;justify-content:space-between;align-items:center"><b>🔑 รหัสอนุญาตเปลี่ยนคลัง (หน้าขาย)</b></div>
-      <div class="hint" style="margin:4px 0 8px">พนักงานที่จะเปลี่ยนคลังที่ขายต้องใส่รหัสนี้ · ใช้ได้ครั้งเดียว หมดอายุใน 5 นาที แล้วเปลี่ยนใหม่เอง</div>
+      <div class="hint" style="margin:4px 0 8px">พนักงานขายที่จะเปลี่ยนคลังที่ขายต้องใส่รหัสนี้ (แอดมิน / มาสเตอร์ เปลี่ยนได้เลยไม่ต้องใช้รหัส) · ใช้ได้ครั้งเดียว หมดอายุใน 5 นาที แล้วเปลี่ยนใหม่เอง</div>
       <div id="whCodeShow"><div class="loading"><span class="spin dark"></span></div></div>
     </div>
     <!-- ปิดไว้ก่อน (ยังไม่ใช้ Omise เพราะมีค่าธรรมเนียม) — เปิดใหม่: เอา style display:none ออก และเรียก loadOmise() -->
@@ -537,15 +537,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.103"></script>
+<script src="version.js?v=1.106"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.103"></script>
-<script src="api.js?v=1.103"></script>
-<script src="requisition.js?v=1.103"></script>
-<script src="report.js?v=1.103"></script>
-<script src="reportdash.js?v=1.103"></script>
-<script src="stockcount.js?v=1.103"></script>
-<script src="receipt.js?v=1.103"></script>
+<script src="config.js?v=1.106"></script>
+<script src="api.js?v=1.106"></script>
+<script src="requisition.js?v=1.106"></script>
+<script src="report.js?v=1.106"></script>
+<script src="reportdash.js?v=1.106"></script>
+<script src="stockcount.js?v=1.106"></script>
+<script src="receipt.js?v=1.106"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2722,7 +2722,15 @@ function renderUsers() {
       </div></div>`;
   }).join('') || '<div class="empty">ยังไม่มีพนักงาน</div>';
   const upd = async (payload, okMsg) => { try { await POS.call('updateUser', payload); POS.toast(okMsg); load(); } catch (e) { POS.toast(e.message, true); renderUsers(); } };
-  $('userList').querySelectorAll('[data-role]').forEach(s => s.onchange = () => { if (s.value === 'master' && !confirm('ตั้งเป็นมาสเตอร์? จะเข้าถึงตั้งค่าและปรับสต็อกได้ทั้งหมด')) return renderUsers(); upd({ user_id: s.dataset.role, role: s.value }, 'เปลี่ยนสิทธิ์แล้ว'); });
+  // เปลี่ยนสิทธิ์: เลือกแล้วต้องกดยืนยันก่อน
+  const RL = { seller: 'พนักงานขาย', admin: 'แอดมิน', master: 'มาสเตอร์' };
+  const RD = { seller: 'ขายหน้าร้าน ดูยอดขายรายวัน', admin: 'จัดการสินค้า สต็อก คลัง สมาชิก รายงาน', master: 'ทุกอย่าง รวมถึงตั้งค่าระบบ ปรับสต็อก และจัดการมาสเตอร์' };
+  $('userList').querySelectorAll('[data-role]').forEach(s => s.onchange = async () => {
+    const u = D.users.find(x => x.user_id === s.dataset.role), to = s.value;
+    const ok = await confirmBox(`เปลี่ยนสิทธิ์ ${u.display_name}?`, `${RL[u.role] || u.role} → ${RL[to]}\n\nสิทธิ์ใหม่: ${RD[to]}`, 'ยืนยันเปลี่ยนสิทธิ์', to !== 'seller' && (to === 'master'));
+    if (!ok) return renderUsers();
+    s.disabled = true; upd({ user_id: u.user_id, role: to }, `เปลี่ยน ${u.display_name} เป็น${RL[to]}แล้ว`);
+  });
   $('userList').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { if (b.dataset.v === 'disabled' && !confirm('ปิดบัญชีนี้? (จะถูกออกจากระบบทันที)')) return; busy(b, true); upd({ user_id: b.dataset.st, status: b.dataset.v }, 'อัปเดตแล้ว'); });
   $('userList').querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
     const u = D.users.find(x => x.user_id === b.dataset.info), el = $('subSheet');
