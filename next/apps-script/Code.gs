@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.108'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.109'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -107,7 +107,7 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
+const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, getBillSlip: getBillSlip_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
   shipList: shipList_, saveCategories: saveCategories_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
   stockSummary: stockSummary_,
@@ -1130,6 +1130,14 @@ function cancelBillCore_(billId, reason, user, system) {
 }
 
 /** ส่งรูปสลิปของบิลกลับมาเป็น base64 ให้แอดมินดูในแอปได้ (ไฟล์ใน Drive ไม่ได้แชร์สาธารณะ) */
+/** รูปสลิปสำหรับแนบท้ายใบเสร็จ A5 — แอดมินได้ทุกบิล · พนักงานขายได้เฉพาะบิลของวันนี้ */
+function getBillSlip_(p, user) {
+  if (!isAdmin_(user)) {
+    const bill = readTable_('Sales').filter(function (r) { return str_(r.bill_id) === str_(p.bill_id); })[0];
+    if (!bill || str_(bill.datetime).slice(0, 10) !== now_().slice(0, 10)) throw new Error('ดูสลิปย้อนหลังได้เฉพาะแอดมิน');
+  }
+  return getSlip_(p);
+}
 function getSlip_(p) {
   const bill = readTable_('Sales').filter(function (r) { return str_(r.bill_id) === str_(p.bill_id); })[0];
   if (!bill) throw new Error('ไม่พบบิล');
