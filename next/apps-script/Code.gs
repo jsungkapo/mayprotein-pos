@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.113'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.114'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -32,6 +32,7 @@ const SCHEMA = {
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
   Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee', 'pay_ref', 'aff_id', 'aff_code', 'aff_name', 'aff_discount_pct', 'aff_discount_amount', 'aff_commission_pct', 'aff_commission', 'aff_payout_id'],
+  LineLinkReqs: ['req_id', 'created_at', 'line_uid', 'line_name', 'phone', 'member_id', 'status', 'resolved_at', 'resolved_by'],
   Affiliates: ['aff_id', 'code', 'name', 'phone', 'payout_info', 'commission_pct', 'discount_pct', 'active', 'note', 'created_at', 'created_by', 'updated_at'],
   AffPayouts: ['payout_id', 'created_at', 'aff_id', 'aff_name', 'bills', 'sales', 'amount', 'date_from', 'date_to', 'note', 'paid_by'],
   ChannelMap: ['channel', 'ext_key', 'ext_name', 'item_id', 'qty_mult', 'updated_at'],
@@ -106,7 +107,7 @@ function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_ };
+const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_, mbRequestLink: mbRequestLink_, mbCancelLink: mbCancelLink_ };
 const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, getBillSlip: getBillSlip_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
   shipList: shipList_, saveCategories: saveCategories_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
@@ -118,7 +119,7 @@ const ADMIN_ACTIONS = {
   uploadImage: uploadImage_, stockCount: stockCount_,
   createRequisition: createRequisition_, listRequisitions: listRequisitions_, getSlip: getSlip_,
   setProductsActive: setProductsActive_, setPackagesActive: setPackagesActive_, updateProducts: updateProducts_, listStockCounts: listStockCounts_,
-  saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, docHistory: docHistory_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
+  saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, listLinkRequests: listLinkRequests_, resolveLinkRequest: resolveLinkRequest_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, docHistory: docHistory_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
 const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, shipConfig: shipConfig_, shipSaveConfig: shipSaveConfig_, shipCouriers: shipCouriers_, omiseConfig: omiseConfig_, omiseSaveConfig: omiseSaveConfig_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
@@ -188,7 +189,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n19')) return;
+  if (cache.get('setup_ok_n20')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -218,13 +219,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n19')) return;
+    if (cache.get('setup_ok_n20')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n19', '1', 21600);
+    cache.put('setup_ok_n20', '1', 21600);
   });
 }
 
@@ -2392,8 +2393,67 @@ function mbLinkCode_(who) {
 function mbMe_(p) {
   const who = lineVerify_(p.id_token);
   const r = memberByUid_(who.uid);
-  if (!r) return { linked: false, line: { name: who.name, picture: who.picture }, link_code: mbLinkCode_(who), code_ttl: MB_CODE_TTL };
+  if (!r) {
+    const q = pendingLinkReq_(who.uid);
+    return { linked: false, line: { name: who.name, picture: who.picture }, pending: q ? { phone: maskPhone_(q.phone), at: str_(q.created_at) } : null };
+  }
   return Object.assign({ linked: true, line: { name: who.name, picture: who.picture } }, mbCard_(r));
+}
+/* ---------- เชื่อมบัตรสมาชิกเดิมกับ LINE แบบส่งคำขอ: ลูกค้าใส่เบอร์ → แอดมินกดอนุมัติในหลังบ้าน (ไม่ต้องกรอกรหัส) ---------- */
+function maskPhone_(ph) { ph = normPhone_(ph); return ph ? ph.slice(0, 3) + '-xxx-' + ph.slice(-4) : ''; }
+function pendingLinkReq_(uid) { return readTable_('LineLinkReqs').filter(function (q) { return str_(q.line_uid) === uid && str_(q.status) === 'pending'; }).pop() || null; }
+function mbRequestLink_(p) {
+  const who = lineVerify_(p.id_token);
+  if (memberByUid_(who.uid)) throw new Error('LINE นี้เชื่อมกับบัตรสมาชิกอยู่แล้ว');
+  const phone = normPhone_(p.phone);
+  if (phone.length < 9 || phone.length > 10) throw new Error('ใส่เบอร์โทรให้ถูกต้อง');
+  const c = CacheService.getScriptCache(), k = 'mblr_' + who.uid;
+  if (num_(c.get(k)) >= 5) throw new Error('ส่งคำขอหลายครั้งเกินไป กรุณาติดต่อร้าน');
+  c.put(k, String(num_(c.get(k)) + 1), 24 * 3600);
+  return withLock_(function () {
+    const m = readTable_('Members').filter(function (r) { return normPhone_(r.phone) === phone; })[0];
+    if (!m) throw new Error('ไม่พบสมาชิกเบอร์นี้ — สมัครใหม่ได้เลย');
+    readTable_('LineLinkReqs').forEach(function (q) { if (str_(q.line_uid) === who.uid && str_(q.status) === 'pending') updateRow_('LineLinkReqs', q._row, { status: 'replaced', resolved_at: now_() }); });
+    const n = readTable_('LineLinkReqs').length + 1;
+    appendRow_('LineLinkReqs', { req_id: 'LR' + pad_(n, 4), created_at: now_(), line_uid: who.uid, line_name: who.name, phone: phone, member_id: str_(m.member_id), status: 'pending' });
+    return { linked: false, pending: { phone: maskPhone_(phone), at: now_() } };
+  });
+}
+function mbCancelLink_(p) {
+  const who = lineVerify_(p.id_token);
+  return withLock_(function () {
+    readTable_('LineLinkReqs').forEach(function (q) { if (str_(q.line_uid) === who.uid && str_(q.status) === 'pending') updateRow_('LineLinkReqs', q._row, { status: 'cancelled', resolved_at: now_() }); });
+    return { linked: false, pending: null };
+  });
+}
+/** หลังบ้าน: คำขอเชื่อม LINE ที่รออนุมัติ */
+function listLinkRequests_() {
+  const mem = {}; readTable_('Members').forEach(function (m) { mem[str_(m.member_id)] = m; });
+  return { requests: readTable_('LineLinkReqs').filter(function (q) { return str_(q.status) === 'pending'; }).map(function (q) {
+    const m = mem[str_(q.member_id)] || {};
+    return { req_id: str_(q.req_id), created_at: str_(q.created_at), line_name: str_(q.line_name), phone: normPhone_(q.phone), member_id: str_(q.member_id), member_name: str_(m.name), member_line: str_(m.line_name), points: num_(m.points) };
+  }).reverse() };
+}
+function resolveLinkRequest_(p, user) {
+  return withLock_(function () {
+    const q = readTable_('LineLinkReqs').filter(function (x) { return str_(x.req_id) === str_(p.req_id); })[0];
+    if (!q || str_(q.status) !== 'pending') throw new Error('คำขอนี้ถูกจัดการไปแล้ว');
+    if (!p.approve) {
+      updateRow_('LineLinkReqs', q._row, { status: 'rejected', resolved_at: now_(), resolved_by: user.display_name });
+      log_(user, 'ปฏิเสธ', 'สมาชิก', str_(q.member_id), str_(q.line_name), 'คำขอเชื่อม LINE ' + str_(q.req_id));
+      return listLinkRequests_();
+    }
+    const rows = readTable_('Members');
+    const r = rows.filter(function (m) { return str_(m.member_id) === str_(q.member_id); })[0];
+    if (!r) throw new Error('ไม่พบสมาชิก');
+    const uid = str_(q.line_uid);
+    const other = rows.filter(function (m) { return str_(m.line_uid) === uid && str_(m.member_id) !== str_(r.member_id); })[0];
+    if (other) updateRow_('Members', other._row, { line_uid: '', line_name: '', line_linked_at: '' });
+    updateRow_('Members', r._row, { line_uid: uid, line_name: str_(q.line_name), line_linked_at: now_() });
+    updateRow_('LineLinkReqs', q._row, { status: 'approved', resolved_at: now_(), resolved_by: user.display_name });
+    log_(user, 'เชื่อม LINE', 'สมาชิก', str_(r.member_id), str_(r.name), 'อนุมัติคำขอ ' + str_(q.req_id) + ' · LINE: ' + str_(q.line_name) + (other ? ' (ย้ายจาก ' + str_(other.member_id) + ')' : ''));
+    return listLinkRequests_();
+  });
 }
 function codeKeyFail_(user) { return 'mbcf_' + str_(user.user_id || user.username); }
 function readLinkCode_(code, user) {
@@ -2436,7 +2496,7 @@ function mbRegister_(p) {
   c.put(kR, String(num_(c.get(kR)) + 1), 24 * 3600);
   let res;
   try { res = saveMember_({ name: p.name, phone: p.phone, birthday: bd, line_id: '', tags: 'สมัครผ่าน LINE' }, MB_SYS_USER); }
-  catch (e) { if (/เป็นสมาชิกอยู่แล้ว/.test(e.message)) throw new Error('เบอร์นี้เป็นสมาชิกอยู่แล้ว — ให้พนักงานที่ร้านเชื่อมบัญชีด้วยรหัส 6 หลัก'); throw e; }
+  catch (e) { if (/เป็นสมาชิกอยู่แล้ว/.test(e.message)) throw new Error('เบอร์นี้เป็นสมาชิกอยู่แล้ว — กดปุ่ม "ขอเชื่อมบัตรเดิม" แล้วรอร้านยืนยัน'); throw e; }
   return withLock_(function () {
     const r = readTable_('Members').filter(function (x) { return str_(x.member_id) === res.member.member_id; })[0];
     updateRow_('Members', r._row, { line_uid: who.uid, line_name: who.name, line_linked_at: now_() });
@@ -3219,7 +3279,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n19');
+  CacheService.getScriptCache().remove('setup_ok_n20');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
