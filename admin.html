@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.115">
+<link rel="stylesheet" href="styles.css?v=1.116">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -569,15 +569,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.115"></script>
+<script src="version.js?v=1.116"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.115"></script>
-<script src="api.js?v=1.115"></script>
-<script src="requisition.js?v=1.115"></script>
-<script src="report.js?v=1.115"></script>
-<script src="reportdash.js?v=1.115"></script>
-<script src="stockcount.js?v=1.115"></script>
-<script src="receipt.js?v=1.115"></script>
+<script src="config.js?v=1.116"></script>
+<script src="api.js?v=1.116"></script>
+<script src="requisition.js?v=1.116"></script>
+<script src="report.js?v=1.116"></script>
+<script src="reportdash.js?v=1.116"></script>
+<script src="stockcount.js?v=1.116"></script>
+<script src="receipt.js?v=1.116"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2495,7 +2495,7 @@ const smBills = () => (SM.bills || []).filter(b => !smC || SalesReport.chOf(b) =
 function renderSum() {
   $('smQuick').innerHTML = [['today', 'วันนี้'], ['7', '7 วัน'], ['30', '30 วัน'], ['m', 'เดือนนี้'], ['pm', 'เดือนที่แล้ว'], ['y', 'ปีนี้']].map(([k, l]) => `<button type="button" onclick="smRange('${k}')">${l}</button>`).join('');
   if (!SM) return;
-  SalesReport.packs = salesPacks();
+  SalesReport.packs = salesPacks(); SalesReport.whNames = Object.fromEntries((D.warehouses || []).map(w => [w.warehouse_id, w.name]));
   const ga = SalesReport.aggregate(SM.bills || []), g = SalesReport.aggregate(smBills());
   $('smCh').innerHTML = ga.channels.length > 1 ? [['', 'ทุกช่องทาง', ga.net], ...ga.channels.map(c => [c.key, c.label, c.net])].map(([k, l, n]) => `<button type="button" class="${smC === k ? 'on' : ''}" onclick="smC='${esc(k)}';renderSum()">${esc(l)}<small>${money(n)}</small></button>`).join('') : '';
   const rows = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
@@ -2504,7 +2504,7 @@ function renderSum() {
       <div><small>บิล</small><b>${g.bills}</b>${g.cancelled ? `<small>ไม่รวมยกเลิก ${g.cancelled}</small>` : ''}</div><div><small>เงินสด</small><b>${money(g.cash)}</b></div><div><small>โอน</small><b>${money(g.transfer)}</b></div>
       <div><small>ส่วนลดรวม</small><b>${money(g.discount)}</b></div><div><small>ค่าส่ง</small><b>${money(g.shipping)}</b></div><div><small>เฉลี่ย/บิล</small><b>${money(g.bills ? Math.round(g.net / g.bills) : 0)}</b></div></div>
     ${g.days.length > 1 ? `<div class="box"><b>ยอดรายวัน</b><div id="smBar" style="margin-top:8px"></div></div>` : ''}
-    ${!smC && ga.channels.length > 1 ? `<div class="box"><b>แยกช่องทาง</b><table class="stbl">${ga.channels.map(c => `<tr><td>${esc(c.label)}</td><td class="n">${c.bills} บิล</td><td class="n">${c.pct.toFixed(1)}%</td><td class="n"><b>${money(c.net)}</b></td></tr>`).join('')}</table></div>` : ''}
+    ${g.locations.length > 1 ? `<div class="box"><b>แยกจุดขาย / ช่องทาง</b><div style="overflow-x:auto"><table class="stbl"><tr><th>จุดขาย</th><th class="n">บิล</th><th class="n">เงินสด</th><th class="n">โอน</th><th class="n">%</th><th class="n">สุทธิ</th></tr>${g.locations.map(c => `<tr><td>${esc(c.label)}</td><td class="n">${c.bills}</td><td class="n">${money(c.cash)}</td><td class="n">${money(c.transfer)}</td><td class="n">${c.pct.toFixed(1)}%</td><td class="n"><b>${money(c.net)}</b></td></tr>`).join('')}</table></div></div>` : ''}
     <div class="box"><b>รายวัน</b><div style="overflow-x:auto"><table class="stbl"><tr><th>วันที่</th><th class="n">บิล</th><th class="n">เงินสด</th><th class="n">โอน</th><th class="n">สุทธิ</th></tr>
       ${g.days.map(d => `<tr><td><a onclick="$('dyDate').value='${d.date}';go('day');loadDay()">${esc(PdfKit.thaiDate(d.date))}</a></td><td class="n">${d.bills}</td><td class="n">${money(d.cash)}</td><td class="n">${money(d.transfer)}</td><td class="n"><b>${money(d.net)}</b></td></tr>`).join('') || '<tr><td colspan="5">-</td></tr>'}
       ${g.days.length > 1 ? `<tr><td><b>รวม</b></td><td class="n"><b>${g.bills}</b></td><td class="n"><b>${money(g.cash)}</b></td><td class="n"><b>${money(g.transfer)}</b></td><td class="n"><b>${money(g.net)}</b></td></tr>` : ''}</table></div></div>
@@ -2518,7 +2518,8 @@ async function smPdf() {
   POS.toast('กำลังสร้าง PDF…');
   try {
     SalesReport.packs = salesPacks();
-    const blob = await SalesReport.pdf({ title: 'สรุปยอดขาย' + (smC ? ' · ' + SalesReport.chLabel(smC) : ''), from: SM.from, to: SM.to, bills: smBills(), stock: [], shop: (D.settings || {}).shop_name || 'MayProtein', by: me.display_name, printedAt: new Date().toLocaleString('th-TH') });
+    SalesReport.whNames = Object.fromEntries((D.warehouses || []).map(w => [w.warehouse_id, w.name]));
+    const blob = await SalesReport.pdf({ subtitle: smC ? 'ช่องทาง: ' + SalesReport.chLabel(smC) : '', from: SM.from, to: SM.to, bills: smBills(), stock: [], shop: (D.settings || {}).shop_name || 'MayProtein', by: me.display_name, printedAt: new Date().toLocaleString('th-TH') });
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `sales-${SM.from}_${SM.to}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   } catch (e) { POS.toast(e.message, true); }
 }
