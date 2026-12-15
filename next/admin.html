@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.114">
+<link rel="stylesheet" href="styles.css?v=1.115">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -162,7 +162,7 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .lotrow.done{opacity:.5}
 .lotrow button{flex:none}
 .explist .lotrow{cursor:pointer}
-/* ---------- คลังสินค้า: การ์ดคลัง + ฟอร์มใบย้าย ---------- */
+/* ---------- คลังสินค้า: การ์ดคลัง + ฟอร์มใบเบิกระหว่างคลัง ---------- */
 .whcards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:2px}
 .whcard{flex:0 0 auto;min-width:150px;background:#fff;border-radius:14px;border-top:4px solid var(--acc,#888);box-shadow:0 1px 3px #0001;padding:10px 12px;cursor:pointer;position:relative}
 .whcard.on{box-shadow:0 0 0 2px var(--acc),0 4px 14px #0002}
@@ -305,9 +305,9 @@ header.top{position:sticky;top:0;z-index:40}
   <div class="grp" id="gWh">
     <a class="mi" id="gWhHead"><span class="ic">🏬</span>คลังสินค้า <span class="cnt" id="trCnt2"></span><span class="car">▾</span></a>
     <a class="mi sub" data-go="whhub">ภาพรวมคลัง</a>
-    <a class="mi sub" data-go="wh">คลัง &amp; ย้ายสินค้า</a>
+    <a class="mi sub" data-go="wh">คลัง &amp; เบิกระหว่างคลัง</a>
     <a class="mi sub" data-go="gr">รับสินค้าเข้า</a>
-    <a class="mi sub" data-go="iss">เบิกใช้ / ตัดจ่าย</a>
+    <a class="mi sub" data-go="iss">นำสินค้าออก</a>
     <a class="mi sub" data-go="docs">ประวัติเอกสาร</a>
     <a class="mi sub" data-go="stock">สต็อกคงเหลือ</a>
     <a class="mi sub" data-go="count">นับสต็อก</a>
@@ -327,7 +327,7 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="day">ขายรายวัน</button><button data-t="sum">สรุปการขาย</button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">ย้ายสินค้า <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">เบิกใช้</button><button data-t="docs">ประวัติเอกสาร</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="day">ขายรายวัน</button><button data-t="sum">สรุปการขาย</button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">เบิกระหว่างคลัง <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">นำสินค้าออก</button><button data-t="docs">ประวัติเอกสาร</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -362,21 +362,21 @@ header.top{position:sticky;top:0;z-index:40}
   <div class="page" id="p-wh">
     <div class="whcards" id="whCards"></div>
     <div class="box" id="trForm">
-      <b>🚚 สร้างใบย้ายสินค้า</b>
+      <b>🚚 สร้างใบเบิกสินค้าระหว่างคลัง</b>
       <div class="trsel"><div><label>จากคลัง</label><select id="tfFrom"></select></div><button type="button" class="swap" id="tfSwap" title="สลับ">⇄</button><div><label>ไปคลัง</label><select id="tfTo"></select></div></div>
-      <div class="hint" style="margin-top:8px">ติ๊กสินค้าที่จะย้ายแล้วใส่จำนวน · แตะตัวเลข "มี" เพื่อย้ายทั้งหมด</div>
+      <div class="hint" style="margin-top:8px">ติ๊กสินค้าที่จะเบิกแล้วใส่จำนวน · แตะตัวเลข "มี" เพื่อเบิกทั้งหมด</div>
       <div class="row" style="gap:6px;margin:6px 0 4px"><input id="tfQ" placeholder="🔍 ค้นหาสินค้าในคลังต้นทาง"><button type="button" class="btn sm line" id="tfAll" style="flex:none;width:auto;padding:8px 12px">เลือกทั้งหมด</button></div>
       <div id="tfFil"></div>
       <div id="tfList"></div>
       <label>หมายเหตุ</label><input id="tfNote" placeholder="(ถ้ามี) เช่น เติมของหน้าร้าน">
       <label class="chk"><input type="checkbox" id="tfNow"> ✅ ของถึงปลายทางแล้ว — รับเข้าทันที (ไม่ต้องกดยืนยันรับอีกรอบ)</label>
-      <div class="tfbar" id="tfBar"><span id="tfSum">ยังไม่ได้เลือกสินค้า</span><button class="btn" id="tfGo" disabled>สร้างใบย้าย</button></div>
+      <div class="tfbar" id="tfBar"><span id="tfSum">ยังไม่ได้เลือกสินค้า</span><button class="btn" id="tfGo" disabled>สร้างใบเบิกระหว่างคลัง</button></div>
     </div>
     <div class="box" style="margin-top:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🚚 ใบย้ายสินค้า</b><a onclick="loadTransfers()">↻ รีเฟรช</a></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🚚 ใบเบิกสินค้าระหว่างคลัง</b><a onclick="loadTransfers()">↻ รีเฟรช</a></div>
       <select id="trF" style="margin:8px 0"><option value="sent">รอปลายทางยืนยันรับ</option><option value="">ทั้งหมด</option><option value="received">รับของแล้ว</option><option value="cancelled">ยกเลิก</option></select>
       <div id="trList"><div class="empty">-</div></div>
-      <a onclick="go('docs')" style="display:block;text-align:center;margin-top:8px">📜 ดูใบย้าย / พิมพ์ซ้ำ ย้อนหลังทั้งหมด →</a>
+      <a onclick="go('docs')" style="display:block;text-align:center;margin-top:8px">📜 ดูใบเบิกระหว่างคลัง / พิมพ์ซ้ำ ย้อนหลังทั้งหมด →</a>
     </div>
   </div>
   <div class="page" id="p-whhub">
@@ -397,16 +397,16 @@ header.top{position:sticky;top:0;z-index:40}
   </div>
   <div class="page" id="p-iss">
     <div class="box">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📤 เบิกใช้ / ตัดจ่ายสินค้า</b><a onclick="loadIss()">↻</a></div>
-      <div class="hint" style="margin:4px 0 8px">เบิกของออกไปใช้โดยไม่ได้ขาย เช่น การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + คิดมูลค่าตามต้นทุน · เลือกสินค้าเร็วๆ ได้จากหน้า สต็อกคงเหลือ (แตะที่รายการ)</div>
-      <button class="btn" onclick="openIs()">+ สร้างใบเบิกใช้</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📤 นำสินค้าออก</b><a onclick="loadIss()">↻</a></div>
+      <div class="hint" style="margin:4px 0 8px">นำของออกไปใช้โดยไม่ได้ขาย เช่น การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + คิดมูลค่าตามต้นทุน · เลือกสินค้าเร็วๆ ได้จากหน้า สต็อกคงเหลือ (แตะที่รายการ)</div>
+      <button class="btn" onclick="openIs()">+ สร้างใบนำสินค้าออก</button>
       <div id="isList" style="margin-top:10px"></div>
     </div>
   </div>
   <div class="page" id="p-docs">
     <div class="box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📜 ประวัติเอกสารคลัง</b><a onclick="loadDocs()">↻</a></div>
-      <div class="hint" style="margin:4px 0 8px">ใบย้าย · ใบรับสินค้าเข้า · ใบเบิกใช้ ย้อนหลัง — กด 📄 เพื่อเปิด / พิมพ์ซ้ำ</div>
+      <div class="hint" style="margin:4px 0 8px">ใบเบิกระหว่างคลัง · ใบรับสินค้าเข้า · ใบนำสินค้าออก ย้อนหลัง — กด 📄 เพื่อเปิด / พิมพ์ซ้ำ</div>
       <div class="row" style="gap:6px"><input type="date" id="dcFrom"><input type="date" id="dcTo"><button class="btn sm" style="flex:none;width:auto" onclick="loadDocs()">ดู</button></div>
       <div class="pfil" id="dcQuick" style="margin-top:8px"></div>
       <div class="pfil" id="dcType" style="margin-top:4px"></div>
@@ -433,7 +433,7 @@ header.top{position:sticky;top:0;z-index:40}
       <div id="expBox"></div>
       <div id="stFil"></div>
       <table id="stTable"></table>
-      <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบเบิกใช้</div>
+      <div class="hint">แตะที่รายการเพื่อเพิ่มลงใบนำสินค้าออก</div>
     </div>
   </div>
   <div class="page" id="p-count">
@@ -569,15 +569,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.114"></script>
+<script src="version.js?v=1.115"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.114"></script>
-<script src="api.js?v=1.114"></script>
-<script src="requisition.js?v=1.114"></script>
-<script src="report.js?v=1.114"></script>
-<script src="reportdash.js?v=1.114"></script>
-<script src="stockcount.js?v=1.114"></script>
-<script src="receipt.js?v=1.114"></script>
+<script src="config.js?v=1.115"></script>
+<script src="api.js?v=1.115"></script>
+<script src="requisition.js?v=1.115"></script>
+<script src="report.js?v=1.115"></script>
+<script src="reportdash.js?v=1.115"></script>
+<script src="stockcount.js?v=1.115"></script>
+<script src="receipt.js?v=1.115"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -769,7 +769,7 @@ function prodFilter() {
     (subs.length > 1 ? `<div class="pfil sub">${chip(!PFIL.sub, 'ทุกหมวดย่อย', inCat.length, js(PFIL.cat, ''))}${subs.map(sb => chip(PFIL.sub === sb, sb, cnt(p => (!PFIL.cat || p.category === PFIL.cat) && p.subcategory === sb), js(PFIL.cat, sb))).join('')}</div>` : '');
   return PFIL;
 }
-/* ตัวกรองหมวด / หมวดย่อยแบบเดียวกับหน้าสินค้า สำหรับรายการสินค้าในคลัง (สต็อก · ย้ายสินค้า · นับสต็อก) — จำแยกแต่ละหน้า */
+/* ตัวกรองหมวด / หมวดย่อยแบบเดียวกับหน้าสินค้า สำหรับรายการสินค้าในคลัง (สต็อก · เบิกระหว่างคลัง · นับสต็อก) — จำแยกแต่ละหน้า */
 const IFIL = {}, IFIL_DRAW = { stock: () => renderStockTab(), tf: () => renderTfList(), count: () => renderCount() };
 function ifilGet(k) { if (!IFIL[k]) { try { IFIL[k] = JSON.parse(localStorage.getItem('pos_ifil_' + k)) || { cat: '', sub: '' }; } catch (e) { IFIL[k] = { cat: '', sub: '' }; } } return IFIL[k]; }
 function ifilSet(k, cat, sub) { IFIL[k] = { cat, sub }; try { localStorage.setItem('pos_ifil_' + k, JSON.stringify(IFIL[k])); } catch (e) {} IFIL_DRAW[k](); }
@@ -1473,7 +1473,7 @@ $('cSave').onclick = async () => {
   } catch (e) { POS.toast(e.message, true); busy(b, false); }
 };
 
-/* ---------- คลัง: การ์ดคลัง + ฟอร์มใบย้าย (ติ๊กเลือกหลายรายการ) ---------- */
+/* ---------- คลัง: การ์ดคลัง + ฟอร์มใบเบิกระหว่างคลัง (ติ๊กเลือกหลายรายการ) ---------- */
 let TRS = null;
 const TF_KEY = 'pos_transfer_form';
 let TF = (() => { try { return JSON.parse(localStorage.getItem(TF_KEY) || 'null') || {}; } catch (e) { return {}; } })(); // { from, to, sel: { id: qty } }
@@ -1530,7 +1530,7 @@ function renderTfList() {
     const on = TF.sel[x.id] > 0;
     html += `<div class="tfr ${on ? 'on' : ''}" data-id="${esc(x.id)}"><input type="checkbox" ${on ? 'checked' : ''}>
       <div class="nm">${esc(x.name)}<small>${esc(x.sku || '')}</small></div>
-      <button type="button" class="have" title="แตะเพื่อย้ายทั้งหมด"><small>มี</small>${x.have}</button>
+      <button type="button" class="have" title="แตะเพื่อเบิกทั้งหมด"><small>มี</small>${x.have}</button>
       <div class="stp"><button type="button" data-s="-1">−</button><input type="number" inputmode="numeric" pattern="[0-9]*" value="${on ? TF.sel[x.id] : ''}" placeholder="0"><button type="button" data-s="1">+</button></div></div>`;
   });
   $('tfList').innerHTML = html || `<div class="empty">${all.length ? 'ไม่พบสินค้า' : 'คลังนี้ยังไม่มีสินค้า'}</div>`;
@@ -1549,7 +1549,7 @@ function renderTfList() {
     row.querySelector('.nm').onclick = () => set(TF.sel[id] ? 0 : 1);
     row.querySelectorAll('[data-s]').forEach(b => b.onclick = () => set((TF.sel[id] || 0) + +b.dataset.s));
     inp.onchange = () => set(inp.value);
-    row.querySelector('.have').onclick = () => set(TF.sel[id] === it.have ? 0 : it.have);  // แตะตัวเลข "มี" = ย้ายทั้งหมด
+    row.querySelector('.have').onclick = () => set(TF.sel[id] === it.have ? 0 : it.have);  // แตะตัวเลข "มี" = เบิกทั้งหมด
   });
   tfSummary();
 }
@@ -1573,25 +1573,25 @@ $('tfGo').onclick = async () => {
   const now = $('tfNow').checked;
   const msg = `${whName(TF.from)} → ${whName(TF.to)}\n` + ids.map(id => `• ${itemName(id)} ×${TF.sel[id]}`).join('\n') +
     (now ? '\n\nรับเข้าปลายทางทันที สต็อกทั้งสองคลังอัปเดตเลย' : '\n\nสต็อกต้นทางจะถูกตัดทันที และเข้าคลังปลายทางเมื่อกด "ยืนยันรับ"');
-  if (!await confirmBox(`สร้างใบย้าย ${ids.length} รายการ?`, msg, now ? 'ย้ายเลย' : 'ส่งเลย')) return;
+  if (!await confirmBox(`สร้างใบเบิกระหว่างคลัง ${ids.length} รายการ?`, msg, now ? 'เบิกเลย' : 'ส่งเลย')) return;
   const b = $('tfGo'); busy(b, true);
   try {
     let t = (await POS.call('createTransfer', { from_wh: TF.from, to_wh: TF.to, note: $('tfNote').value.trim(), items: ids.map(id => ({ item_id: id, qty: TF.sel[id] })) })).transfer;
     if (now) {
-      try { t = (await POS.call('receiveTransfer', { transfer_id: t.transfer_id, note: 'รับทันทีตอนสร้างใบย้าย' })).transfer; }
-      catch (e) { POS.toast(`สร้าง ${t.transfer_id} แล้ว แต่รับเข้าไม่สำเร็จ: ${e.message} — กดยืนยันรับในรายการใบย้าย`, true); }
+      try { t = (await POS.call('receiveTransfer', { transfer_id: t.transfer_id, note: 'รับทันทีตอนสร้างใบเบิกระหว่างคลัง' })).transfer; }
+      catch (e) { POS.toast(`สร้าง ${t.transfer_id} แล้ว แต่รับเข้าไม่สำเร็จ: ${e.message} — กดยืนยันรับในรายการใบเบิกระหว่างคลัง`, true); }
     }
     TF.sel = {}; saveTF(); $('tfNote').value = '';
     TRS = [t].concat(TRS || []);
     $('trF').value = t.status === 'sent' ? 'sent' : '';
-    POS.toast(t.status === 'received' ? `ย้ายแล้ว ${t.transfer_id} · ${t.from_name} → ${t.to_name}` : `ส่งแล้ว ${t.transfer_id} — รอ ${t.to_name} ยืนยันรับ`);
+    POS.toast(t.status === 'received' ? `เบิกแล้ว ${t.transfer_id} · ${t.from_name} → ${t.to_name}` : `ส่งแล้ว ${t.transfer_id} — รอ ${t.to_name} ยืนยันรับ`);
     busy(b, false);
     await load(); renderBoard(); renderTransfers(); whSelects();
     openTransferDoc(t);
   } catch (e) { POS.toast(e.message, true); busy(b, false); tfSummary(); }
 };
 
-/* --- ใบย้าย: รายการ / รับของ / ยกเลิก / PDF --- */
+/* --- ใบเบิกระหว่างคลัง: รายการ / รับของ / ยกเลิก / PDF --- */
 async function loadTransfers() {
   try { TRS = (await POS.call('listTransfers')).transfers; renderTransfers(); whSelects(); }
   catch (e) { $('trList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -1607,8 +1607,8 @@ function renderTransfers() {
       <div class="rt">${whPill(t.from_wh)} → ${whPill(t.to_wh)}</div>
       <div class="its">${t.items.map(i => `${esc(i.name)} ×${i.qty_sent}${t.status === 'received' && +i.qty_recv !== +i.qty_sent ? ` <b style="color:var(--bad)">(รับ ${i.qty_recv})</b>` : ''}`).join(' · ')}</div>
       <small style="color:var(--muted)">${esc(t.created_at.slice(0, 16))} โดย ${esc(t.created_by)}${t.received_at ? ` · รับ ${esc(t.received_at.slice(0, 16))} โดย ${esc(t.received_by)}` : ''}${t.cancel_reason ? ` · ยกเลิก: ${esc(t.cancel_reason)}` : ''}${t.note ? ` · ${esc(t.note)}` : ''}${lost.length ? ` · <b style="color:var(--bad)">ขาดระหว่างทาง ${lost.length} รายการ</b>` : ''}</small>
-      <div class="acts"><button class="btn sm line" data-doc="${esc(t.transfer_id)}">📄 ใบย้าย PDF</button>${t.status === 'sent' ? `<button class="btn sm" data-rcv="${esc(t.transfer_id)}">ยืนยันรับ</button><button class="btn sm danger" style="flex:none;width:auto;padding:8px 12px" data-cxl="${esc(t.transfer_id)}">ยกเลิก</button>` : ''}</div></div>`;
-  }).join('') || '<div class="empty">ไม่มีใบย้าย</div>';
+      <div class="acts"><button class="btn sm line" data-doc="${esc(t.transfer_id)}">📄 ใบเบิกระหว่างคลัง PDF</button>${t.status === 'sent' ? `<button class="btn sm" data-rcv="${esc(t.transfer_id)}">ยืนยันรับ</button><button class="btn sm danger" style="flex:none;width:auto;padding:8px 12px" data-cxl="${esc(t.transfer_id)}">ยกเลิก</button>` : ''}</div></div>`;
+  }).join('') || '<div class="empty">ไม่มีใบเบิกระหว่างคลัง</div>';
   const T = id => TRS.find(t => t.transfer_id === id);
   $('trList').querySelectorAll('[data-doc]').forEach(b => b.onclick = () => openTransferDoc(T(b.dataset.doc)));
   $('trList').querySelectorAll('[data-rcv]').forEach(b => b.onclick = () => openReceive(T(b.dataset.rcv)));
@@ -1644,9 +1644,9 @@ function openReceive(t) {
 }
 async function cancelTransfer(t) {
   const el = $('subSheet');
-  el.innerHTML = `<h3>ยกเลิกใบย้าย ${esc(t.transfer_id)}?</h3><div class="hint">สินค้าทั้งหมดจะคืนกลับ ${esc(t.from_name)}</div>
+  el.innerHTML = `<h3>ยกเลิกใบเบิกระหว่างคลัง ${esc(t.transfer_id)}?</h3><div class="hint">สินค้าทั้งหมดจะคืนกลับ ${esc(t.from_name)}</div>
     <label>เหตุผล *</label><input id="cxlWhy" placeholder="เช่น ส่งผิดคลัง"><br><br>
-    <button class="btn danger" id="cxlOk">ยกเลิกใบย้าย</button><br><br><button class="btn g" onclick="closeM('mSub')">ไม่ยกเลิก</button>`;
+    <button class="btn danger" id="cxlOk">ยกเลิกใบเบิกระหว่างคลัง</button><br><br><button class="btn g" onclick="closeM('mSub')">ไม่ยกเลิก</button>`;
   $('mSub').classList.add('on');
   $('cxlOk').onclick = async () => {
     const why = $('cxlWhy').value.trim(); if (!why) return POS.toast('ใส่เหตุผล', true);
@@ -1656,7 +1656,7 @@ async function cancelTransfer(t) {
   };
 }
 function openTransferDoc(t) {
-  showDoc({ title: `ใบย้ายสินค้า ${t.transfer_id}`, what: 'ใบย้าย', name: StockCountDoc.transferName(t),
+  showDoc({ title: `ใบเบิกสินค้าระหว่างคลัง ${t.transfer_id}`, what: 'ใบเบิกระหว่างคลัง', name: StockCountDoc.transferName(t),
     sumHtml: `<div class="rt" style="margin-bottom:8px">${whPill(t.from_wh)} → ${whPill(t.to_wh)} <span class="tag ${TR_ST[t.status][0]}">${TR_ST[t.status][1]}</span></div>`,
     pages: () => StockCountDoc.renderTransfer(t, { shop: D.settings.shop_name, printedAt: new Date().toLocaleString('th-TH'), by: me.display_name }) });
 }
@@ -1674,7 +1674,7 @@ function editWh(id) {
     <label class="chk" style="margin-top:10px;${isMaster() ? '' : 'opacity:.6'}"><input type="checkbox" id="whPos" ${(id ? w.pos_sell !== false : isMaster() && w.type !== 'main') ? 'checked' : ''} ${isMaster() ? '' : 'disabled'}> 🛒 ให้หน้าขาย (POS) เลือกขายจากคลังนี้ได้${isMaster() ? '' : ' 🔒'}</label>
     <div class="hint" style="margin:-2px 0 4px 28px">ไม่ติ๊ก = คลังนี้ไม่ขึ้นให้เลือกที่หน้าขาย ใช้กับคลังเก็บของ / คลังหลัก กันคนเลือกผิด${isMaster() ? '' : '<br>🔒 เปลี่ยนได้เฉพาะมาสเตอร์'}</div>
     <label class="chk"><input type="checkbox" id="whDef" ${id && id === D.default_warehouse ? 'checked disabled' : ''}> ⭐ ตั้งเป็นคลังเริ่มต้นของ POS (เครื่องที่ยังไม่ได้เลือกคลัง)</label>
-    ${id ? `<label class="chk"><input type="checkbox" id="whAct" ${w.active ? 'checked' : ''}> เปิดใช้งาน${n ? ` <small style="color:var(--muted)">(ปิดได้เมื่อย้ายสินค้าออกหมด — ตอนนี้มี ${n} รายการ)</small>` : ''}</label>` : ''}
+    ${id ? `<label class="chk"><input type="checkbox" id="whAct" ${w.active ? 'checked' : ''}> เปิดใช้งาน${n ? ` <small style="color:var(--muted)">(ปิดได้เมื่อไม่มีสินค้าเหลือในคลัง — ตอนนี้มี ${n} รายการ)</small>` : ''}</label>` : ''}
     <br><button class="btn" id="whOk">บันทึก</button><br><br><button class="btn g" onclick="closeM('mSub')">ยกเลิก</button>`;
   let type = w.type;
   el.querySelectorAll('#whT button').forEach(b => b.onclick = () => { type = b.dataset.k; el.querySelectorAll('#whT button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -2226,7 +2226,7 @@ function renderCrmSet() {
   draw();
 }
 
-/* ---------- ใบเบิกใช้ / ตัดจ่ายสินค้า ---------- */
+/* ---------- ใบนำสินค้าออก ---------- */
 const IS_KEY = 'pos_is_draft';
 const IS_PURPOSES = ['การตลาด', 'ของแถม / ของรางวัล', 'ใช้ภายใน', 'ชำรุด / หมดอายุ', 'อื่นๆ'];
 let ISS = null, CAMPS = [];
@@ -2234,7 +2234,7 @@ const isBlank = () => ({ item_id: '', qty: '', lot_no: '', note: '' });
 let is_ = (() => { try { return JSON.parse(localStorage.getItem(IS_KEY) || 'null'); } catch (e) { return null; } })();
 const saveIs = () => { try { localStorage.setItem(IS_KEY, JSON.stringify(is_)); } catch (e) {} };
 function isNew() { return { warehouse_id: whPref('issue'), purpose: 'การตลาด', campaign: '', doc_date: today(), requester: me.display_name, approver: '', note: '', lines: [isBlank()] }; }
-/** แตะสินค้าในตารางสต็อก → ใส่ลงใบเบิกใช้ */
+/** แตะสินค้าในตารางสต็อก → ใส่ลงใบนำสินค้าออก */
 function addToIssue(id) {
   if (!is_ || !is_.lines) is_ = isNew();
   const empty = is_.lines.find(l => !l.item_id);
@@ -2258,7 +2258,7 @@ function openIs() {
   };
   const render = () => {
     const wh = is_.warehouse_id, items = countItems(wh);
-    el.innerHTML = `<div class="fhead"><h3>📤 ใบเบิกใช้ / ตัดจ่าย</h3><a id="isClear">ล้างฟอร์ม</a><button class="fx" onclick="closeM('mSub')" title="ปิด (เก็บที่กรอกไว้)">✕</button></div>
+    el.innerHTML = `<div class="fhead"><h3>📤 ใบนำสินค้าออก</h3><a id="isClear">ล้างฟอร์ม</a><button class="fx" onclick="closeM('mSub')" title="ปิด (เก็บที่กรอกไว้)">✕</button></div>
       <div class="hint">ของที่เบิกออกไปใช้โดยไม่ได้ขาย สต็อกในคลังจะลดลง และระบบคิดมูลค่าตามต้นทุนให้</div>
       <label>เบิกจากคลัง</label><select id="is_warehouse_id">${whOptions(wh)}</select>
       <label>วัตถุประสงค์ *</label><div class="seg" id="isPur" style="flex-wrap:wrap;gap:4px">${IS_PURPOSES.map(x => `<button type="button" data-p="${esc(x)}" class="${x === is_.purpose ? 'on' : ''}" style="flex:1 1 30%;white-space:nowrap;padding:9px 6px">${esc(x)}</button>`).join('')}</div>
@@ -2279,7 +2279,7 @@ function openIs() {
     el.querySelectorAll('.isl [data-f=item_id]').forEach(sel => sel.onchange = () => { keep(); render(); });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { keep(); is_.lines.splice(+b.dataset.rm, 1); saveIs(); render(); });
     $('isAdd').onclick = () => { keep(); is_.lines.push(isBlank()); saveIs(); render(); };
-    $('isClear').onclick = async () => { if (!await confirmBox('ล้างฟอร์มใบเบิกใช้?', 'ที่กรอกไว้จะหายทั้งหมด', 'ล้าง', true)) return; is_ = isNew(); saveIs(); render(); };
+    $('isClear').onclick = async () => { if (!await confirmBox('ล้างฟอร์มใบนำสินค้าออก?', 'ที่กรอกไว้จะหายทั้งหมด', 'ล้าง', true)) return; is_ = isNew(); saveIs(); render(); };
     $('isSave').onclick = isSave;
     sums();
   };
@@ -2290,7 +2290,7 @@ function openIs() {
     if (lines.some(l => !(+l.qty > 0))) return POS.toast('ใส่จำนวนให้ครบทุกรายการ', true);
     const tot = lines.reduce((t, l) => t + (+l.qty) * costOf(l.item_id), 0);
     const msg = `${is_.purpose}${is_.campaign ? ' · ' + is_.campaign : ''}\nเบิกจาก ${whName(is_.warehouse_id)}\n\n` + lines.map(l => `• ${itemName(l.item_id)} -${l.qty}${l.lot_no ? ' · Lot ' + l.lot_no : ''}`).join('\n') + `\n\nมูลค่าทุน ${m2(tot)} บาท`;
-    if (!await confirmBox('บันทึกเบิกใช้? (สต็อกจะลดลง)', msg, 'บันทึก')) return;
+    if (!await confirmBox('บันทึกนำสินค้าออก? (สต็อกจะลดลง)', msg, 'บันทึก')) return;
     const b = $('isSave'); busy(b, true);
     const payload = { warehouse_id: is_.warehouse_id, purpose: is_.purpose, campaign: is_.campaign.trim(), doc_date: is_.doc_date, requester: is_.requester.trim(), approver: is_.approver.trim(), note: is_.note.trim(),
       items: lines.map(l => ({ item_id: l.item_id, qty: +l.qty, lot_no: l.lot_no.trim(), note: l.note.trim() })) };
@@ -2326,7 +2326,7 @@ function renderIss() {
   $('isList').innerHTML = sumHtml + (ISS.slice(0, 15).map(g => `<div class="trow"><div class="t1"><b>${esc(g.issue_id)} · ${esc(g.purpose)}</b>${g.status === 'cancelled' ? '<span class="tag">✖ ยกเลิก</span>' : `<b>${m2(g.total_cost)}฿</b>`}</div>
     <div class="its">${g.campaign ? esc(g.campaign) + ' · ' : ''}จาก ${whPill(g.warehouse_id)} · ${esc(g.doc_date.split('-').reverse().join('/'))} · ${esc(g.requester)}</div>
     <div class="its" style="color:#777">${g.items.map(i => `${esc(i.name)} ×${i.qty}`).join(' · ')}</div>
-    <div class="acts"><button class="btn sm line" data-idoc="${esc(g.issue_id)}">📄 PDF</button>${g.status !== 'cancelled' ? `<button class="btn sm danger" style="flex:none;width:auto;padding:8px 12px" data-icx="${esc(g.issue_id)}">ยกเลิก</button>` : ''}</div></div>`).join('') || '<div class="empty">ยังไม่มีใบเบิกใช้</div>');
+    <div class="acts"><button class="btn sm line" data-idoc="${esc(g.issue_id)}">📄 PDF</button>${g.status !== 'cancelled' ? `<button class="btn sm danger" style="flex:none;width:auto;padding:8px 12px" data-icx="${esc(g.issue_id)}">ยกเลิก</button>` : ''}</div></div>`).join('') || '<div class="empty">ยังไม่มีใบนำสินค้าออก</div>');
   const G = id => ISS.find(x => x.issue_id === id);
   $('isList').querySelectorAll('[data-idoc]').forEach(b => b.onclick = () => openIsDoc(G(b.dataset.idoc)));
   $('isList').querySelectorAll('[data-icx]').forEach(b => b.onclick = () => {
@@ -2343,7 +2343,7 @@ function renderIss() {
   });
 }
 function openIsDoc(g) {
-  showDoc({ title: `ใบเบิกใช้ ${g.issue_id}`, what: 'ใบเบิกใช้', name: StockCountDoc.issueName(g),
+  showDoc({ title: `ใบนำสินค้าออก ${g.issue_id}`, what: 'ใบนำสินค้าออก', name: StockCountDoc.issueName(g),
     pages: () => StockCountDoc.renderIssue(g, { shop: D.settings.shop_name, printedAt: new Date().toLocaleString('th-TH'), by: me.display_name }) });
 }
 
@@ -2528,7 +2528,7 @@ function smCsv() {
   smBills().forEach(b => b.items.forEach((i, n) => out.push([b.bill_id, b.datetime, chName(b), whName(b.warehouse_id), b.staff, SalesReport.normMethod(b.payment_method) === 'cash' ? 'เงินสด' : 'โอน', i.item_name, i.qty, i.unit_price, i.line_total, n ? '' : (+b.discount_amount || 0) + (+b.aff_discount_amount || 0) + (+b.member_discount_amount || 0) + (+b.points_discount || 0), n ? '' : (b.shipping_fee || 0), n ? '' : b.total, n ? '' : b.member_name || '', n ? '' : b.aff_code || '', b.status === 'cancelled' ? 'ยกเลิก' : ''])));
   const url = URL.createObjectURL(new Blob(['\ufeff' + out.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' })), a = document.createElement('a'); a.href = url; a.download = `sales-${SM.from}_${SM.to}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
-/* ---------- ประวัติเอกสารคลัง: ใบย้าย / ใบรับเข้า / ใบเบิกใช้ · พิมพ์ซ้ำ ---------- */
+/* ---------- ประวัติเอกสารคลัง: ใบเบิกระหว่างคลัง / ใบรับเข้า / ใบนำสินค้าออก · พิมพ์ซ้ำ ---------- */
 let DOCS = null, dcT = '';
 function docRange(days) {
   const t = new Date(), f = new Date(Date.now() - (days - 1) * 864e5), iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -2546,13 +2546,13 @@ async function loadDocs() {
     renderDocs();
   } catch (e) { $('dcList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
-const DC_K = { tr: ['🚚', 'ใบย้าย', '#2563eb'], gr: ['📥', 'รับเข้า', '#16a34a'], is: ['📤', 'เบิกใช้', '#f97316'] };
+const DC_K = { tr: ['🚚', 'ใบเบิกระหว่างคลัง', '#2563eb'], gr: ['📥', 'รับเข้า', '#16a34a'], is: ['📤', 'นำสินค้าออก', '#f97316'] };
 function renderDocs() {
   $('dcQuick').innerHTML = [[1, 'วันนี้'], [7, '7 วัน'], [30, '30 วัน'], [90, '3 เดือน'], [365, '1 ปี'], [0, 'ทั้งหมด']].map(([d, l]) => `<button type="button" onclick="docRange(${d})">${l}</button>`).join('');
   if (!$('dcWh').options.length || $('dcWh').dataset.n != (D.warehouses || []).length) { $('dcWh').innerHTML = '<option value="">ทุกคลัง</option>' + (D.warehouses || []).map(w => `<option value="${esc(w.warehouse_id)}">${esc(w.name)}</option>`).join(''); $('dcWh').dataset.n = (D.warehouses || []).length; }
   if (!DOCS) return;
   const cnt = k => DOCS.filter(d => !k || d.k === k).length;
-  $('dcType').innerHTML = [['', 'ทั้งหมด'], ['tr', '🚚 ใบย้าย'], ['gr', '📥 รับเข้า'], ['is', '📤 เบิกใช้']].map(([k, l]) => `<button type="button" class="${dcT === k ? 'on' : ''}" onclick="dcT='${k}';renderDocs()">${l}<small>${cnt(k)}</small></button>`).join('');
+  $('dcType').innerHTML = [['', 'ทั้งหมด'], ['tr', '🚚 ใบเบิกระหว่างคลัง'], ['gr', '📥 รับเข้า'], ['is', '📤 นำสินค้าออก']].map(([k, l]) => `<button type="button" class="${dcT === k ? 'on' : ''}" onclick="dcT='${k}';renderDocs()">${l}<small>${cnt(k)}</small></button>`).join('');
   const wh = $('dcWh').value, st = $('dcSt').value, q = $('dcQ').value.trim().toLowerCase();
   const rows = DOCS.filter(d => (!dcT || d.k === dcT) && (!wh || d.whs.includes(wh)) && (!st || d.st === st) && (!q || JSON.stringify(d.o).toLowerCase().includes(q)));
   const stTag = d => d.st === 'cancelled' ? '<span class="tag">✖ ยกเลิก</span>' : d.k === 'tr' ? `<span class="tag ${TR_ST[d.o.status][0]}">${TR_ST[d.o.status][1]}</span>` : '<span class="tag ok">✓</span>';
@@ -2593,14 +2593,14 @@ function renderHub() {
   const soon = (LOTS() || []).filter(l => l.status === 'active' && l.exp_date && (new Date(l.exp_date) - new Date()) / 864e5 < 180).length;
   $('hubSub').textContent = act.length ? `${act.length} คลัง · ${act.map(w => w.name).join(' · ')}` : '';
   const C = [
-    ['wh', '#2563eb', 'tr', 'ย้ายสินค้า', 'ย้ายของระหว่างคลัง ส่ง-รับ และดูใบย้าย', pend ? pend + ' รอรับ' : ''],
+    ['wh', '#2563eb', 'tr', 'เบิกระหว่างคลัง', 'เบิกสินค้าระหว่างคลัง ส่ง-รับ และดูใบเบิก', pend ? pend + ' รอรับ' : ''],
     ['gr', '#16a34a', 'gr', 'รับสินค้าเข้า', 'บันทึกสินค้าซื้อเข้า ราคาทุน lot วันหมดอายุ', grM ? 'เดือนนี้ ' + grM : ''],
-    ['iss', '#f97316', 'is', 'เบิกใช้ / ตัดจ่าย', 'เบิกไปใช้ ของแถม การตลาด ชำรุด หมดอายุ', isM ? 'เดือนนี้ ' + isM : ''],
+    ['iss', '#f97316', 'is', 'นำสินค้าออก', 'นำออกไปใช้ ของแถม การตลาด ชำรุด หมดอายุ', isM ? 'เดือนนี้ ' + isM : ''],
     ['stock', '#4f46e5', 'st', 'สต็อกคงเหลือ', 'ดูจำนวนแต่ละคลัง แกะกล่อง', out ? out + ' หมด' : ''],
     ['count', '#eab308', 'ct', 'นับสต็อก', 'นับของจริงเทียบในระบบ แล้วปรับให้ตรง', ''],
     ['print', '#0891b2', 'pr', 'พิมพ์สต็อก', 'ใบสรุปสต็อก / ใบนับสต็อก เลือกคลังและวันที่', ''],
     ['stock', '#e11d48', 'ex', 'ใกล้หมดอายุ', 'lot ที่หมดอายุภายใน 6 เดือน', soon ? soon + ' lot' : ''],
-    ['docs', '#64748b', 'dc', 'ประวัติเอกสาร', 'ใบย้าย ใบรับเข้า ใบเบิก ย้อนหลัง พิมพ์ซ้ำได้', ''],
+    ['docs', '#64748b', 'dc', 'ประวัติเอกสาร', 'ใบเบิกระหว่างคลัง ใบรับเข้า ใบนำสินค้าออก ย้อนหลัง พิมพ์ซ้ำได้', ''],
     ['whedit', '#9333ea', 'wh', 'จัดการคลัง', 'เพิ่ม / แก้คลัง ตั้งคลังที่หน้าขายเลือกได้', '']
   ];
   $('hubGrid').innerHTML = C.map(([go_, col, ic, t, d, bd], i) => `<div class="hc" data-i="${i}">${bd ? `<span class="bd">${esc(bd)}</span>` : ''}<div class="ico" style="background:${col}">${svg(ic)}</div><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('');
@@ -3138,9 +3138,9 @@ function navSync(t) {
 document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.onclick = () => go(a.dataset.go));
 $('gWhHead').onclick = () => { if (!WH_TABS.includes(curTab())) go('whhub'); else $('gWh').classList.toggle('closed'); };
 // แถบสลับ คลัง / สต็อก / นับสต็อก ด้านบนของ 3 หน้า (อยู่ในเมนูเดียวกัน)
-WH_TABS.filter(t => t !== 'whhub').forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['whhub', '🏠'], ['wh', '🚚 ย้าย'], ['gr', '📥 รับเข้า'], ['iss', '📤 เบิกใช้'], ['docs', '📜 ประวัติ'], ['stock', '📊 สต็อก'], ['count', '📝 นับ']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
+WH_TABS.filter(t => t !== 'whhub').forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['whhub', '🏠'], ['wh', '🚚 เบิกระหว่างคลัง'], ['gr', '📥 รับเข้า'], ['iss', '📤 นำสินค้าออก'], ['docs', '📜 ประวัติ'], ['stock', '📊 สต็อก'], ['count', '📝 นับ']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
 document.querySelectorAll('.whseg button').forEach(b => b.onclick = () => go(b.dataset.go));
-// ตัวเลขแจ้งเตือน (รออนุมัติ / ใบย้ายค้าง) แสดงในเมนูด้วย
+// ตัวเลขแจ้งเตือน (รออนุมัติ / ใบเบิกระหว่างคลังค้าง) แสดงในเมนูด้วย
 [['pendCnt', 'pendCnt2'], ['trCnt', 'trCnt2']].forEach(([a, b]) => new MutationObserver(() => { $(b).innerHTML = $(a).innerHTML; }).observe($(a), { childList: true, subtree: true, characterData: true }));
 
 const REC_KEY = 'pos_admin_recent';
@@ -3152,12 +3152,12 @@ const scrollTo_ = id => () => { const e = $(id); if (e) e.scrollIntoView({ behav
 function searchIdx() {
   const M = [
     ['t:prod', '🏷️', 'สินค้า', 'รายการสินค้า ราคา รูป', 'เมนู', 'product sku ราคา', () => go('prod')],
-    ['t:wh', '🏬', 'คลัง & ย้ายสินค้า', 'คลังทั้งหมด · ใบย้าย', 'เมนู', 'warehouse transfer โอน', () => go('wh')],
+    ['t:wh', '🏬', 'คลัง & เบิกระหว่างคลัง', 'คลังทั้งหมด · ใบเบิกระหว่างคลัง', 'เมนู', 'warehouse transfer โอน', () => go('wh')],
     ['t:stock', '📊', 'สต็อกคงเหลือ', 'สต็อกแต่ละคลัง · ใกล้หมดอายุ', 'เมนู', 'stock คงเหลือ', () => go('stock')],
-    ['t:whhub', '🏬', 'ระบบจัดการคลังสินค้า', 'ภาพรวม ย้าย รับเข้า เบิกใช้ สต็อก นับ', 'เมนู', 'warehouse คลัง', () => go('whhub')],
+    ['t:whhub', '🏬', 'ระบบจัดการคลังสินค้า', 'ภาพรวม เบิกระหว่างคลัง รับเข้า นำสินค้าออก สต็อก นับ', 'เมนู', 'warehouse คลัง', () => go('whhub')],
     ['t:gr', '📥', 'รับสินค้าเข้า', 'ใบรับสินค้าเข้า (ซื้อเข้า) · ประวัติ', 'เมนู', 'goods receipt รับเข้า ซื้อ', () => go('gr')],
-    ['t:docs', '📜', 'ประวัติเอกสารคลัง', 'ใบย้าย ใบรับเข้า ใบเบิก ย้อนหลัง · พิมพ์ซ้ำ', 'เมนู', 'history ประวัติ ใบย้าย พิมพ์ซ้ำ reprint', () => go('docs')],
-    ['t:iss', '📤', 'เบิกใช้ / ตัดจ่าย', 'เบิกของไปใช้โดยไม่ได้ขาย', 'เมนู', 'issue เบิก ตัดจ่าย', () => go('iss')],
+    ['t:docs', '📜', 'ประวัติเอกสารคลัง', 'ใบเบิกระหว่างคลัง ใบรับเข้า ใบนำสินค้าออก ย้อนหลัง · พิมพ์ซ้ำ', 'เมนู', 'history ประวัติ ใบเบิกระหว่างคลัง พิมพ์ซ้ำ reprint', () => go('docs')],
+    ['t:iss', '📤', 'นำสินค้าออก', 'นำของออกไปใช้โดยไม่ได้ขาย', 'เมนู', 'issue เบิก ตัดจ่าย นำออก', () => go('iss')],
     ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
     ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
     ['t:users', '🧑‍💼', 'พนักงาน', 'ผู้ใช้ สิทธิ์ อนุมัติ', 'เมนู', 'user staff พนักงาน', () => go('users')],
@@ -3169,10 +3169,10 @@ function searchIdx() {
     ['c:pos', '🛒', 'ไปหน้าขาย (POS)', '', 'เมนู', 'pos ขาย หน้าร้าน', () => { location.href = 'index.html'; }],
     ['c:addProd', '➕', 'เพิ่มสินค้าใหม่', 'สินค้า', 'คำสั่ง', 'new product', after('prod', () => editProduct())],
     ['c:pkg', '🎁', 'แพ็กเกจ / เซต', 'สินค้า', 'คำสั่ง', 'package set โปร', after('prod', () => { const b = document.querySelector('#prodSeg button[data-v=pkg]'); b && b.click(); })],
-    ['c:tr', '🚚', 'สร้างใบย้ายสินค้า', 'คลัง', 'คำสั่ง', 'transfer ย้าย', after('wh', scrollTo_('trForm'))],
+    ['c:tr', '🚚', 'สร้างใบเบิกสินค้าระหว่างคลัง', 'คลัง', 'คำสั่ง', 'transfer ย้าย เบิกระหว่างคลัง', after('wh', scrollTo_('trForm'))],
     ['c:addWh', '🏬', 'เพิ่มคลังใหม่', 'คลัง', 'คำสั่ง', 'warehouse', after('wh', () => editWh())],
     ['c:gr', '📥', 'รับสินค้าเข้า (ใบรับเข้า)', 'สต็อก', 'คำสั่ง', 'gr รับเข้า ซื้อ purchase', after('stock', () => openGr())],
-    ['c:is', '📤', 'เบิกใช้ (ใบเบิกใช้)', 'สต็อก', 'คำสั่ง', 'issue เบิก การตลาด marketing', after('stock', () => openIs())],
+    ['c:is', '📤', 'สร้างใบนำสินค้าออก', 'สต็อก', 'คำสั่ง', 'issue เบิก การตลาด marketing', after('stock', () => openIs())],
     ['c:print', '🖨️', 'พิมพ์สต็อก / ใบนับสต็อก', 'เลือกคลัง · วันที่', 'คำสั่ง', 'print stock สรุป', () => { recentAdd('c:print'); openStockSum(); }],
     ['c:addMem', '➕', 'เพิ่มสมาชิกใหม่', 'สมาชิก', 'คำสั่ง', 'member', after('mem', () => openMem(''))],
   ];
@@ -3225,7 +3225,7 @@ function renderHome() {
   const rec = recentGet().map(k => idx[k]).filter(Boolean).slice(0, 6);
   $('hrecent').innerHTML = rec.length ? '<span class="rl">ใช้ล่าสุด:</span>' + rec.map(it => `<span class="chip" data-k="${esc(it.key)}">${it.ic} ${esc(it.t)}</span>`).join('') : '';
   $('hrecent').querySelectorAll('.chip').forEach(c => c.onclick = () => runItem(idx[c.dataset.k]));
-  const Q = [['c:pos', 'ขายหน้าร้าน'], ['t:whhub', 'ย้าย/รับเข้า/เบิก'], ['c:print', 'เลือกคลังได้'], ['t:count', 'นับของจริง'], ['c:tr', 'ระหว่างคลัง'], ['t:mem', 'ลูกค้า แต้ม']];
+  const Q = [['c:pos', 'ขายหน้าร้าน'], ['t:whhub', 'เบิก/รับเข้า/นำออก'], ['c:print', 'เลือกคลังได้'], ['t:count', 'นับของจริง'], ['c:tr', 'ระหว่างคลัง'], ['t:mem', 'ลูกค้า แต้ม']];
   $('hquick').innerHTML = Q.map(([k, d]) => idx[k] ? `<div class="qc" data-k="${k}"><span class="ic">${idx[k].ic}</span>${esc(idx[k].t)}<small>${esc(d)}</small></div>` : '').join('');
   $('hquick').querySelectorAll('.qc').forEach(c => c.onclick = () => runItem(idx[c.dataset.k]));
   drawRes();
