@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.114'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.115'; // ตั้งโดย tools/release.py
 const SESSION_DAYS = 30;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -1734,8 +1734,8 @@ function saveWarehouse_(p, user) {
       if (!old) throw new Error('ไม่พบคลัง');
       if (!active && bool_(old.active)) {
         const left = Object.keys(stockMap_()[id] || {}).length;
-        if (left) throw new Error('ยังมีสินค้าในคลังนี้ ' + left + ' รายการ ย้ายออกให้หมดก่อนปิดคลัง');
-        if (readTable_('Transfers').some(function (t) { return str_(t.status) === 'sent' && (str_(t.from_wh) === id || str_(t.to_wh) === id); })) throw new Error('มีใบย้ายที่ยังไม่รับของของคลังนี้');
+        if (left) throw new Error('ยังมีสินค้าในคลังนี้ ' + left + ' รายการ นำออกหรือเบิกไปคลังอื่นให้หมดก่อนปิดคลัง');
+        if (readTable_('Transfers').some(function (t) { return str_(t.status) === 'sent' && (str_(t.from_wh) === id || str_(t.to_wh) === id); })) throw new Error('มีใบเบิกระหว่างคลังที่ยังไม่รับของของคลังนี้');
       }
       const obj = { name: name, type: type, note: str_(p.note), active: active, sort: p.sort === undefined ? old.sort : num_(p.sort) };
       // เปิด/ปิด "ให้หน้าขายเลือกคลังนี้" — มาสเตอร์เท่านั้น
@@ -2151,7 +2151,7 @@ function logWhChange_(p, user) {
 
 /* ---------------- สรุปสต็อก ณ วันที่เลือก ----------------
  * สต็อกตอนนี้ (ชีต Stock) ย้อนรายการที่เกิด "หลังสิ้นวันที่เลือก" กลับ:
- *   StockIn (รับเข้า/เบิกใช้/ย้าย/นับ/ปรับ/แกะกล่อง/คืนสต็อกตอนยกเลิกบิล) และ SaleItems ของบิลขาย (รวมบิลที่ยกเลิก — การคืนอยู่ใน StockIn แล้ว)
+ *   StockIn (รับเข้า/นำสินค้าออก/ย้าย/นับ/ปรับ/แกะกล่อง/คืนสต็อกตอนยกเลิกบิล) และ SaleItems ของบิลขาย (รวมบิลที่ยกเลิก — การคืนอยู่ใน StockIn แล้ว)
  *   แถวเก่าก่อนมีหลายคลัง (warehouse_id ว่าง) = คลังแรกที่ระบบสร้าง */
 function stockSummary_(p) {
   const date = dateStr_(p.date) || today_();
@@ -2706,7 +2706,7 @@ function applyMemberSale_(r, bill, user, sign, reason) {
   return bal;
 }
 
-/* ---------------- Issues (ใบเบิกใช้ / ตัดจ่ายสินค้า) ----------------
+/* ---------------- Issues (ใบนำสินค้าออก) ----------------
  * เบิกของออกจากคลังไปใช้โดยไม่ได้ขาย: การตลาด ของแถม ใช้ภายใน ชำรุด/หมดอายุ → หักสต็อก + มูลค่าตามต้นทุน */
 const ISSUE_PURPOSES = ['การตลาด', 'ของแถม / ของรางวัล', 'ใช้ภายใน', 'ชำรุด / หมดอายุ', 'อื่นๆ'];
 function cleanIssue_(r) {
@@ -2748,17 +2748,17 @@ function createIssue_(p, user) {
     const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
     appendRows_('StockIn', items.map(function (o, i) {
       return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: str_(p.campaign), item_id: o.item_id, qty: -o.qty,
-        note: 'เบิกใช้ ' + isId + ' · ' + purpose + (p.campaign ? ' · ' + str_(p.campaign) : '') + (o.lot_no ? ' · Lot ' + o.lot_no : ''), staff: user.display_name, warehouse_id: wh, ref: isId };
+        note: 'นำสินค้าออก ' + isId + ' · ' + purpose + (p.campaign ? ' · ' + str_(p.campaign) : '') + (o.lot_no ? ' · Lot ' + o.lot_no : ''), staff: user.display_name, warehouse_id: wh, ref: isId };
     }));
     const rec = { issue_id: isId, created_at: when, doc_date: dateStr_(p.doc_date) || today_(), warehouse_id: wh, purpose: purpose, campaign: str_(p.campaign), requester: str_(p.requester) || user.display_name,
       approver: str_(p.approver), total_cost: totalCost, note: str_(p.note), status: 'issued', created_by: user.display_name, items_json: JSON.stringify(items) };
     appendRow_('Issues', rec);
-    log_(user, 'เบิกใช้', 'ใบเบิก', isId, purpose + (rec.campaign ? ' · ' + rec.campaign : ''), 'จาก' + whName_(wh) + ' · ' +
+    log_(user, 'นำสินค้าออก', 'ใบนำสินค้าออก', isId, purpose + (rec.campaign ? ' · ' + rec.campaign : ''), 'จาก' + whName_(wh) + ' · ' +
       items.map(function (o) { return o.name + ' -' + o.qty; }).join(', ') + ' · มูลค่าทุน ' + totalCost + ' บาท' + (short.length ? ' · เบิกเกินสต็อก' : ''));
     return { issue: cleanIssue_(rec), auto_hidden: autoHidden };
   });
 }
-/** ประวัติเอกสารคลัง (ใบย้าย · ใบรับเข้า · ใบเบิกใช้) ตามช่วงวันที่ — { from, to } (YYYY-MM-DD) ไม่จำกัดจำนวน */
+/** ประวัติเอกสารคลัง (ใบเบิกระหว่างคลัง · ใบรับเข้า · ใบนำสินค้าออก) ตามช่วงวันที่ — { from, to } (YYYY-MM-DD) ไม่จำกัดจำนวน */
 function docHistory_(p) {
   const from = str_(p.from) || '0000', to = str_(p.to) || '9999';
   const inR = function (d) { d = String(d || '').slice(0, 10); return d >= from && d <= to; };
@@ -2775,7 +2775,7 @@ function listIssues_() {
   rows.forEach(function (r) { const c = str_(r.campaign); if (c) camp[c] = true; });
   return { issues: rows.slice(-80).reverse().map(cleanIssue_), purposes: ISSUE_PURPOSES, campaigns: Object.keys(camp).sort() };
 }
-/** ยกเลิกใบเบิกใช้ (ลงผิด) — คืนสต็อกเข้าคลังเดิม: { issue_id, reason } */
+/** ยกเลิกใบนำสินค้าออก (ลงผิด) — คืนสต็อกเข้าคลังเดิม: { issue_id, reason } */
 function cancelIssue_(p, user) {
   const reason = str_(p.reason);
   if (!reason) throw new Error('กรุณาใส่เหตุผลที่ยกเลิก');
@@ -3084,7 +3084,7 @@ function saveShop_(p, user) {
   });
 }
 
-/* ---------------- Transfers (ใบย้ายสินค้า) ---------------- */
+/* ---------------- Transfers (ใบเบิกสินค้าระหว่างคลัง) ---------------- */
 
 function cleanTransfer_(r, whs) {
   let items = [];
@@ -3098,18 +3098,18 @@ function cleanTransfer_(r, whs) {
   };
 }
 
-/** สร้างใบย้าย + ตัดสต็อกต้นทางทันที (สถานะ "กำลังส่ง"): { from_wh, to_wh, items: [{item_id, qty}], note, doc_date } */
+/** สร้างใบเบิกระหว่างคลัง + ตัดสต็อกต้นทางทันที (สถานะ "กำลังส่ง"): { from_wh, to_wh, items: [{item_id, qty}], note, doc_date } */
 function createTransfer_(p, user) {
   const from = validWh_(p.from_wh), to = validWh_(p.to_wh);
   if (from === to) throw new Error('คลังต้นทางกับปลายทางต้องไม่ใช่คลังเดียวกัน');
   const want = {};
   (p.items || []).forEach(function (x) { const id = str_(x && x.item_id), q = Math.round(num_(x && x.qty)); if (id && q > 0) want[id] = (want[id] || 0) + q; });
   const ids = Object.keys(want);
-  if (!ids.length) throw new Error('ใบย้ายต้องมีอย่างน้อย 1 รายการ');
+  if (!ids.length) throw new Error('ใบเบิกระหว่างคลังต้องมีอย่างน้อย 1 รายการ');
   return withLock_(function () {
     const idx = stockIndex_(from);
     const short = ids.filter(function (id) { return idx[id] && whQty_(idx, from, id) < want[id]; });
-    if (short.length && !p.allow_negative) throw new Error('สต็อกต้นทางไม่พอ: ' + short.map(function (id) { return idx[id].name + ' (มี ' + whQty_(idx, from, id) + ' จะย้าย ' + want[id] + ')'; }).join(', '));
+    if (short.length && !p.allow_negative) throw new Error('สต็อกต้นทางไม่พอ: ' + short.map(function (id) { return idx[id].name + ' (มี ' + whQty_(idx, from, id) + ' จะเบิก ' + want[id] + ')'; }).join(', '));
     const tid = nextId_(readTable_('Transfers'), 'transfer_id', 'TR', 4);
     const when = now_();
     const items = ids.map(function (id) {
@@ -3122,11 +3122,11 @@ function createTransfer_(p, user) {
     flushStock_(idx, user);
     const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
     appendRows_('StockIn', items.map(function (o, i) {
-      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: -o.qty_sent, note: 'ย้ายไป ' + whName_(to) + ' (' + tid + ')', staff: user.display_name, warehouse_id: from, ref: tid };
+      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: -o.qty_sent, note: 'เบิกไป ' + whName_(to) + ' (' + tid + ')', staff: user.display_name, warehouse_id: from, ref: tid };
     }));
     const rec = { transfer_id: tid, created_at: when, doc_date: str_(p.doc_date) || today_(), from_wh: from, to_wh: to, status: 'sent', note: str_(p.note), created_by: user.display_name, items_json: JSON.stringify(items) };
     appendRow_('Transfers', rec);
-    log_(user, 'ย้ายสินค้า', 'ใบย้าย', tid, whName_(from) + ' → ' + whName_(to), 'ส่งแล้ว รอปลายทางยืนยันรับ · ' + items.map(function (o) { return o.name + ' ×' + o.qty_sent; }).join(', '));
+    log_(user, 'เบิกระหว่างคลัง', 'ใบเบิกระหว่างคลัง', tid, whName_(from) + ' → ' + whName_(to), 'ส่งแล้ว รอปลายทางยืนยันรับ · ' + items.map(function (o) { return o.name + ' ×' + o.qty_sent; }).join(', '));
     return { transfer: cleanTransfer_(rec, loadWarehouses_()) };
   });
 }
@@ -3135,8 +3135,8 @@ function createTransfer_(p, user) {
 function receiveTransfer_(p, user) {
   return withLock_(function () {
     const r = readTable_('Transfers').filter(function (x) { return str_(x.transfer_id) === str_(p.transfer_id); })[0];
-    if (!r) throw new Error('ไม่พบใบย้าย');
-    if (str_(r.status) !== 'sent') throw new Error('ใบย้ายนี้' + (str_(r.status) === 'received' ? 'รับของไปแล้ว' : 'ถูกยกเลิกแล้ว'));
+    if (!r) throw new Error('ไม่พบใบเบิกระหว่างคลัง');
+    if (str_(r.status) !== 'sent') throw new Error('ใบเบิกระหว่างคลังนี้' + (str_(r.status) === 'received' ? 'รับของไปแล้ว' : 'ถูกยกเลิกแล้ว'));
     const t = cleanTransfer_(r, loadWarehouses_());
     const got = {};
     (p.items || []).forEach(function (x) { if (x && str_(x.item_id)) got[str_(x.item_id)] = x.qty_recv; });
@@ -3158,20 +3158,20 @@ function receiveTransfer_(p, user) {
     }));
     const patch = { status: 'received', received_at: when, received_by: user.display_name, receive_note: str_(p.note), items_json: JSON.stringify(t.items) };
     updateRow_('Transfers', r._row, patch);
-    log_(user, 'รับสินค้า', 'ใบย้าย', t.transfer_id, t.from_name + ' → ' + t.to_name, 'รับครบ ' + (t.items.length - lost.length) + ' รายการ' +
+    log_(user, 'รับสินค้า', 'ใบเบิกระหว่างคลัง', t.transfer_id, t.from_name + ' → ' + t.to_name, 'รับครบ ' + (t.items.length - lost.length) + ' รายการ' +
       (lost.length ? ' · ขาดระหว่างทาง: ' + lost.map(function (o) { return o.name + ' ' + (o.qty_sent - o.qty_recv); }).join(', ') : '') + (p.note ? ' · ' + str_(p.note) : ''));
     return { transfer: cleanTransfer_(Object.assign({}, r, patch), loadWarehouses_()) };
   });
 }
 
-/** ยกเลิกใบย้ายที่ยังไม่รับ — คืนสต็อกให้ต้นทาง: { transfer_id, reason } */
+/** ยกเลิกใบเบิกระหว่างคลังที่ยังไม่รับ — คืนสต็อกให้ต้นทาง: { transfer_id, reason } */
 function cancelTransfer_(p, user) {
   const reason = str_(p.reason);
   if (!reason) throw new Error('กรุณาใส่เหตุผลที่ยกเลิก');
   return withLock_(function () {
     const r = readTable_('Transfers').filter(function (x) { return str_(x.transfer_id) === str_(p.transfer_id); })[0];
-    if (!r) throw new Error('ไม่พบใบย้าย');
-    if (str_(r.status) !== 'sent') throw new Error('ยกเลิกได้เฉพาะใบย้ายที่ยังไม่รับของ');
+    if (!r) throw new Error('ไม่พบใบเบิกระหว่างคลัง');
+    if (str_(r.status) !== 'sent') throw new Error('ยกเลิกได้เฉพาะใบเบิกระหว่างคลังที่ยังไม่รับของ');
     const t = cleanTransfer_(r, loadWarehouses_());
     const idx = stockIndex_(t.from_wh);
     t.items.forEach(function (o) { if (idx[o.item_id]) changeStock_(idx, o.item_id, o.qty_sent, t.from_wh); });
@@ -3179,11 +3179,11 @@ function cancelTransfer_(p, user) {
     const when = now_();
     const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
     appendRows_('StockIn', t.items.map(function (o, i) {
-      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: o.qty_sent, note: 'ยกเลิกใบย้าย ' + t.transfer_id + ' คืนต้นทาง · ' + reason, staff: user.display_name, warehouse_id: t.from_wh, ref: t.transfer_id };
+      return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: o.item_id, qty: o.qty_sent, note: 'ยกเลิกใบเบิกระหว่างคลัง ' + t.transfer_id + ' คืนต้นทาง · ' + reason, staff: user.display_name, warehouse_id: t.from_wh, ref: t.transfer_id };
     }));
     const patch = { status: 'cancelled', cancelled_at: when, cancelled_by: user.display_name, cancel_reason: reason };
     updateRow_('Transfers', r._row, patch);
-    log_(user, 'ยกเลิก', 'ใบย้าย', t.transfer_id, t.from_name + ' → ' + t.to_name, 'คืนสต็อกให้' + t.from_name + ' · ' + reason);
+    log_(user, 'ยกเลิก', 'ใบเบิกระหว่างคลัง', t.transfer_id, t.from_name + ' → ' + t.to_name, 'คืนสต็อกให้' + t.from_name + ' · ' + reason);
     return { transfer: cleanTransfer_(Object.assign({}, r, patch), loadWarehouses_()) };
   });
 }
