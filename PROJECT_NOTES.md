@@ -298,3 +298,10 @@
 - session เดิม (30 วัน) ตอนอัปเดต: ตัดเหลือตามสิทธิ์นับจากคำขอแรก ไม่ล็อกทันที · pruneSessions_ ลบแถวหมดอายุทุก ~6 ชม. ตอน login
 - หน้าเว็บ (api.js Idle): นับจากการแตะ/พิมพ์ (pos_last_act ใช้ร่วมทุกแท็บ) · เตือน 1 นาทีก่อนล็อก · ใช้งานอยู่แต่ไม่ได้เรียกเซิร์ฟเวอร์ > 2 นาที → `ping` · ระหว่างล็อก POS.call รอปลดล็อกก่อนส่ง · ล็อก/ปลดล็อกตามกันทุกแท็บ (pos_locked) · รีเฟรชหน้าไม่หลุดล็อก · ไม่มีเน็ต = ยังไม่ล็อก (ขายออฟไลน์ต่อได้)
 - หลังบ้าน → พนักงาน: 🚪 บังคับออกจากระบบ (`forceLogout`, แอดมินทำกับมาสเตอร์ไม่ได้) · รีเซ็ต PIN = ออกทุกเครื่อง · Logs action "ปลดล็อก"
+
+## ใบปรับยอดสต็อก ADJ (v1.118) — มาสเตอร์เท่านั้น
+- หลังบ้าน → คลัง → 🛠️ ปรับยอด (แท็บ `adj`, canTab = isMaster) · ทีละคลัง: ช่อง ยอดใหม่ / Lot / EXP ต่อสินค้า (ว่าง = ไม่เปลี่ยน) · draft ในเครื่อง `pos_adj_draft_<wh>` · ตรวจสอบก่อนบันทึก (ต้องมีเหตุผล) → PDF StockCountDoc.renderAdjust
+- lot ที่แก้ = lot ปัจจุบัน (หมดอายุเร็วสุด) · เปลี่ยนแค่ EXP หรือใส่เลขให้ lot ที่ไม่มีเลข = แก้ lot เดิม (ส่ง lot_id) · เปลี่ยนเลข lot = lot ใหม่ (เซิร์ฟเวอร์ใช้ lot เลขเดียวกันที่มีอยู่ถ้ามี) · ติ๊ก close_other_lots = lot อื่นของสินค้านั้น → done
+- ไฟล์แม่แบบ CSV (UTF-8 + BOM): แถวแรก `คลัง,<wh>,<ชื่อ>` แล้วหัวตาราง รหัส(item_id)/SKU/สินค้า/หมวด/หน่วย/ยอดในระบบ/ยอดใหม่/Lot/EXP · นำเข้า: จับคู่ด้วยรหัส แล้ว SKU · อ่าน UTF-8 ไม่ได้ → windows-874 · EXP รับ YYYY-MM-DD, D/M/YYYY, พ.ศ., เลขวันของ Excel · แถวผิดข้ามและแจ้ง
+- เซิร์ฟเวอร์ (MASTER_ACTIONS): createAdjust (ตั้งเป็นยอดใหม่: delta = qty − ยอดคลังตอนนี้ · system_qty ไม่ตรง → `STALE:` ส่ง force ยืนยัน) · cancelAdjust (คืน −delta + lot ก่อนปรับ: edit → ค่าเดิม, new → done, closed → active · ติดลบ → `NEG:` ส่ง force) · listAdjusts (60 ใบล่าสุด)
+- ชีต Adjusts (ADJ####, items_json: before/after/delta, lot {action edit|new, before, after}, closed[]) · StockIn ref=ADJ#### · Lots.source=ADJ#### · Logs action "ปรับยอด" · setup cache n22 · checkExp_ ตรวจวันที่จริง
