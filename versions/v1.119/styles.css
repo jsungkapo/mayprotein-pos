@@ -56,3 +56,17 @@ td.n,th.n{text-align:right}
 .login-msg{font-size:13px;margin-top:10px;min-height:18px;text-align:center}
 .login-msg.err{color:var(--bad)}.login-msg.ok{color:var(--ok)}
 .login-foot{text-align:center;margin-top:18px;font-size:12px;color:var(--muted)}
+/* ล็อกหน้าจออัตโนมัติ (api.js Idle / showLock) */
+#lockScreen{position:fixed;inset:0;z-index:10000;background:rgba(245,245,247,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.lock-box{width:100%;max-width:340px;background:#fff;border-radius:18px;box-shadow:0 10px 40px #0002;padding:26px 22px;text-align:center}
+.lock-ic{font-size:40px;line-height:1}
+.lock-box h2{font-size:20px;margin:8px 0 4px}
+.lock-why{font-size:13px;color:var(--muted)}
+.lock-who{margin:16px 0 12px;display:flex;flex-direction:column;gap:2px}
+.lock-who b{font-size:17px}.lock-who small{color:var(--muted);font-size:12px}
+.lock-box input{text-align:center;font-size:22px;letter-spacing:8px}
+.lock-box .btn{width:100%;margin-top:10px}
+.lock-note{font-size:12px;color:var(--muted);margin-top:4px}
+.lock-box a{display:inline-block;margin-top:14px;font-size:13px;cursor:pointer}
+.idle-warn{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9998;background:#222;color:#fff;border-radius:12px;padding:8px 10px 8px 14px;font-size:14px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 16px #0004;white-space:nowrap}
+.idle-warn b{font-variant-numeric:tabular-nums}

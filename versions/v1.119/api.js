@@ -8,6 +8,8 @@
 
   const ERR = {
     unauthorized: 'กรุณาเข้าสู่ระบบใหม่',
+    session_idle: 'ไม่ได้ใช้งานนานเกินกำหนด กรุณาใส่ PIN',
+    session_expired: 'ครบเวลาเข้าสู่ระบบ กรุณาใส่ PIN',
     forbidden: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
     NO_API: 'ยังไม่ได้ตั้งค่า URL ของเซิร์ฟเวอร์',
     NETWORK: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือ URL ของเซิร์ฟเวอร์'
@@ -23,12 +25,16 @@
     isMaster() { const u = this.user(); return !!u && u.role === 'master'; },
     roleLabel(r) { return { master: 'มาสเตอร์', admin: 'แอดมิน', seller: 'พนักงานขาย' }[r] || r; },
     saveSession(token, user) { LS.set('pos_token', token); LS.set('pos_user', JSON.stringify(user)); },
-    clearSession() { LS.del('pos_token'); LS.del('pos_user'); LS.del('pos_admin_cache'); },
+    clearSession() { ['pos_token', 'pos_user', 'pos_admin_cache', 'pos_locked', 'pos_sess_exp', 'pos_sess_pos', 'pos_sess_admin'].forEach(k => LS.del(k)); },
+    ctx: /admin\.html$/.test(location.pathname) ? 'admin' : 'pos', // หน้าขาย / หลังบ้าน (เวลาล็อกหน้าจอต่างกัน)
+    _lockP: null, _lastCall: 0,
     pref(k, v) { if (v === undefined) return LS.get('pos_pref_' + k); LS.set('pos_pref_' + k, v); },
 
     /** opts.timeout = มิลลิวินาที (ไม่ใส่ = ไม่จำกัด) · error ที่เกิดจากเน็ตจะมี e.network = true */
     async call(action, payload, opts) {
       opts = opts || {};
+      // หน้าจอล็อกอยู่ → รอปลดล็อกก่อนค่อยส่ง (ไม่ใช้ token เก่าที่หมดเวลาแล้ว)
+      if (this._lockP && !opts.noLock && action !== 'login' && action !== 'register') await this._lockP;
       const url = this.apiUrl();
       if (!url) throw new Error(ERR.NO_API);
       const netErr = () => { const e = new Error(ERR.NETWORK); e.network = true; return e; };
@@ -40,7 +46,7 @@
         res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, payload: payload || {}, token: this.token() }),
+          body: JSON.stringify({ action, payload: payload || {}, token: this.token(), ctx: this.ctx }),
           signal: ctrl ? ctrl.signal : undefined
         });
       } catch (e) { clearTimeout(timer); throw netErr(); }
@@ -48,16 +54,43 @@
       try { j = await res.json(); } catch (e) { clearTimeout(timer); throw netErr(); }
       clearTimeout(timer);
       if (!j.ok) {
+        // ไม่ได้ใช้งานนาน / ครบเวลา → ล็อกหน้าจอ ใส่ PIN แล้วส่งคำขอเดิมอีกครั้ง (ตะกร้า/งานที่ทำค้างไม่หาย)
+        if ((j.error === 'session_idle' || j.error === 'session_expired') && !opts.noLock && !opts._retry && this.user()) {
+          await this.lock(j.error === 'session_expired' ? 'expired' : 'idle');
+          return this.call(action, payload, Object.assign({}, opts, { _retry: true }));
+        }
         if (j.error === 'unauthorized') { this.clearSession(); setTimeout(() => location.reload(), 1200); }
         throw new Error(ERR[j.error] || j.error || 'เกิดข้อผิดพลาด');
       }
+      this._lastCall = Date.now();
+      if (j.session && j.session.ctx) { LS.set('pos_sess_' + j.session.ctx, JSON.stringify(j.session)); LS.set('pos_sess_exp', String(j.session.expires_at || '')); }
       return j;
     },
 
     async logout() {
-      try { await this.call('logout'); } catch (e) {}
+      try { await this.call('logout', {}, { noLock: true, timeout: 8000 }); } catch (e) {}
       this.clearSession();
       location.reload();
+    },
+
+    /** ล็อกหน้าจอ: reason = idle (ไม่ได้ใช้งาน) | expired (ครบเวลาเข้าสู่ระบบ) · คืน Promise ที่จบเมื่อปลดล็อกด้วย PIN */
+    lock(reason) {
+      if (this._lockP) return this._lockP;
+      const u = this.user();
+      if (!u) { location.reload(); return new Promise(() => {}); }
+      reason = reason === 'expired' ? 'expired' : 'idle';
+      LS.set('pos_locked', reason);
+      Idle.hideWarn();
+      this._lockP = new Promise(res => { this._lockRes = res; });
+      showLock(u, reason);
+      return this._lockP;
+    },
+    _unlocked() {
+      LS.del('pos_locked');
+      LS.set('pos_last_act', String(Date.now()));
+      const el = document.getElementById('lockScreen'); if (el) el.remove();
+      const r = this._lockRes; this._lockP = null; this._lockRes = null;
+      if (r) r();
     },
 
     toast(msg, isErr) {
@@ -81,6 +114,7 @@
       const u = this.user();
       if (u && this.token()) {
         if (opts.adminOnly && !adminRole(u.role)) { showLogin('หน้านี้สำหรับแอดมินเท่านั้น', true); return; }
+        Idle.start();
         onReady(u);
         this.call('me').then(r => {
           this.saveSession(this.token(), r.user);
@@ -142,7 +176,9 @@
               const r = await POS.call('login', { username, pin });
               if (opts.adminOnly && !adminRole(r.user.role)) throw new Error('หน้านี้สำหรับแอดมินเท่านั้น');
               POS.saveSession(r.token, r.user);
+              LS.del('pos_locked'); LS.set('pos_last_act', String(Date.now()));
               el.classList.remove('on');
+              Idle.start();
               onReady(r.user);
             } catch (e) {
               m.className = 'login-msg err'; m.textContent = e.message;
@@ -527,6 +563,113 @@
   };
 
   window.POS = POS;
+
+  /* ---------- ล็อกหน้าจออัตโนมัติ ----------
+   * นับเวลาไม่ได้ใช้งานจากการแตะ/พิมพ์ (ใช้ร่วมกันทุกแท็บใน localStorage pos_last_act)
+   * เวลา idle / หมดอายุ มาจากเซิร์ฟเวอร์ (sessionPolicy_) แนบมากับทุกคำตอบ — ตั้งได้ที่หลังบ้าน → ตั้งค่า (มาสเตอร์)
+   * ไม่มีเน็ต → ยังไม่ล็อก (ขายออฟไลน์ต่อได้) แล้วล็อกเมื่อเน็ตกลับมาถ้ายังเกินเวลา */
+  const Idle = {
+    started: false, lastW: 0, pinging: false, timer: null,
+    limitMs() {
+      let s = null; try { s = JSON.parse(LS.get('pos_sess_' + POS.ctx) || 'null'); } catch (e) {}
+      return s && s.idle_min > 0 ? s.idle_min * 60000 : Infinity; // 0 / ไม่รู้ = ปิดล็อก (ตั้งค่า → 🔒)
+    },
+    start() {
+      if (this.started) return; this.started = true;
+      if (!LS.get('pos_last_act')) LS.set('pos_last_act', String(Date.now()));
+      const act = () => this.act();
+      ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, act, { capture: true, passive: true }));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
+      window.addEventListener('online', () => this.check());
+      // แท็บอื่นล็อก / ปลดล็อก → ตามกัน (ชื่อคีย์อาจมี prefix ของเวอร์ชันทดสอบ)
+      window.addEventListener('storage', e => {
+        if (!e.key || !/pos_locked$/.test(e.key)) return;
+        if (e.newValue && !POS._lockP) POS.lock(e.newValue);
+        else if (!e.newValue && POS._lockP) POS._unlocked();
+      });
+      this.timer = setInterval(() => this.check(), 1000);
+      if (LS.get('pos_locked')) {
+        POS.lock(LS.get('pos_locked'));
+        // ค้างล็อกจากก่อนหน้า แต่ตอนนี้ปิดระบบล็อกแล้ว + token ยังใช้ได้ → ปลดให้เอง
+        POS.call('ping', {}, { noLock: true, timeout: 15000 }).then(() => { if (!isFinite(this.limitMs()) && POS._lockP) POS._unlocked(); }).catch(() => {});
+      } else this.check();
+    },
+    act() {
+      if (POS._lockP || !POS.token()) return;
+      const n = Date.now();
+      if (n - this.lastW > 5000) { LS.set('pos_last_act', String(n)); this.lastW = n; }
+      this.hideWarn();
+      // ใช้งานอยู่แต่ไม่ได้คุยกับเซิร์ฟเวอร์ > 2 นาที → ping ให้เซิร์ฟเวอร์รู้ว่ายังใช้อยู่
+      if (n - POS._lastCall > 120000 && navigator.onLine !== false && !this.pinging) {
+        this.pinging = true; POS._lastCall = n;
+        POS.call('ping', {}, { timeout: 15000 }).catch(() => {}).then(() => { this.pinging = false; });
+      }
+    },
+    check() {
+      if (POS._lockP || !POS.token()) return;
+      const now = Date.now(), offline = navigator.onLine === false;
+      const exp = +LS.get('pos_sess_exp') || 0;
+      if (exp && now >= exp && !offline) { POS.lock('expired'); return; }
+      const lim = this.limitMs(), left = (+LS.get('pos_last_act') || now) + lim - now;
+      if (left <= 0) { this.hideWarn(); if (!offline) POS.lock('idle'); return; }
+      if (left <= Math.min(60000, lim / 2)) this.showWarn(left); else this.hideWarn();
+    },
+    showWarn(left) {
+      let d = document.getElementById('idleWarn');
+      if (!d) {
+        d = document.createElement('div'); d.id = 'idleWarn'; d.className = 'idle-warn';
+        d.innerHTML = '⏳ ไม่ได้ใช้งาน — จะล็อกหน้าจอใน <b></b> <button class="btn sm" type="button">ใช้งานต่อ</button>';
+        document.body.appendChild(d);
+      }
+      const sec = Math.ceil(left / 1000);
+      d.querySelector('b').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    },
+    hideWarn() { const d = document.getElementById('idleWarn'); if (d) d.remove(); }
+  };
+
+  function fmtMin(m) { m = +m || 0; return m >= 60 && m % 60 === 0 ? (m / 60) + ' ชั่วโมง' : m + ' นาที'; }
+  function showLock(u, reason) {
+    let el = document.getElementById('lockScreen');
+    if (el) el.remove();
+    el = document.createElement('div'); el.id = 'lockScreen';
+    const lim = Idle.limitMs();
+    const why = reason === 'expired' ? 'ครบเวลาเข้าสู่ระบบแล้ว' : isFinite(lim) ? 'ไม่ได้ใช้งานเกิน ' + fmtMin(lim / 60000) : 'ไม่ได้ใช้งานนานเกินกำหนด';
+    el.innerHTML = `<div class="lock-box">
+      <div class="lock-ic">🔒</div>
+      <h2>ล็อกหน้าจอแล้ว</h2>
+      <div class="lock-why">${POS.esc(why)} — ใส่ PIN เพื่อใช้งานต่อ</div>
+      <div class="lock-who"><b>${POS.esc(u.display_name)}</b><small>@${POS.esc(u.username || '')} · ${POS.esc(POS.roleLabel(u.role))}</small></div>
+      <form id="lkF" autocomplete="on">
+        <input type="text" autocomplete="username" value="${POS.esc(u.username || '')}" style="display:none" readonly>
+        <input id="lkPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="PIN" required>
+        <button class="btn" id="lkBtn">ปลดล็อก</button>
+      </form>
+      <div class="login-msg err" id="lkMsg"></div>
+      <div class="lock-note">งานที่ทำค้างไว้ (เช่น ตะกร้าสินค้า) ยังอยู่ครบ</div>
+      <a id="lkOther">เข้าสู่ระบบด้วยบัญชีอื่น</a>
+    </div>`;
+    document.body.appendChild(el);
+    const pin = el.querySelector('#lkPin');
+    setTimeout(() => { try { pin.focus(); } catch (e) {} }, 50);
+    el.querySelector('#lkF').onsubmit = async ev => {
+      ev.preventDefault();
+      const btn = el.querySelector('#lkBtn'), m = el.querySelector('#lkMsg');
+      m.textContent = ''; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+      try {
+        const r = await POS.call('login', { username: u.username, pin: pin.value.trim(), unlock: reason }, { noLock: true, timeout: 30000 });
+        POS.saveSession(r.token, r.user);
+        if (r.user.role !== u.role) { location.reload(); return; } // สิทธิ์เปลี่ยน → โหลดเมนูใหม่
+        POS._unlocked();
+      } catch (e) {
+        m.textContent = e.network ? 'ไม่มีอินเทอร์เน็ต — ต่อเน็ตแล้วลองอีกครั้ง' : e.message;
+        btn.disabled = false; btn.textContent = 'ปลดล็อก'; pin.value = ''; pin.focus();
+      }
+    };
+    el.querySelector('#lkOther').onclick = () => {
+      if (!confirm('ออกจากระบบแล้วเข้าด้วยบัญชีอื่น?\nงานที่ทำค้างไว้ในหน้านี้จะหายไป')) return;
+      POS.clearSession(); location.reload();
+    };
+  }
 
   // ปลุกเซิร์ฟเวอร์ตั้งแต่เปิดหน้า (Apps Script ที่ไม่ได้ใช้สักพักจะตื่นช้า)
   try { const u = POS.apiUrl(); if (u) fetch(u, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}
