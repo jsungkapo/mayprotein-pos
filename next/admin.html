@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.116">
+<link rel="stylesheet" href="styles.css?v=1.117">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -569,15 +569,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.116"></script>
+<script src="version.js?v=1.117"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.116"></script>
-<script src="api.js?v=1.116"></script>
-<script src="requisition.js?v=1.116"></script>
-<script src="report.js?v=1.116"></script>
-<script src="reportdash.js?v=1.116"></script>
-<script src="stockcount.js?v=1.116"></script>
-<script src="receipt.js?v=1.116"></script>
+<script src="config.js?v=1.117"></script>
+<script src="api.js?v=1.117"></script>
+<script src="requisition.js?v=1.117"></script>
+<script src="report.js?v=1.117"></script>
+<script src="reportdash.js?v=1.117"></script>
+<script src="stockcount.js?v=1.117"></script>
+<script src="receipt.js?v=1.117"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2901,6 +2901,7 @@ function renderUsers() {
         ${u.status === 'disabled' ? `<button class="btn sm line" data-st="${u.user_id}" data-v="active">เปิดบัญชี</button>` : ''}
         <button class="btn sm line" data-info="${u.user_id}">✏️ ชื่อ-สกุล / เบอร์</button>
         <button class="btn sm g" data-pin="${u.user_id}">รีเซ็ต PIN</button>
+        ${u.status === 'active' && !self ? `<button class="btn sm line" data-kick="${u.user_id}">🚪 บังคับออกจากระบบ</button>` : ''}
       </div></div>`;
   }).join('') || '<div class="empty">ยังไม่มีพนักงาน</div>';
   const upd = async (payload, okMsg) => { try { await POS.call('updateUser', payload); POS.toast(okMsg); load(); } catch (e) { POS.toast(e.message, true); renderUsers(); } };
@@ -2928,7 +2929,15 @@ function renderUsers() {
       catch (e) { POS.toast(e.message, true); busy(bb, false, 'บันทึก'); }
     };
   });
-  $('userList').querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const pin = prompt('ตั้ง PIN ใหม่ (ตัวเลข 4–6 หลัก)'); if (pin) upd({ user_id: b.dataset.pin, pin: pin.trim() }, 'ตั้ง PIN ใหม่แล้ว'); });
+  $('userList').querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const pin = prompt('ตั้ง PIN ใหม่ (ตัวเลข 4–6 หลัก)\nพนักงานคนนี้จะถูกออกจากระบบทุกเครื่อง'); if (pin) upd({ user_id: b.dataset.pin, pin: pin.trim() }, 'ตั้ง PIN ใหม่แล้ว'); });
+  $('userList').querySelectorAll('[data-kick]').forEach(b => b.onclick = async () => {
+    const u = D.users.find(x => x.user_id === b.dataset.kick);
+    if (!await confirmBox(`บังคับ ${u.display_name} ออกจากระบบ?`, 'ออกจากทุกเครื่องทันที (เช่น โทรศัพท์หาย / ลาออก)\nบัญชียังใช้งานได้ — เข้าสู่ระบบใหม่ด้วย PIN เดิม\nถ้าไม่ให้ใช้อีก ให้กด "ปิดบัญชี" หรือรีเซ็ต PIN', 'บังคับออกจากระบบ', true)) return;
+    busy(b, true);
+    try { const r = await POS.call('forceLogout', { user_id: u.user_id }); POS.toast(r.revoked ? `ออกจากระบบแล้ว ${r.revoked} เครื่อง` : 'ไม่มีเครื่องที่เข้าสู่ระบบอยู่'); }
+    catch (e) { POS.toast(e.message, true); }
+    busy(b, false, '🚪 บังคับออกจากระบบ');
+  });
 }
 
 /* ---------- settings ---------- */
@@ -3062,6 +3071,19 @@ function renderSettings() {
         <label>แผนก (ใช้ในใบเบิก)</label><input id="s_department" value="${esc(s.department || '')}">
         <br><button class="btn" id="sSave">บันทึกการตั้งค่าทั่วไป</button>
       </div>
+      <div class="sec"><h4>🔒 ล็อกหน้าจออัตโนมัติ</h4>
+        <div class="hint" style="margin-bottom:8px">ไม่ได้ใช้งานครบเวลา หรือเข้าสู่ระบบครบเวลาสูงสุด → หน้าจอล็อก ใส่ PIN แล้วทำต่อได้ทันที (ตะกร้า / งานที่ทำค้างไม่หาย) · ก่อนล็อก 1 นาทีมีแถบเตือน · ไม่มีอินเทอร์เน็ตจะยังไม่ล็อก (ขายออฟไลน์ต่อได้)</div>
+        <b style="font-size:14px">ไม่ได้ใช้งาน (นาที)</b>
+        <div class="row" style="gap:8px"><div><label>หน้าขาย (ทุกคน)</label><input id="ss_sess_idle_pos" type="number" inputmode="numeric" min="1" max="340" value="${esc(s.sess_idle_pos || '60')}"></div>
+          <div><label>หลังบ้าน · แอดมิน / พนักงาน</label><input id="ss_sess_idle_admin" type="number" inputmode="numeric" min="1" max="340" value="${esc(s.sess_idle_admin || '30')}"></div>
+          <div><label>หลังบ้าน · มาสเตอร์</label><input id="ss_sess_idle_master" type="number" inputmode="numeric" min="1" max="340" value="${esc(s.sess_idle_master || '15')}"></div></div>
+        <b style="font-size:14px;display:block;margin-top:10px">เข้าสู่ระบบ 1 ครั้งใช้ได้นานสุด (ชั่วโมง)</b>
+        <div class="row" style="gap:8px"><div><label>พนักงานขาย</label><input id="ss_sess_max_seller" type="number" inputmode="decimal" min="1" max="720" value="${esc(s.sess_max_seller || '12')}"></div>
+          <div><label>แอดมิน</label><input id="ss_sess_max_admin" type="number" inputmode="decimal" min="1" max="720" value="${esc(s.sess_max_admin || '8')}"></div>
+          <div><label>มาสเตอร์</label><input id="ss_sess_max_master" type="number" inputmode="decimal" min="1" max="720" value="${esc(s.sess_max_master || '4')}"></div></div>
+        <div class="hint">เวลาไม่ได้ใช้งานมีผลทันที · เวลาสูงสุดมีผลตอนเข้าสู่ระบบ / ปลดล็อกครั้งถัดไป · บังคับออกจากระบบรายคนได้ที่แท็บพนักงาน</div>
+        <br><button class="btn" id="ssSave">บันทึกการล็อกหน้าจอ</button>
+      </div>
       <div class="sec"><h4>อัปเดตระบบ</h4><div class="hint" style="margin-bottom:8px">ปกติระบบอัปเดตเองภายใน 5–10 นาทีหลังมีการแก้ไข กดปุ่มนี้ถ้าอยากได้เวอร์ชันล่าสุดทันที (หรือกด 🔄 มุมขวาบน)</div>
       <button class="btn line" onclick="POS.updateSystem(this)">🔄 อัปเดตระบบเป็นเวอร์ชันล่าสุด</button></div>
       ${versionHtml()}`;
@@ -3105,6 +3127,18 @@ function renderSettings() {
         POS.toast('บันทึกร้านแล้ว'); POS.showLogo && POS.showLogo(headLogo());
         renderSettings(); renderBoard && $('p-wh').classList.contains('on') && renderBoard();
       } catch (e) { POS.toast(e.message, true); busy(b, false); }
+    };
+    $('ssSave').onclick = async () => {
+      const b = $('ssSave'), g = {};
+      for (const k of ['sess_idle_pos', 'sess_idle_admin', 'sess_idle_master', 'sess_max_seller', 'sess_max_admin', 'sess_max_master']) {
+        const v = +$('ss_' + k).value, idle = k.startsWith('sess_idle_');
+        if (!(v >= 1) || (idle && (v > 340 || v % 1)) || (!idle && v > 720)) return POS.toast(idle ? 'เวลาไม่ได้ใช้งาน: ใส่ 1–340 นาที (จำนวนเต็ม)' : 'เวลาสูงสุด: ใส่ 1–720 ชั่วโมง', true);
+        g[k] = String(v);
+      }
+      busy(b, true);
+      try { const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast('บันทึกแล้ว'); }
+      catch (e) { POS.toast(e.message, true); }
+      busy(b, false, 'บันทึกการล็อกหน้าจอ');
     };
     $('sSave').onclick = async () => {
       keepG(); const b = $('sSave'); busy(b, true);
