@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.118'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.119'; // ตั้งโดย tools/release.py
 const SESS_GRACE_MIN = 3; // เซิร์ฟเวอร์หมดเวลาช้ากว่าหน้าเว็บ 3 นาที → หน้าเว็บล็อกก่อนเสมอ (ไม่เด้งกลางการขาย)
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -82,6 +82,7 @@ const DEFAULT_SETTINGS = {
   crm_redeem_baht: '50',
   crm_tiers: '[{"name":"Member","min":0,"discount":0},{"name":"Silver","min":5000,"discount":5},{"name":"Gold","min":15000,"discount":10}]',
   // ล็อกหน้าจออัตโนมัติ (ดู sessionPolicy_) · idle = นาทีที่ไม่ได้ใช้งาน · max = ชั่วโมงสูงสุดต่อการเข้าสู่ระบบ 1 ครั้ง
+  sess_lock_on: '0', // 1 = เปิดล็อกหน้าจอ/หมดเวลา · 0 = ปิด (session 30 วันแบบเดิม) — ปิดไว้ตั้งแต่ v1.119
   sess_idle_pos: '60',
   sess_idle_admin: '30',
   sess_idle_master: '15',
@@ -201,7 +202,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n22')) return;
+  if (cache.get('setup_ok_n23')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -231,13 +232,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n22')) return;
+    if (cache.get('setup_ok_n23')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n22', '1', 21600);
+    cache.put('setup_ok_n23', '1', 21600);
   });
 }
 
@@ -449,12 +450,14 @@ function sessionPolicy_(role, ctx) {
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (/^sess_/.test(k)) s[k] = num_(m[k]) || num_(DEFAULT_SETTINGS[k]); });
     cache.put('sess_pol', JSON.stringify(s), 600);
   }
+  if (!s.sess_lock_on) return { ctx: ctx, on: false, idle_min: 0, max_min: 30 * 1440 }; // ปิดระบบล็อก: ไม่นับเวลาไม่ได้ใช้งาน · อยู่ได้ 30 วัน
   const idle = ctx === 'admin' ? (role === 'master' ? s.sess_idle_master : s.sess_idle_admin) : s.sess_idle_pos;
   const maxH = role === 'master' ? s.sess_max_master : role === 'admin' ? s.sess_max_admin : s.sess_max_seller;
-  return { ctx: ctx, idle_min: Math.min(Math.max(idle, 1), 340), max_min: Math.round(Math.min(Math.max(maxH, 1), 720) * 60) };
+  return { ctx: ctx, on: true, idle_min: Math.min(Math.max(idle, 1), 340), max_min: Math.round(Math.min(Math.max(maxH, 1), 720) * 60) };
 }
 function sessionOut_(pol, expires) { return { ctx: pol.ctx, idle_min: pol.idle_min, expires_at: expires }; }
 function touchSession_(token, pol) {
+  if (!pol.on) return;
   CacheService.getScriptCache().put('seen_' + token, '1', (pol.idle_min + SESS_GRACE_MIN) * 60);
 }
 function forgetToken_(token) { CacheService.getScriptCache().removeAll(['tk2_' + token, 'seen_' + token]); }
@@ -486,10 +489,19 @@ function auth_(token) {
     if (!s) throw new Error('unauthorized');
     userId = s.user_id; exp = num_(s.expires_at);
     // session เดิมก่อนมีระบบล็อก (อายุ 30 วัน) → ตัดเหลือตามสิทธิ์นับจากตอนนี้ และไม่ล็อกทันทีหลังอัปเดต
-    if (exp - Date.now() > 24 * 86400000) {
+    const lu = readTable_('Users').filter(function (x) { return x.user_id === userId; })[0];
+    const lpol = sessionPolicy_(lu ? lu.role : 'seller', CTX_);
+    // ปิดระบบล็อก: session ที่ยังไม่หมดอายุแต่ถูกตัดสั้นไว้ (ตอนเปิดล็อก) → ต่อเป็น 30 วันเหมือนเดิม
+    if (!lpol.on && exp >= Date.now() && exp - Date.now() < 29 * 86400000) {
+      exp = Date.now() + lpol.max_min * 60000;
+      withLock_(function () {
+        const s2 = readTable_('Sessions').filter(function (r) { return r.token === token; })[0];
+        if (s2) updateRow_('Sessions', s2._row, { expires_at: String(exp) });
+      });
+    }
+    if (lpol.on && exp - Date.now() > 24 * 86400000) {
       legacy = true;
-      const lu = readTable_('Users').filter(function (x) { return x.user_id === userId; })[0];
-      exp = Date.now() + sessionPolicy_(lu ? lu.role : 'seller', CTX_).max_min * 60000;
+      exp = Date.now() + lpol.max_min * 60000;
       withLock_(function () { // อ่านแถวใหม่ในล็อก กันแถวเลื่อนจาก pruneSessions_/ออกจากระบบพร้อมกัน
         const s2 = readTable_('Sessions').filter(function (r) { return r.token === token; })[0];
         if (s2) updateRow_('Sessions', s2._row, { expires_at: String(exp) });
@@ -498,7 +510,7 @@ function auth_(token) {
     if (exp >= Date.now()) cache.put('tk2_' + token, JSON.stringify({ u: userId, exp: exp }), 3600);
   }
   if (exp < Date.now()) { forgetToken_(token); throw new Error('session_expired'); }
-  if (!legacy && !cache.get('seen_' + token)) throw new Error('session_idle');
+  if (!legacy && !cache.get('seen_' + token) && sessionPolicy_('seller', CTX_).on) throw new Error('session_idle');
   let u = null;
   const cached = cache.get('usr_' + userId);
   if (cached) u = JSON.parse(cached);
@@ -1519,7 +1531,7 @@ function saveCategories_(p, user) {
 function saveSettings_(p, user) {
   const allowed = Object.keys(DEFAULT_SETTINGS);
   Object.keys(p || {}).forEach(function (k) {
-    if (!/^sess_/.test(k)) return;
+    if (!/^sess_(idle|max)_/.test(k)) return;
     const v = Number(p[k]), idle = /^sess_idle_/.test(k);
     if (!(v > 0) || (idle && (v < 1 || v > 340 || v % 1)) || (!idle && v > 720)) throw new Error(idle ? 'เวลาไม่ได้ใช้งานต้องเป็น 1–340 นาที' : 'เวลาเข้าสู่ระบบสูงสุดต้องไม่เกิน 720 ชั่วโมง');
   });
@@ -1537,6 +1549,7 @@ function saveSettings_(p, user) {
       else appendRow_('Settings', { key: k, value: str_(p[k]) });
     });
     CacheService.getScriptCache().remove('sess_pol');
+    if ('sess_lock_on' in (p || {})) log_(user, 'แก้ไข', 'ตั้งค่า', 'sess_lock_on', 'ล็อกหน้าจออัตโนมัติ', str_(p.sess_lock_on) === '1' ? 'เปิด' : 'ปิด');
     catalogChanged_();
     return { settings: settingsMap_() };
   });
@@ -3526,7 +3539,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n22');
+  CacheService.getScriptCache().remove('setup_ok_n23');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
