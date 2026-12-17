@@ -306,3 +306,12 @@
 - เซิร์ฟเวอร์ (MASTER_ACTIONS): createAdjust (ตั้งเป็นยอดใหม่: delta = qty − ยอดคลังตอนนี้ · system_qty ไม่ตรง → `STALE:` ส่ง force ยืนยัน) · cancelAdjust (คืน −delta + lot ก่อนปรับ: edit → ค่าเดิม, new → done, closed → active · ติดลบ → `NEG:` ส่ง force) · listAdjusts (60 ใบล่าสุด)
 - ชีต Adjusts (ADJ####, items_json: before/after/delta, lot {action edit|new, before, after}, closed[]) · StockIn ref=ADJ#### · Lots.source=ADJ#### · Logs action "ปรับยอด" · setup cache n22 · checkExp_ ตรวจวันที่จริง
 - v1.119: ปิดล็อกหน้าจอไว้ก่อนตามที่ผู้ใช้ขอ — Settings `sess_lock_on` ('0' ค่าเริ่มต้น) · ปิด = sessionPolicy_ คืน {on:false, idle_min:0, max 30 วัน}, ไม่นับ idle, session ที่ถูกตัดสั้นตอนเปิด → ต่อเป็น 30 วัน · หน้าเว็บ idle_min 0 = ไม่ล็อก, ค้างล็อกอยู่ → ping แล้วปลดเอง · เปิดได้ที่ ตั้งค่า → 🔒 ติ๊ก "เปิดใช้" (บังคับออก / รีเซ็ต PIN = ออกทุกเครื่อง ยังทำงาน)
+
+## v1.120 — รูปบนมือถือ + ความเร็วตอนใช้หลายเครื่อง
+- POS.pickImage(opts): มือถือ/แท็บเล็ต (pointer coarse / maxTouchPoints) แสดงแผ่นเลือก 📷 ถ่ายรูป (input capture=environment) / 🖼️ คลังภาพ (ไม่มี capture) / ปุ่ม extra · คอม = เปิดหน้าต่างไฟล์ทันที · ใช้กับ: รูปสินค้า/โลโก้/QR (admin pickFile), รูปบิลรับเข้า, สลิปตอนยืนยันขาย (มี "บันทึกโดยไม่มีสลิป") · หน้าขายมีปุ่ม ถ่ายรูป / คลังภาพ แยก (slipIn / slipGal)
+- POS.pickFile: ใช้ event cancel ถ้ามี · ไม่มี → รอโฟกัส 12 วิ (เดิม 3 วิ ทำรูปจากกล้อง Android บางรุ่นหาย)
+- แคชแคตตาล็อก cat_admin_v6/cat_user_v6 แบ่งชิ้น (getBig_/putBig_ ชิ้นละ 30,000 ตัวอักษร) — เดิมเกิน 100KB = ไม่แคช อ่าน ~10 ชีตทุกครั้ง
+- ขาย/ปรับสต็อก: flushStock_ แก้ตัวเลขสต็อกในแคช (patchCatalogStock_) แทนการล้างแคช · ล้างทั้งหมดเฉพาะเมื่อปิดขายอัตโนมัติ · cat_ver กันแคชเก่าทับ
+- createSale: อ่าน Sales แค่ bill_id/client_id/pay_ref (readCols_) · กันส่งซ้ำด้วยแคช cid_<client_id> 6 ชม. · อัปรูปสลิปไป Drive ก่อนเข้าคิวล็อก (ขายไม่สำเร็จ → ทิ้งรูป)
+- withLock_(fn, onError): รอคิวเกิน 20 วิ → error `busy` → หน้าเว็บถือเป็น e.network (บิลเข้าคิวออฟไลน์ ส่งใหม่เอง)
+- ping ทุก 2 นาทีทำเฉพาะตอนเปิดล็อกหน้าจอ
