@@ -572,7 +572,7 @@
     started: false, lastW: 0, pinging: false, timer: null,
     limitMs() {
       let s = null; try { s = JSON.parse(LS.get('pos_sess_' + POS.ctx) || 'null'); } catch (e) {}
-      return ((s && s.idle_min) || (POS.ctx === 'admin' ? 30 : 60)) * 60000;
+      return s && s.idle_min > 0 ? s.idle_min * 60000 : Infinity; // 0 / ไม่รู้ = ปิดล็อก (ตั้งค่า → 🔒)
     },
     start() {
       if (this.started) return; this.started = true;
@@ -588,7 +588,11 @@
         else if (!e.newValue && POS._lockP) POS._unlocked();
       });
       this.timer = setInterval(() => this.check(), 1000);
-      if (LS.get('pos_locked')) POS.lock(LS.get('pos_locked')); else this.check();
+      if (LS.get('pos_locked')) {
+        POS.lock(LS.get('pos_locked'));
+        // ค้างล็อกจากก่อนหน้า แต่ตอนนี้ปิดระบบล็อกแล้ว + token ยังใช้ได้ → ปลดให้เอง
+        POS.call('ping', {}, { noLock: true, timeout: 15000 }).then(() => { if (!isFinite(this.limitMs()) && POS._lockP) POS._unlocked(); }).catch(() => {});
+      } else this.check();
     },
     act() {
       if (POS._lockP || !POS.token()) return;
@@ -628,7 +632,8 @@
     let el = document.getElementById('lockScreen');
     if (el) el.remove();
     el = document.createElement('div'); el.id = 'lockScreen';
-    const why = reason === 'expired' ? 'ครบเวลาเข้าสู่ระบบแล้ว' : 'ไม่ได้ใช้งานเกิน ' + fmtMin(Idle.limitMs() / 60000);
+    const lim = Idle.limitMs();
+    const why = reason === 'expired' ? 'ครบเวลาเข้าสู่ระบบแล้ว' : isFinite(lim) ? 'ไม่ได้ใช้งานเกิน ' + fmtMin(lim / 60000) : 'ไม่ได้ใช้งานนานเกินกำหนด';
     el.innerHTML = `<div class="lock-box">
       <div class="lock-ic">🔒</div>
       <h2>ล็อกหน้าจอแล้ว</h2>
