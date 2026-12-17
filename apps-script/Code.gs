@@ -6,8 +6,8 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.115'; // ตั้งโดย tools/release.py
-const SESSION_DAYS = 30;
+const SERVER_VERSION = '1.118'; // ตั้งโดย tools/release.py
+const SESS_GRACE_MIN = 3; // เซิร์ฟเวอร์หมดเวลาช้ากว่าหน้าเว็บ 3 นาที → หน้าเว็บล็อกก่อนเสมอ (ไม่เด้งกลางการขาย)
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
 const IMAGE_FOLDER = 'MayProtein POS Images';
@@ -26,6 +26,7 @@ const SCHEMA = {
   Warehouses: ['warehouse_id', 'name', 'type', 'note', 'active', 'sort', 'created_at', 'shop_id', 'pos_sell'],
   Stock: ['warehouse_id', 'item_id', 'qty', 'updated_at'],
   Transfers: ['transfer_id', 'created_at', 'doc_date', 'from_wh', 'to_wh', 'status', 'note', 'created_by', 'received_at', 'received_by', 'receive_note', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
+  Adjusts: ['adj_id', 'created_at', 'warehouse_id', 'reason', 'note', 'status', 'created_by', 'lines', 'qty_in', 'qty_out', 'value_diff', 'lot_changes', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'items_json'],
   StockCounts: ['count_id', 'datetime', 'note', 'staff', 'checked', 'matched', 'short_items', 'short_qty', 'over_items', 'over_qty', 'not_counted', 'items_json', 'warehouse_id'],
   BugReports: ['report_id', 'created_at', 'user_id', 'username', 'display_name', 'title', 'detail', 'images', 'app_version', 'device', 'status', 'resolution', 'updated_at', 'updated_by'],
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
@@ -79,7 +80,14 @@ const DEFAULT_SETTINGS = {
   crm_point_baht: '100',
   crm_redeem_points: '10',
   crm_redeem_baht: '50',
-  crm_tiers: '[{"name":"Member","min":0,"discount":0},{"name":"Silver","min":5000,"discount":5},{"name":"Gold","min":15000,"discount":10}]'
+  crm_tiers: '[{"name":"Member","min":0,"discount":0},{"name":"Silver","min":5000,"discount":5},{"name":"Gold","min":15000,"discount":10}]',
+  // ล็อกหน้าจออัตโนมัติ (ดู sessionPolicy_) · idle = นาทีที่ไม่ได้ใช้งาน · max = ชั่วโมงสูงสุดต่อการเข้าสู่ระบบ 1 ครั้ง
+  sess_idle_pos: '60',
+  sess_idle_admin: '30',
+  sess_idle_master: '15',
+  sess_max_seller: '12',
+  sess_max_admin: '8',
+  sess_max_master: '4'
 };
 
 /* ---------------- HTTP ---------------- */
@@ -96,8 +104,11 @@ function doPost(e) {
     return json_({ ok: false, error: 'bad_request' });
   }
   try {
+    SESS_ = null;
     const res = route_(req);
-    return json_(Object.assign({ ok: true }, res || {}));
+    const out = Object.assign({ ok: true }, res || {});
+    if (SESS_ && !out.session) out.session = SESS_; // เวลาล็อกหน้าจอ/หมดอายุล่าสุด แนบไปทุกคำตอบ
+    return json_(out);
   } catch (err) {
     return json_({ ok: false, error: String((err && err.message) || err) });
   }
@@ -108,12 +119,12 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_, mbRequestLink: mbRequestLink_, mbCancelLink: mbCancelLink_ };
-const USER_ACTIONS = { me: me_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, getBillSlip: getBillSlip_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
+const USER_ACTIONS = { me: me_, ping: ping_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, getBillSlip: getBillSlip_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
   shipList: shipList_, saveCategories: saveCategories_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
   stockSummary: stockSummary_,
   saveOrder: saveOrder_,
-  getAdminData: getAdminData_, updateUser: updateUser_,
+  getAdminData: getAdminData_, updateUser: updateUser_, forceLogout: forceLogout_,
   saveProduct: saveProduct_, saveVariant: saveVariant_, savePackage: savePackage_,
   deleteProduct: deleteProduct_, deleteVariant: deleteVariant_, deletePackage: deletePackage_,
   uploadImage: uploadImage_, stockCount: stockCount_,
@@ -122,7 +133,7 @@ const ADMIN_ACTIONS = {
   saveLot: saveLot_, unlinkMemberLine: unlinkMemberLine_, listLinkRequests: listLinkRequests_, resolveLinkRequest: resolveLinkRequest_, adjustPoints: adjustPoints_, createIssue: createIssue_, listIssues: listIssues_, docHistory: docHistory_, cancelIssue: cancelIssue_, createPurchase: createPurchase_, listPurchases: listPurchases_, cancelPurchase: cancelPurchase_, getPurchaseBill: getPurchaseBill_, saveWarehouse: saveWarehouse_, reorderWarehouses: reorderWarehouses_, createTransfer: createTransfer_, receiveTransfer: receiveTransfer_, cancelTransfer: cancelTransfer_, listTransfers: listTransfers_
 };
 // เฉพาะ master (สิทธิ์สูงสุด): ตั้งค่าระบบ + ปรับสต็อกรายการเดียว
-const MASTER_ACTIONS = { getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, shipConfig: shipConfig_, shipSaveConfig: shipSaveConfig_, shipCouriers: shipCouriers_, omiseConfig: omiseConfig_, omiseSaveConfig: omiseSaveConfig_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
+const MASTER_ACTIONS = { createAdjust: createAdjust_, cancelAdjust: cancelAdjust_, listAdjusts: listAdjusts_, getLogs: getLogs_, lineConfig: lineConfig_, lineSaveConfig: lineSaveConfig_, lineTest: lineTest_, lineSync: lineSync_, lineProducts: lineProducts_, saveChannelMap: saveChannelMap_, currentWhCode: currentWhCode_, newWhCode: newWhCode_, saveShop: saveShop_, saveSettings: saveSettings_, addStock: addStock_, backupStatus: backupStatus_, shipConfig: shipConfig_, shipSaveConfig: shipSaveConfig_, shipCouriers: shipCouriers_, omiseConfig: omiseConfig_, omiseSaveConfig: omiseSaveConfig_, backupNow: backupNow_, backupSaveConfig: backupSaveConfig_, backupInstallCron: backupInstallCron_, listBugs: listBugs_, updateBug: updateBug_, getBugImage: getBugImage_ };
 
 /** สิทธิ์: master > admin > seller */
 function isAdmin_(u) { return !!u && (u.role === 'admin' || u.role === 'master'); }
@@ -151,6 +162,7 @@ function route_(req) {
   ensureSetup_();
   const action = req.action;
   const p = req.payload || {};
+  CTX_ = req.ctx === 'admin' ? 'admin' : 'pos';
   if (PUBLIC_ACTIONS[action]) return PUBLIC_ACTIONS[action](p);
   ensureMaster_();
   migrateBillIds_();
@@ -189,7 +201,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n20')) return;
+  if (cache.get('setup_ok_n22')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -219,13 +231,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n20')) return;
+    if (cache.get('setup_ok_n22')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n20', '1', 21600);
+    cache.put('setup_ok_n22', '1', 21600);
   });
 }
 
@@ -309,7 +321,9 @@ const LABELS = {
   description: 'คำอธิบาย', total_qty: 'จำนวนชิ้นทั้งหมด', lock_fixed: 'ล็อกสินค้าติดแพ็กเกจ', size: 'ไซซ์', color: 'สี', shop_name: 'ชื่อร้าน', current_event: 'ชื่องาน',
   categories: 'หมวดหมู่', subcategories: 'หมวดย่อย', units: 'หน่วย', promptpay_qr_image_url: 'รูป QR', logo_url: 'โลโก้', department: 'แผนก',
   receipt_name: 'ชื่อบนใบเสร็จ', receipt_address: 'ที่อยู่', receipt_phone: 'เบอร์โทร', receipt_tax_id: 'เลขประจำตัวผู้เสียภาษี',
-  receipt_footer: 'ข้อความท้ายใบเสร็จ', receipt_logo: 'โลโก้บนใบเสร็จ', receipt_qr: 'QR ท้ายใบเสร็จ', receipt_qr_url: 'รูป QR ท้ายใบเสร็จ', receipt_qr_label: 'คำอธิบาย QR'
+  receipt_footer: 'ข้อความท้ายใบเสร็จ', receipt_logo: 'โลโก้บนใบเสร็จ', receipt_qr: 'QR ท้ายใบเสร็จ', receipt_qr_url: 'รูป QR ท้ายใบเสร็จ', receipt_qr_label: 'คำอธิบาย QR',
+  sess_idle_pos: 'ล็อกหน้าขาย (นาที)', sess_idle_admin: 'ล็อกหลังบ้าน-แอดมิน (นาที)', sess_idle_master: 'ล็อกหลังบ้าน-มาสเตอร์ (นาที)',
+  sess_max_seller: 'เข้าสู่ระบบสูงสุด-พนักงานขาย (ชม.)', sess_max_admin: 'เข้าสู่ระบบสูงสุด-แอดมิน (ชม.)', sess_max_master: 'เข้าสู่ระบบสูงสุด-มาสเตอร์ (ชม.)'
 };
 
 /** สรุปว่าค่าไหนเปลี่ยนจากอะไรเป็นอะไร (oldRow = null แปลว่าสร้างใหม่) */
@@ -404,22 +418,87 @@ function login_(p) {
   if (u.status === 'pending') throw new Error('บัญชีนี้รอแอดมินอนุมัติ');
   if (u.status !== 'active') throw new Error('บัญชีนี้ถูกปิดใช้งาน');
   const token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
-  const expires = Date.now() + SESSION_DAYS * 86400000;
-  appendRow_('Sessions', { token: token, user_id: u.user_id, expires_at: String(expires) });
-  log_(u, 'เข้าสู่ระบบ', 'พนักงาน', u.user_id, u.display_name, '');
-  return { token: token, user: publicUser_(u) };
+  const pol = sessionPolicy_(u.role, CTX_);
+  const expires = Date.now() + pol.max_min * 60000;
+  withLock_(function () {
+    pruneSessions_();
+    appendRow_('Sessions', { token: token, user_id: u.user_id, expires_at: String(expires) });
+  });
+  cache.put('tk2_' + token, JSON.stringify({ u: u.user_id, exp: expires }), 3600);
+  touchSession_(token, pol);
+  // ปลดล็อกหน้าจอ = เข้าสู่ระบบด้วย PIN อีกครั้ง (ไม่บันทึกซ้ำทุกครั้งให้ประวัติรก — แยกคำว่า ปลดล็อก)
+  log_(u, p.unlock ? 'ปลดล็อก' : 'เข้าสู่ระบบ', 'พนักงาน', u.user_id, u.display_name, p.unlock ? 'ปลดล็อกหน้าจอ (' + (p.unlock === 'expired' ? 'ครบเวลา' : 'ไม่ได้ใช้งาน') + ')' : '');
+  return { token: token, user: publicUser_(u), session: sessionOut_(pol, expires) };
+}
+
+/* ---------- เวลาเข้าสู่ระบบ / ล็อกหน้าจออัตโนมัติ ----------
+ * idle  = ไม่ได้ใช้งานกี่นาทีแล้วล็อก (ตามหน้า: หน้าขาย / หลังบ้าน และสิทธิ์) — นับที่เซิร์ฟเวอร์ด้วย CacheService seen_<token>
+ * max   = เข้าสู่ระบบ 1 ครั้งใช้ได้นานสุดกี่ชั่วโมง (ตามสิทธิ์) — expires_at ในชีต Sessions
+ * หมดเวลา → error session_idle / session_expired → หน้าเว็บขึ้นหน้าล็อก ใส่ PIN แล้วทำต่อได้ (ตะกร้าไม่หาย)
+ * ปิดบัญชี / บังคับออก → error unauthorized → ออกจากระบบทันที */
+let CTX_ = 'pos';
+let SESS_ = null;
+function sessionPolicy_(role, ctx) {
+  const cache = CacheService.getScriptCache();
+  let s = null;
+  const c = cache.get('sess_pol');
+  if (c) s = JSON.parse(c);
+  else {
+    const m = settingsMap_();
+    s = {};
+    Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (/^sess_/.test(k)) s[k] = num_(m[k]) || num_(DEFAULT_SETTINGS[k]); });
+    cache.put('sess_pol', JSON.stringify(s), 600);
+  }
+  const idle = ctx === 'admin' ? (role === 'master' ? s.sess_idle_master : s.sess_idle_admin) : s.sess_idle_pos;
+  const maxH = role === 'master' ? s.sess_max_master : role === 'admin' ? s.sess_max_admin : s.sess_max_seller;
+  return { ctx: ctx, idle_min: Math.min(Math.max(idle, 1), 340), max_min: Math.round(Math.min(Math.max(maxH, 1), 720) * 60) };
+}
+function sessionOut_(pol, expires) { return { ctx: pol.ctx, idle_min: pol.idle_min, expires_at: expires }; }
+function touchSession_(token, pol) {
+  CacheService.getScriptCache().put('seen_' + token, '1', (pol.idle_min + SESS_GRACE_MIN) * 60);
+}
+function forgetToken_(token) { CacheService.getScriptCache().removeAll(['tk2_' + token, 'seen_' + token]); }
+/** ลบแถว Sessions ที่หมดอายุ (ทุก ~6 ชม. ตอนมีคนเข้าสู่ระบบ) · เรียกใน withLock_ */
+function pruneSessions_() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('sess_pruned')) return;
+  const s = sh_('Sessions'), last = s.getLastRow();
+  if (last > 1) {
+    const hs = headers_('Sessions'), ie = hs.indexOf('expires_at');
+    const vals = s.getRange(2, 1, last - 1, hs.length).getValues();
+    const keep = vals.filter(function (r) { return r[0] !== '' && num_(r[ie]) >= Date.now(); });
+    if (keep.length < vals.length) {
+      s.getRange(2, 1, last - 1, hs.length).clearContent();
+      if (keep.length) s.getRange(2, 1, keep.length, hs.length).setValues(keep);
+    }
+  }
+  cache.put('sess_pruned', '1', 21600);
 }
 
 function auth_(token) {
   if (!token) throw new Error('unauthorized');
   const cache = CacheService.getScriptCache();
-  let userId = cache.get('tok_' + token);
-  if (!userId) {
+  let userId = null, exp = 0, legacy = false;
+  const tc = cache.get('tk2_' + token);
+  if (tc) { const t = JSON.parse(tc); userId = t.u; exp = t.exp; }
+  else {
     const s = readTable_('Sessions').filter(function (r) { return r.token === token; })[0];
-    if (!s || num_(s.expires_at) < Date.now()) throw new Error('unauthorized');
-    userId = s.user_id;
-    cache.put('tok_' + token, userId, 3600);
+    if (!s) throw new Error('unauthorized');
+    userId = s.user_id; exp = num_(s.expires_at);
+    // session เดิมก่อนมีระบบล็อก (อายุ 30 วัน) → ตัดเหลือตามสิทธิ์นับจากตอนนี้ และไม่ล็อกทันทีหลังอัปเดต
+    if (exp - Date.now() > 24 * 86400000) {
+      legacy = true;
+      const lu = readTable_('Users').filter(function (x) { return x.user_id === userId; })[0];
+      exp = Date.now() + sessionPolicy_(lu ? lu.role : 'seller', CTX_).max_min * 60000;
+      withLock_(function () { // อ่านแถวใหม่ในล็อก กันแถวเลื่อนจาก pruneSessions_/ออกจากระบบพร้อมกัน
+        const s2 = readTable_('Sessions').filter(function (r) { return r.token === token; })[0];
+        if (s2) updateRow_('Sessions', s2._row, { expires_at: String(exp) });
+      });
+    }
+    if (exp >= Date.now()) cache.put('tk2_' + token, JSON.stringify({ u: userId, exp: exp }), 3600);
   }
+  if (exp < Date.now()) { forgetToken_(token); throw new Error('session_expired'); }
+  if (!legacy && !cache.get('seen_' + token)) throw new Error('session_idle');
   let u = null;
   const cached = cache.get('usr_' + userId);
   if (cached) u = JSON.parse(cached);
@@ -428,7 +507,24 @@ function auth_(token) {
     if (u) cache.put('usr_' + userId, JSON.stringify(u), 600);
   }
   if (!u || u.status !== 'active') throw new Error('unauthorized');
+  const pol = sessionPolicy_(u.role, CTX_);
+  touchSession_(token, pol);
+  SESS_ = sessionOut_(pol, exp);
   return u;
+}
+
+/** ping: หน้าเว็บเรียกเมื่อผู้ใช้ยังใช้งานอยู่แต่ไม่ได้คุยกับเซิร์ฟเวอร์ ~2 นาที (นับเวลาไม่ได้ใช้งานใหม่) */
+function ping_() { return {}; }
+
+/** บังคับออกจากระบบทุกเครื่อง (เช่น พนักงานลาออก / โทรศัพท์หาย) — แอดมินทำกับมาสเตอร์ไม่ได้ */
+function forceLogout_(p, admin) {
+  const u = readTable_('Users').filter(function (x) { return x.user_id === str_(p.user_id); })[0];
+  if (!u) throw new Error('ไม่พบผู้ใช้');
+  if (u.role === 'master' && !isMaster_(admin)) throw new Error('บังคับออกบัญชีมาสเตอร์ได้เฉพาะมาสเตอร์');
+  if (u.user_id === admin.user_id) throw new Error('ใช้ปุ่มออกจากระบบของตัวเองแทน');
+  const n = withLock_(function () { return revokeSessions_(u.user_id); });
+  log_(admin, 'แก้ไข', 'พนักงาน', u.user_id, u.display_name, 'บังคับออกจากระบบทุกเครื่อง (' + n + ' เครื่อง)');
+  return { revoked: n };
 }
 
 /** เซิร์ฟเวอร์ทดสอบ: Loader.gs ของสำเนาชีตตั้ง var POS_ENV = 'staging' (ดู next/STAGING.md) */
@@ -491,9 +587,12 @@ function changeMyPin_(p, user) {
 }
 
 function logout_(p, user, token) {
-  CacheService.getScriptCache().remove('tok_' + token);
-  const s = readTable_('Sessions').filter(function (r) { return r.token === token; })[0];
-  if (s) sh_('Sessions').deleteRow(s._row);
+  forgetToken_(token);
+  withLock_(function () {
+    const s = readTable_('Sessions').filter(function (r) { return r.token === token; })[0];
+    if (s) sh_('Sessions').deleteRow(s._row);
+  });
+  SESS_ = null;
   return {};
 }
 
@@ -1203,7 +1302,7 @@ function updateUser_(p, admin) {
     }
     updateRow_('Users', u._row, patch);
     CacheService.getScriptCache().remove('usr_' + u.user_id);
-    if (patch.status && patch.status !== 'active') revokeSessions_(u.user_id);
+    if ((patch.status && patch.status !== 'active') || (patch.pin_hash && u.user_id !== admin.user_id)) revokeSessions_(u.user_id); // รีเซ็ต PIN = ออกจากระบบทุกเครื่อง
     const what = [];
     if (patch.role && patch.role !== u.role) what.push('สิทธิ์: ' + (ROLE_LABEL[patch.role] || patch.role));
     if (patch.status && patch.status !== u.status) what.push(patch.status === 'active' ? (u.status === 'pending' ? 'อนุมัติ' : 'เปิดบัญชี') : patch.status === 'disabled' ? (u.status === 'pending' ? 'ไม่อนุมัติ' : 'ปิดบัญชี') : patch.status);
@@ -1217,10 +1316,12 @@ function updateUser_(p, admin) {
 
 function revokeSessions_(userId) {
   const s = sh_('Sessions');
-  readTable_('Sessions').filter(function (r) { return r.user_id === userId; }).reverse().forEach(function (r) {
-    CacheService.getScriptCache().remove('tok_' + r.token);
+  const rows = readTable_('Sessions').filter(function (r) { return r.user_id === userId; });
+  rows.reverse().forEach(function (r) {
+    forgetToken_(r.token);
     s.deleteRow(r._row);
   });
+  return rows.length;
 }
 
 /** เปิด/ปิดขายสินค้าหลายรายการพร้อมกัน: { ids: [product_id...], active: true/false } */
@@ -1417,6 +1518,11 @@ function saveCategories_(p, user) {
 }
 function saveSettings_(p, user) {
   const allowed = Object.keys(DEFAULT_SETTINGS);
+  Object.keys(p || {}).forEach(function (k) {
+    if (!/^sess_/.test(k)) return;
+    const v = Number(p[k]), idle = /^sess_idle_/.test(k);
+    if (!(v > 0) || (idle && (v < 1 || v > 340 || v % 1)) || (!idle && v > 720)) throw new Error(idle ? 'เวลาไม่ได้ใช้งานต้องเป็น 1–340 นาที' : 'เวลาเข้าสู่ระบบสูงสุดต้องไม่เกิน 720 ชั่วโมง');
+  });
   return withLock_(function () {
     const rows = readTable_('Settings');
     const before = settingsMap_();
@@ -1430,6 +1536,7 @@ function saveSettings_(p, user) {
       if (rs.length) rs.forEach(function (r) { updateRow_('Settings', r._row, { value: str_(p[k]) }); });
       else appendRow_('Settings', { key: k, value: str_(p[k]) });
     });
+    CacheService.getScriptCache().remove('sess_pol');
     catalogChanged_();
     return { settings: settingsMap_() };
   });
@@ -1650,6 +1757,145 @@ function cleanCount_(r) {
 /** ประวัติการนับสต็อก (ล่าสุดก่อน 30 ครั้ง) */
 function listStockCounts_() {
   return { counts: readTable_('StockCounts').slice(-30).reverse().map(cleanCount_) };
+}
+
+/* ---------------- ใบปรับยอดสต็อก (ADJ) — มาสเตอร์เท่านั้น ----------------
+ * ปรับหลายรายการในคลังเดียวพร้อมกัน: จำนวน (ตั้งเป็นยอดใหม่) + lot / วันหมดอายุ — ใช้ตอนตั้งยอดยกมาก่อนเริ่มใช้จริง หรือปรับใหญ่
+ * items: [{ item_id, system_qty (ยอดที่เห็นตอนกรอก), qty (ยอดใหม่, ว่าง = ไม่เปลี่ยน), lot: { lot_id (แก้ lot เดิม) | ว่าง = เพิ่ม lot ใหม่, lot_no, exp_date } }]
+ * ยอดในระบบเปลี่ยนระหว่างกรอก → error STALE: (ส่ง force = true เพื่อยืนยันตั้งเป็นยอดที่กรอก)
+ * close_other_lots = ติ๊ก "lot อื่นของสินค้าที่แก้ lot = ใช้หมดแล้ว"
+ * ทุกบรรทัดเก็บค่าก่อน/หลัง (จำนวนและ lot) → ยกเลิกใบได้ คืนค่าเดิม */
+function cleanAdjust_(r) {
+  let items = [];
+  try { items = JSON.parse(str_(r.items_json) || '[]'); } catch (e) {}
+  return { adj_id: str_(r.adj_id), created_at: str_(r.created_at), warehouse_id: str_(r.warehouse_id), warehouse_name: whName_(str_(r.warehouse_id)), reason: str_(r.reason), note: str_(r.note),
+    status: str_(r.status) || 'done', created_by: str_(r.created_by), lines: num_(r.lines), qty_in: num_(r.qty_in), qty_out: num_(r.qty_out), value_diff: num_(r.value_diff), lot_changes: num_(r.lot_changes),
+    cancelled_at: str_(r.cancelled_at), cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), items: items };
+}
+function listAdjusts_() { return { adjusts: readTable_('Adjusts').slice(-60).reverse().map(cleanAdjust_) }; }
+function createAdjust_(p, user) {
+  const wh = validWh_(p.warehouse_id);
+  const reason = str_(p.reason);
+  if (!reason) throw new Error('กรุณาใส่เหตุผลการปรับยอด');
+  const blank = function (v) { return v === '' || v === null || v === undefined; };
+  const seen = {};
+  const raw = (p.items || []).map(function (x) {
+    const id = str_(x.item_id);
+    if (!id) return null;
+    if (seen[id]) throw new Error('มีสินค้าซ้ำในใบ: ' + id);
+    seen[id] = true;
+    const o = { item_id: id, sys: blank(x.system_qty) ? null : Math.round(num_(x.system_qty)), qty: blank(x.qty) ? null : Number(x.qty), lot: null };
+    if (o.qty !== null && !(o.qty >= 0 && o.qty % 1 === 0 && o.qty <= 1e7)) throw new Error('จำนวนต้องเป็นจำนวนเต็ม 0 ขึ้นไป (' + id + ')');
+    if (x.lot && (str_(x.lot.lot_no) || str_(x.lot.exp_date) || str_(x.lot.lot_id))) o.lot = { lot_id: str_(x.lot.lot_id), lot_no: str_(x.lot.lot_no).slice(0, 40), exp_date: checkExp_(x.lot.exp_date) };
+    return o.qty !== null || o.lot ? o : null;
+  }).filter(Boolean);
+  if (!raw.length) throw new Error('ยังไม่มีรายการที่ปรับ');
+  return withLock_(function () {
+    const idx = stockIndex_(wh);
+    raw.forEach(function (x) {
+      const it = idx[x.item_id];
+      if (!it) throw new Error('ไม่พบสินค้า ' + x.item_id);
+      if (it.has_variants) throw new Error(it.name + ': ปรับที่ไซซ์/สีแต่ละตัว');
+    });
+    const stale = raw.filter(function (x) { return x.qty !== null && x.sys !== null && whQty_(idx, wh, x.item_id) !== x.sys; });
+    if (stale.length && !p.force) throw new Error('STALE:ยอดในระบบเปลี่ยนระหว่างกรอก ' + stale.length + ' รายการ: ' + stale.slice(0, 8).map(function (x) { return idx[x.item_id].name + ' (ตอนกรอก ' + x.sys + ' ตอนนี้ ' + whQty_(idx, wh, x.item_id) + ')'; }).join(', '));
+    const lots = readTable_('Lots');
+    const adjId = nextId_(readTable_('Adjusts'), 'adj_id', 'ADJ', 4);
+    let lotSeq = Number(nextId_(lots, 'lot_id', 'L', 4).slice(1));
+    const lotPatch = [], lotNew = [], lines = [], when = now_();
+    const lotOut = function (r) { return { lot_id: str_(r.lot_id), lot_no: str_(r.lot_no), exp_date: dateStr_(r.exp_date), status: str_(r.status) || 'active' }; };
+    raw.forEach(function (x) {
+      const it = idx[x.item_id];
+      const prod = it.product || (idx[str_(it.variant.product_id)] || {}).product || {};
+      const cur = whQty_(idx, wh, x.item_id);
+      const line = { item_id: x.item_id, name: it.name, sku: str_((it.variant || it.product || {}).sku), unit: str_(prod.unit), cat: str_(prod.category) || 'อื่นๆ', cost: num_(prod.cost),
+        before: cur, after: cur, delta: 0 };
+      if (x.qty !== null && x.qty !== cur) { line.delta = x.qty - cur; line.after = changeStock_(idx, x.item_id, line.delta, wh); }
+      if (x.lot) {
+        const mine = lots.filter(function (r) { return str_(r.item_id) === x.item_id; });
+        let target = x.lot.lot_id ? mine.filter(function (r) { return str_(r.lot_id) === x.lot.lot_id; })[0] : null;
+        if (x.lot.lot_id && !target) throw new Error(it.name + ': ไม่พบ lot เดิม (มีคนแก้ไปแล้ว?) โหลดหน้าใหม่แล้วลองอีกครั้ง');
+        if (!target && x.lot.lot_no) target = mine.filter(function (r) { return str_(r.lot_no) === x.lot.lot_no; })[0] || null; // เลข lot ซ้ำของเดิม = แก้ lot นั้น
+        let keepId;
+        if (target) {
+          const b = lotOut(target), a = { lot_no: x.lot.lot_no, exp_date: x.lot.exp_date, status: 'active' };
+          keepId = b.lot_id;
+          if (b.lot_no !== a.lot_no || b.exp_date !== a.exp_date || b.status !== 'active') {
+            lotPatch.push({ row: target._row, patch: a });
+            line.lot = { action: 'edit', lot_id: b.lot_id, before: b, after: a };
+          }
+        } else {
+          keepId = 'L' + pad_(lotSeq++, 4);
+          lotNew.push({ lot_id: keepId, item_id: x.item_id, lot_no: x.lot.lot_no, exp_date: x.lot.exp_date, note: '', status: 'active', created_at: when, created_by: user.display_name, source: adjId });
+          line.lot = { action: 'new', lot_id: keepId, after: { lot_no: x.lot.lot_no, exp_date: x.lot.exp_date } };
+        }
+        if (p.close_other_lots) {
+          const others = mine.filter(function (r) { return str_(r.lot_id) !== keepId && (str_(r.status) || 'active') === 'active'; });
+          if (others.length) {
+            others.forEach(function (r) { lotPatch.push({ row: r._row, patch: { status: 'done' } }); });
+            line.closed = others.map(lotOut);
+          }
+        }
+      }
+      if (line.delta || line.lot || line.closed) lines.push(line);
+    });
+    if (!lines.length) throw new Error('ไม่มีอะไรเปลี่ยน — จำนวนและ lot ตรงกับในระบบอยู่แล้ว');
+    const moved = lines.filter(function (l) { return l.delta; });
+    const autoHidden = moved.length ? flushStock_(idx, user) : [];
+    if (moved.length) {
+      const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+      appendRows_('StockIn', moved.map(function (l, i) {
+        return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: l.item_id, qty: l.delta,
+          note: 'ปรับยอด ' + adjId + ' · ' + reason + ' · ' + l.before + ' → ' + l.after, staff: user.display_name, warehouse_id: wh, ref: adjId };
+      }));
+    }
+    lotPatch.forEach(function (u) { updateRow_('Lots', u.row, u.patch); });
+    if (lotNew.length) appendRows_('Lots', lotNew);
+    const qin = moved.reduce(function (t, l) { return t + Math.max(l.delta, 0); }, 0), qout = moved.reduce(function (t, l) { return t + Math.min(l.delta, 0); }, 0);
+    const value = Math.round(moved.reduce(function (t, l) { return t + l.delta * l.cost; }, 0) * 100) / 100;
+    const lotN = lines.filter(function (l) { return l.lot || l.closed; }).length;
+    const rec = { adj_id: adjId, created_at: when, warehouse_id: wh, reason: reason, note: str_(p.note), status: 'done', created_by: user.display_name,
+      lines: lines.length, qty_in: qin, qty_out: qout, value_diff: value, lot_changes: lotN, items_json: JSON.stringify(lines) };
+    appendRow_('Adjusts', rec);
+    log_(user, 'ปรับยอด', 'สต็อก', adjId, reason, whName_(wh) + ' · ' + lines.length + ' รายการ (จำนวน ' + moved.length + ', lot ' + lotN + ')' + (stale.length ? ' · ยืนยันทับยอดที่เปลี่ยนระหว่างกรอก ' + stale.length : '') + ' — ' +
+      lines.slice(0, 40).map(function (l) { return l.name + (l.delta ? ' ' + l.before + '→' + l.after : '') + (l.lot ? ' lot ' + (l.lot.after.lot_no || '-') + ' EXP ' + (l.lot.after.exp_date || '-') : ''); }).join(', ') + (lines.length > 40 ? ' …' : ''));
+    catalogChanged_();
+    return { adjust: cleanAdjust_(rec), auto_hidden: autoHidden, lots: loadLots_(false) };
+  });
+}
+/** ยกเลิกใบปรับยอด: คืนจำนวน (−delta) และ lot กลับเป็นค่าก่อนปรับ */
+function cancelAdjust_(p, user) {
+  const reason = str_(p.reason);
+  if (!reason) throw new Error('กรุณาใส่เหตุผลที่ยกเลิก');
+  return withLock_(function () {
+    const r = readTable_('Adjusts').filter(function (x) { return str_(x.adj_id) === str_(p.adj_id); })[0];
+    if (!r) throw new Error('ไม่พบใบปรับยอด');
+    if (str_(r.status) === 'cancelled') throw new Error('ใบนี้ถูกยกเลิกไปแล้ว');
+    const g = cleanAdjust_(r), wh = g.warehouse_id, when = now_();
+    const idx = stockIndex_(wh);
+    const moved = g.items.filter(function (l) { return l.delta && idx[l.item_id]; });
+    const neg = [];
+    moved.forEach(function (l) { const a = changeStock_(idx, l.item_id, -l.delta, wh); if (a < 0) neg.push(l.name + ' (' + a + ')'); });
+    if (neg.length && !p.force) throw new Error('NEG:ยกเลิกแล้วสต็อกจะติดลบ: ' + neg.join(', '));
+    if (moved.length) {
+      flushStock_(idx, user);
+      const base = Number(nextId_(readTable_('StockIn'), 'stockin_id', 'S', 4).slice(1));
+      appendRows_('StockIn', moved.map(function (l, i) {
+        return { stockin_id: 'S' + pad_(base + i, 4), datetime: when, event_name: '', item_id: l.item_id, qty: -l.delta, note: 'ยกเลิกใบปรับยอด ' + g.adj_id + ' · ' + reason, staff: user.display_name, warehouse_id: wh, ref: g.adj_id };
+      }));
+    }
+    const lots = readTable_('Lots'), row = function (id) { return (lots.filter(function (x) { return str_(x.lot_id) === id; })[0] || {})._row; };
+    g.items.forEach(function (l) {
+      if (l.lot && l.lot.action === 'edit' && row(l.lot.lot_id)) updateRow_('Lots', row(l.lot.lot_id), { lot_no: l.lot.before.lot_no, exp_date: l.lot.before.exp_date, status: l.lot.before.status });
+      if (l.lot && l.lot.action === 'new' && row(l.lot.lot_id)) updateRow_('Lots', row(l.lot.lot_id), { status: 'done' });
+      (l.closed || []).forEach(function (c) { if (row(c.lot_id)) updateRow_('Lots', row(c.lot_id), { status: c.status || 'active' }); });
+    });
+    const patch = { status: 'cancelled', cancelled_at: when, cancelled_by: user.display_name, cancel_reason: reason };
+    updateRow_('Adjusts', r._row, patch);
+    log_(user, 'ยกเลิก', 'ใบปรับยอด', g.adj_id, g.reason, 'คืนยอดและ lot เดิม · ' + whName_(wh) + ' · ' + reason + (neg.length ? ' · สต็อกติดลบ: ' + neg.join(', ') : ''));
+    catalogChanged_();
+    return { adjust: cleanAdjust_(Object.assign({}, r, patch)), lots: loadLots_(false) };
+  });
 }
 
 /* ---------------- Warehouses (คลังสินค้า) ---------------- */
@@ -2933,6 +3179,7 @@ function loadLots_(activeOnly) {
 function checkExp_(d) {
   d = dateStr_(d);
   if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('วันหมดอายุไม่ถูกต้อง');
+  if (d) { const t = new Date(d + 'T00:00:00Z'); if (isNaN(t) || t.toISOString().slice(0, 10) !== d) throw new Error('วันหมดอายุไม่ถูกต้อง: ' + d); }
   return d;
 }
 /** เพิ่ม lot หรืออัปเดตวันหมดอายุถ้ามี lot เลขเดียวกันของสินค้านี้อยู่แล้ว (ใช้ตอนรับของด้วยใบเบิก) */
@@ -3279,7 +3526,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n20');
+  CacheService.getScriptCache().remove('setup_ok_n22');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);

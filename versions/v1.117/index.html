@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.114">
+<link rel="stylesheet" href="styles.css?v=1.117">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -155,7 +155,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.114 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.117 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button id="menuBtn">☰</button></div>
@@ -283,14 +283,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.114"></script>
-<script src="config.js?v=1.114"></script>
-<script src="api.js?v=1.114"></script>
-<script src="requisition.js?v=1.114"></script>
-<script src="report.js?v=1.114"></script>
-<script src="receipt.js?v=1.114"></script>
-<script src="offline.js?v=1.114"></script>
-<script src="ship.js?v=1.114"></script>
+<script src="version.js?v=1.117"></script>
+<script src="config.js?v=1.117"></script>
+<script src="api.js?v=1.117"></script>
+<script src="requisition.js?v=1.117"></script>
+<script src="report.js?v=1.117"></script>
+<script src="receipt.js?v=1.117"></script>
+<script src="offline.js?v=1.117"></script>
+<script src="ship.js?v=1.117"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -1423,6 +1423,7 @@ function askReport() {
     if (!title) return POS.toast('ใส่ชื่องานขายก่อน เช่น ATM', true);
     const b = $('askOk'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังสร้าง PDF';
     try {
+      SalesReport.whNames = Object.fromEntries((cat.warehouses || []).map(w => [w.warehouse_id, w.name]));
       const blob = await SalesReport.pdf({ title, from: sum.from, to: sum.to, bills: sumBills(), stock: stockRows(SalesReport.aggregate(sumBills())), shop: sumShop ? (shopById(sumShop) || {}).label : shopSettings().shop_name, by: me.display_name, printedAt: new Date().toLocaleString('th-TH') });
       const name = `สรุปยอดขาย-${title.replace(/[\\/:*?"<>|]/g, '')}-${sum.from}${sum.to !== sum.from ? '_' + sum.to : ''}.pdf`;
       const file = new File([blob], name, { type: 'application/pdf' });

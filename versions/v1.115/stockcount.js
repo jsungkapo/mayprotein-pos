@@ -201,7 +201,7 @@
     return pages.map(p => p.canvas);
   }
 
-  /** ใบย้ายสินค้า: t = { transfer_id, created_at, doc_date, from_name, to_name, status, note, created_by, received_*, cancel_*, items:[{name,sku,unit,qty_sent,qty_recv}] } */
+  /** ใบเบิกสินค้าระหว่างคลัง: t = { transfer_id, created_at, doc_date, from_name, to_name, status, note, created_by, received_*, cancel_*, items:[{name,sku,unit,qty_sent,qty_recv}] } */
   async function renderTransfer(t, opt) {
     opt = opt || {};
     const K = window.PdfKit;
@@ -226,7 +226,7 @@
       pg = K.newPage(); P = pg.P; pages.push(pg);
       P.text(opt.shop || 'MayProtein', L, 14, 10, { color: '#888' });
       P.text(`เลขที่ ${t.transfer_id}`, R, 14, 10.5, { align: 'right', bold: true });
-      P.text('ใบย้ายสินค้า', 105, 22, 18, { align: 'center', bold: true });
+      P.text('ใบเบิกสินค้าระหว่างคลัง', 105, 22, 18, { align: 'center', bold: true });
       P.text(`สถานะ: ${ST[t.status] || t.status}`, 105, 29, 11, { align: 'center', color: t.status === 'cancelled' ? '#c5221f' : recv ? '#137333' : '#b06000', bold: true });
       // จาก → ถึง
       fill(L, 34, 102, 50, '#f4f6f9'); fill(108, 34, R, 50, '#f4f6f9');
@@ -265,7 +265,7 @@
       P.text(label, x + 28, y + 23, 11, { align: 'center', color: '#555' });
     });
     if (t.status === 'cancelled') pages.forEach(p => { const c = p.ctx; c.save(); c.translate(105 * K.MM, 150 * K.MM); c.rotate(-0.5); c.fillStyle = 'rgba(197,34,31,.12)'; c.font = `900 ${60 * K.MM / 3}px sans-serif`; c.textAlign = 'center'; c.fillText('ยกเลิก', 0, 0); c.restore(); });
-    pages.forEach((p, i) => p.P.text(`MayProtein POS · ใบย้าย ${t.transfer_id} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · ใบเบิกระหว่างคลัง ${t.transfer_id} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
     return pages.map(p => p.canvas);
   }
 
@@ -349,7 +349,7 @@
     return pages.map(p => p.canvas);
   }
 
-  /** ใบเบิกใช้ / ตัดจ่ายสินค้า: g = { issue_id, doc_date, warehouse_name, purpose, campaign, requester, approver, created_by, items:[{name,sku,unit,qty,unit_cost,total_cost,lot_no,note}], total_cost, note, status } */
+  /** ใบนำสินค้าออก: g = { issue_id, doc_date, warehouse_name, purpose, campaign, requester, approver, created_by, items:[{name,sku,unit,qty,unit_cost,total_cost,lot_no,note}], total_cost, note, status } */
   async function renderIssue(g, opt) {
     opt = opt || {};
     const K = window.PdfKit;
@@ -373,8 +373,8 @@
       pg = K.newPage(); P = pg.P; pages.push(pg);
       P.text(opt.shop || 'MayProtein', L, 14, 10, { color: '#888' });
       P.text(`เลขที่ ${g.issue_id}`, R, 14, 10.5, { align: 'right', bold: true });
-      P.text('ใบเบิกใช้สินค้า', 105, 22, 18, { align: 'center', bold: true });
-      P.text('(ตัดจ่ายออกจากสต็อก — ไม่ได้ขาย)', 105, 28.5, 11, { align: 'center', color: '#666' });
+      P.text('ใบนำสินค้าออก', 105, 22, 18, { align: 'center', bold: true });
+      P.text('(นำออกจากสต็อก — ไม่ได้ขาย)', 105, 28.5, 11, { align: 'center', color: '#666' });
       fill(L, 33, 102, 55, '#f4f6f9'); fill(108, 33, R, 55, '#f4f6f9');
       P.text('วัตถุประสงค์', L + 3, 38.5, 9.5, { color: '#666' });
       P.text(P.fit(g.purpose || '-', 82, 13), L + 3, 45, 13, { bold: true });
@@ -416,7 +416,7 @@
       P.text(label, x + 28, y + 23, 11, { align: 'center', color: '#555' });
     });
     if (g.status === 'cancelled') pages.forEach(p => { const c = p.ctx; c.save(); c.translate(105 * K.MM, 150 * K.MM); c.rotate(-0.5); c.fillStyle = 'rgba(197,34,31,.12)'; c.font = `900 ${60 * K.MM / 3}px sans-serif`; c.textAlign = 'center'; c.fillText('ยกเลิก', 0, 0); c.restore(); });
-    pages.forEach((p, i) => p.P.text(`MayProtein POS · ใบเบิกใช้ ${g.issue_id} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
+    pages.forEach((p, i) => p.P.text(`MayProtein POS · ใบนำสินค้าออก ${g.issue_id} · พิมพ์ ${opt.printedAt || ''}${opt.by ? ' โดย ' + opt.by : ''} · หน้า ${i + 1}/${pages.length}`, 105, 290, 8.5, { align: 'center', color: '#999' }));
     return pages.map(p => p.canvas);
   }
 
@@ -522,7 +522,7 @@
     if (opt.value) P.text(m2(sumVal) + ' ฿', R - 1.5, y + 5, 10, { align: 'right', bold: true });
     y += 9;
     if (d.transit && d.transit.length) {
-      P.text(`ระหว่างย้าย (ส่งแล้ว ปลายทางยังไม่รับ — ไม่รวมในยอดด้านบน) รวม ${m2(d.transit.reduce((a, t) => a + t.qty, 0))} ชิ้น`, L + 1, y + 4, 9.5, { bold: true, color: '#b06000' }); y += 6;
+      P.text(`ระหว่างส่ง (ส่งแล้ว ปลายทางยังไม่รับ — ไม่รวมในยอดด้านบน) รวม ${m2(d.transit.reduce((a, t) => a + t.qty, 0))} ชิ้น`, L + 1, y + 4, 9.5, { bold: true, color: '#b06000' }); y += 6;
       d.transit.forEach(t => { if (y + 5 > BOTTOM) { newPage(); } P.text(P.fit(`${t.transfer_id} · ${t.from} → ${t.to} · ${t.items}`, R - L - 4, 8.5), L + 3, y + 4, 8.5, { color: '#555' }); y += 5; });
       y += 3;
     }
@@ -550,11 +550,11 @@
     renderStockByWh,
     renderStockSummary,
     renderIssue,
-    issueName: g => `ใบเบิกใช้-${g.issue_id}-${String(g.purpose || '').replace(/ \/ /g, '-')}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
+    issueName: g => `ใบนำสินค้าออก-${g.issue_id}-${String(g.purpose || '').replace(/ \/ /g, '-')}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
     renderPurchase,
     purchaseName: g => `ใบรับสินค้า-${g.gr_id}-${String(g.supplier || '').slice(0, 24)}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
     renderTransfer,
-    transferName: t => `ใบย้าย-${t.transfer_id}-${String(t.from_name || '').slice(0, 20)}-${String(t.to_name || '').slice(0, 20)}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
+    transferName: t => `ใบเบิกระหว่างคลัง-${t.transfer_id}-${String(t.from_name || '').slice(0, 20)}-${String(t.to_name || '').slice(0, 20)}.pdf`.replace(/[\\/:*?"<>|]/g, ''),
     renderSheet,
     sheetName: at => `ใบนับสต็อก-${String(at || '').slice(0, 10)}.pdf`,
     renderPages,
