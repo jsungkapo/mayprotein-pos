@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.120'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.121'; // ตั้งโดย tools/release.py
 const SESS_GRACE_MIN = 3; // เซิร์ฟเวอร์หมดเวลาช้ากว่าหน้าเว็บ 3 นาที → หน้าเว็บล็อกก่อนเสมอ (ไม่เด้งกลางการขาย)
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
