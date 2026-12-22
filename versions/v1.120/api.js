@@ -9,6 +9,7 @@
   const ERR = {
     unauthorized: 'กรุณาเข้าสู่ระบบใหม่',
     session_idle: 'ไม่ได้ใช้งานนานเกินกำหนด กรุณาใส่ PIN',
+    busy: 'ระบบกำลังบันทึกรายการของเครื่องอื่นอยู่ ลองอีกครั้ง',
     session_expired: 'ครบเวลาเข้าสู่ระบบ กรุณาใส่ PIN',
     forbidden: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
     NO_API: 'ยังไม่ได้ตั้งค่า URL ของเซิร์ฟเวอร์',
@@ -60,7 +61,10 @@
           return this.call(action, payload, Object.assign({}, opts, { _retry: true }));
         }
         if (j.error === 'unauthorized') { this.clearSession(); setTimeout(() => location.reload(), 1200); }
-        throw new Error(ERR[j.error] || j.error || 'เกิดข้อผิดพลาด');
+        const er = new Error(ERR[j.error] || j.error || 'เกิดข้อผิดพลาด');
+        er.code = j.error;
+        if (j.error === 'busy') er.network = true; // คิวเต็มชั่วคราว: ทำเหมือนเน็ตหลุด (บิลเข้าคิวส่งใหม่ ไม่หาย · client_id กันซ้ำ)
+        throw er;
       }
       this._lastCall = Date.now();
       if (j.session && j.session.ctx) { LS.set('pos_sess_' + j.session.ctx, JSON.stringify(j.session)); LS.set('pos_sess_exp', String(j.session.expires_at || '')); }
@@ -238,11 +242,46 @@
         input.value = '';
         let done = false;
         const finish = v => { if (done) return; done = true; window.removeEventListener('focus', onFocus); resolve(v); };
-        const onFocus = () => setTimeout(() => { if (!input.files.length) finish(null); }, 3000);
+        // กดยกเลิก: เบราว์เซอร์ใหม่ยิง cancel · เบราว์เซอร์เก่าไม่มี → ดูจากหน้าเว็บกลับมาโฟกัสแล้วยังไม่มีไฟล์
+        // (รอนาน 12 วิ: Android บางรุ่นกลับจากแอปกล้องแล้วส่งรูปช้า ถ้ารอสั้นรูปที่ถ่ายจะหาย)
+        const hasCancel = 'oncancel' in input;
+        const onFocus = () => setTimeout(() => { if (!input.files.length) finish(null); }, 12000);
         input.oncancel = () => finish(null);
         input.onchange = () => finish(input.files[0] || null);
-        window.addEventListener('focus', onFocus);
+        if (!hasCancel) window.addEventListener('focus', onFocus);
         input.click();
+      });
+    },
+
+    /** เลือกรูป: มือถือ/แท็บเล็ตให้เลือก 📷 ถ่ายรูป หรือ 🖼️ เลือกจากคลังภาพ (บางเครื่องเปิดได้อย่างเดียวถ้าไม่แยกปุ่ม)
+     *  คอม → เปิดหน้าต่างเลือกไฟล์ทันที · opts: { title, extra: [{ label, value }] } · คืน File | null | value ของปุ่ม extra */
+    pickImage(opts) {
+      opts = opts || {};
+      const touch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0;
+      const inp = camera => {
+        const i = document.createElement('input');
+        i.type = 'file'; i.accept = 'image/*'; i.style.display = 'none';
+        if (camera) i.setAttribute('capture', 'environment');
+        document.body.appendChild(i);
+        return POS.pickFile(i).then(f => { i.remove(); return f; });
+      };
+      if (!touch && !(opts.extra || []).length) return inp(false);
+      return new Promise(resolve => {
+        const el = document.createElement('div');
+        el.className = 'pick-sheet';
+        const btns = [['cam', '📷 ถ่ายรูป'], ['gal', '🖼️ เลือกจากคลังภาพ']].concat((opts.extra || []).map((x, k) => ['x' + k, x.label]));
+        el.innerHTML = `<div class="pick-box">${opts.title ? `<div class="pick-t">${POS.esc(opts.title)}</div>` : ''}${btns.map(b => `<button class="btn ${b[0][0] === 'x' ? 'line' : ''}" data-k="${b[0]}">${POS.esc(b[1])}</button>`).join('')}<button class="btn g" data-k="no">ยกเลิก</button></div>`;
+        document.body.appendChild(el);
+        const done = v => { el.remove(); resolve(v); };
+        el.onclick = e => {
+          if (e.target === el) return done(null);
+          const k = e.target.closest('[data-k]') && e.target.closest('[data-k]').dataset.k;
+          if (!k) return;
+          if (k === 'no') return done(null);
+          if (k[0] === 'x') return done(opts.extra[+k.slice(1)].value);
+          el.remove();
+          inp(k === 'cam').then(resolve); // เปิดจากการแตะปุ่มโดยตรง (เบราว์เซอร์อนุญาต)
+        };
       });
     },
 
@@ -572,7 +611,7 @@
     started: false, lastW: 0, pinging: false, timer: null,
     limitMs() {
       let s = null; try { s = JSON.parse(LS.get('pos_sess_' + POS.ctx) || 'null'); } catch (e) {}
-      return ((s && s.idle_min) || (POS.ctx === 'admin' ? 30 : 60)) * 60000;
+      return s && s.idle_min > 0 ? s.idle_min * 60000 : Infinity; // 0 / ไม่รู้ = ปิดล็อก (ตั้งค่า → 🔒)
     },
     start() {
       if (this.started) return; this.started = true;
@@ -588,7 +627,11 @@
         else if (!e.newValue && POS._lockP) POS._unlocked();
       });
       this.timer = setInterval(() => this.check(), 1000);
-      if (LS.get('pos_locked')) POS.lock(LS.get('pos_locked')); else this.check();
+      if (LS.get('pos_locked')) {
+        POS.lock(LS.get('pos_locked'));
+        // ค้างล็อกจากก่อนหน้า แต่ตอนนี้ปิดระบบล็อกแล้ว + token ยังใช้ได้ → ปลดให้เอง
+        POS.call('ping', {}, { noLock: true, timeout: 15000 }).then(() => { if (!isFinite(this.limitMs()) && POS._lockP) POS._unlocked(); }).catch(() => {});
+      } else this.check();
     },
     act() {
       if (POS._lockP || !POS.token()) return;
@@ -596,7 +639,7 @@
       if (n - this.lastW > 5000) { LS.set('pos_last_act', String(n)); this.lastW = n; }
       this.hideWarn();
       // ใช้งานอยู่แต่ไม่ได้คุยกับเซิร์ฟเวอร์ > 2 นาที → ping ให้เซิร์ฟเวอร์รู้ว่ายังใช้อยู่
-      if (n - POS._lastCall > 120000 && navigator.onLine !== false && !this.pinging) {
+      if (isFinite(this.limitMs()) && n - POS._lastCall > 120000 && navigator.onLine !== false && !this.pinging) {
         this.pinging = true; POS._lastCall = n;
         POS.call('ping', {}, { timeout: 15000 }).catch(() => {}).then(() => { this.pinging = false; });
       }
@@ -628,7 +671,8 @@
     let el = document.getElementById('lockScreen');
     if (el) el.remove();
     el = document.createElement('div'); el.id = 'lockScreen';
-    const why = reason === 'expired' ? 'ครบเวลาเข้าสู่ระบบแล้ว' : 'ไม่ได้ใช้งานเกิน ' + fmtMin(Idle.limitMs() / 60000);
+    const lim = Idle.limitMs();
+    const why = reason === 'expired' ? 'ครบเวลาเข้าสู่ระบบแล้ว' : isFinite(lim) ? 'ไม่ได้ใช้งานเกิน ' + fmtMin(lim / 60000) : 'ไม่ได้ใช้งานนานเกินกำหนด';
     el.innerHTML = `<div class="lock-box">
       <div class="lock-ic">🔒</div>
       <h2>ล็อกหน้าจอแล้ว</h2>
