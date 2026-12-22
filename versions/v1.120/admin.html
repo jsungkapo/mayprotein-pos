@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.117">
+<link rel="stylesheet" href="styles.css?v=1.120">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -117,6 +117,13 @@ details.box summary{list-style:none}details.box summary::before{content:'▸ ';c
 .crow .t b{display:block;font-size:14px;line-height:1.3}
 .crow .t small{color:var(--muted);font-size:12px}
 .crow input{width:72px;flex:none;text-align:center;font-size:18px;font-weight:700;padding:8px 4px}
+.ajrow{background:#fff;border-radius:12px;padding:10px;margin-bottom:6px;border:2px solid transparent}
+.ajrow.chg{border-color:#f2b705;background:#fffbea}
+.ajrow .t b{font-size:14px}.ajrow .t small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.ajrow .f{display:grid;grid-template-columns:84px 1fr 138px;gap:6px;margin-top:6px}
+.ajrow .f input{padding:7px 6px;font-size:15px;min-width:0}.ajrow .f input.q{text-align:center;font-weight:700}
+.ajrow .d{font-size:12px;margin-top:4px;color:#7a5a00}.ajrow .d:empty{display:none}
+.ajrow .f input.on{border-color:#f2b705;background:#fff}
 .crow .cexpr{display:block;color:#7a5a00!important;font-size:12px;word-break:break-all}
 .crow input{cursor:pointer;caret-color:transparent}
 #mCalc{z-index:64;align-items:flex-end}#mCalc .sheet{max-width:420px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
@@ -311,6 +318,7 @@ header.top{position:sticky;top:0;z-index:40}
     <a class="mi sub" data-go="docs">ประวัติเอกสาร</a>
     <a class="mi sub" data-go="stock">สต็อกคงเหลือ</a>
     <a class="mi sub" data-go="count">นับสต็อก</a>
+    <a class="mi sub" data-go="adj">🔒 ปรับยอดสต็อก (มาสเตอร์)</a>
   </div>
   <div class="gl">ลูกค้าและบุคลากร</div>
   <a class="mi" data-go="mem"><span class="ic">👥</span>สมาชิก (CRM)</a>
@@ -327,7 +335,7 @@ header.top{position:sticky;top:0;z-index:40}
   <a class="mi" onclick="sideOpen(false);POS.bugReport()"><span class="ic">🐞</span>แจ้งปัญหา</a>
 </nav>
 <div class="tabs" id="tabs">
-  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="day">ขายรายวัน</button><button data-t="sum">สรุปการขาย</button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">เบิกระหว่างคลัง <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">นำสินค้าออก</button><button data-t="docs">ประวัติเอกสาร</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
+  <button class="on" data-t="home">ค้นหา</button><button data-t="prod">สินค้า</button><button data-t="users">พนักงาน <span id="pendCnt"></span></button><button data-t="day">ขายรายวัน</button><button data-t="sum">สรุปการขาย</button><button data-t="whhub">คลังสินค้า</button><button data-t="wh">เบิกระหว่างคลัง <span id="trCnt"></span></button><button data-t="gr">รับเข้า</button><button data-t="iss">นำสินค้าออก</button><button data-t="docs">ประวัติเอกสาร</button><button data-t="stock">สต็อก</button><button data-t="count">นับสต็อก</button><button data-t="adj">ปรับยอดสต็อก</button><button data-t="mem">สมาชิก</button><button data-t="aff">ผู้แนะนำ</button><button data-t="rep">รายงาน</button><button data-t="ship">จัดส่ง</button><button data-t="log">ประวัติ</button><button data-t="set" id="tabSet" style="display:none">ตั้งค่า</button>
 </div>
 <div class="wrap">
   <div class="page on" id="p-home"><div class="home">
@@ -455,6 +463,26 @@ header.top{position:sticky;top:0;z-index:40}
     <button class="btn g" id="cClear">ล้างที่นับไว้ทั้งหมด</button><br><br>
     <div class="box"><h4 style="margin:0 0 8px;display:flex;justify-content:space-between">ประวัติการนับสต็อก <a onclick="loadCounts()" style="font-weight:400">↻</a></h4><div id="scList"><div class="empty">-</div></div></div>
   </div>
+  <div class="page" id="p-adj">
+    <div class="box">
+      <b>🛠️ ปรับยอดสต็อก · หลายรายการพร้อมกัน</b> <span class="tag">มาสเตอร์</span>
+      <div class="hint" style="margin:4px 0 8px">ตั้งยอดใหม่ + แก้ lot / วันหมดอายุ ทีละคลัง เช่น ตั้งยอดยกมาก่อนเริ่มใช้จริง · ช่องที่ว่าง = ไม่เปลี่ยน · ออกเป็นใบ ADJ มีประวัติก่อน/หลัง และยกเลิกได้ · ระบบจำที่กรอกไว้ในเครื่องนี้</div>
+      <div class="whsel"><label>คลัง</label><select id="ajWh"></select></div>
+      <label>เหตุผล *</label><input id="ajReason" placeholder="เช่น ตั้งยอดยกมาก่อนเริ่มใช้จริง">
+      <label>หมายเหตุ</label><input id="ajNote" placeholder="(ถ้ามี) เช่น นับโดยทีมคลัง 16/12">
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="ajClose"> สินค้าที่แก้ lot → ให้ lot อื่นของสินค้านั้นเป็น "ใช้หมดแล้ว"</label>
+      <div class="row" style="gap:6px;margin-top:10px"><button class="btn sm line" id="ajTpl">⬇️ ไฟล์แม่แบบ (Excel/CSV)</button><button class="btn sm line" id="ajImp">⬆️ นำเข้าไฟล์</button></div>
+      <input type="file" id="ajFile" accept=".csv,text/csv,text/plain" style="display:none">
+      <div class="hint" style="margin-top:4px">ดาวน์โหลดแม่แบบ → เปิดด้วย Excel กรอกช่อง "ยอดใหม่" / Lot / EXP → บันทึกเป็น CSV → นำเข้า</div>
+    </div>
+    <div class="cnt-top"><div class="prog" id="ajProg"></div>
+      <div class="row" style="gap:6px"><input id="ajQ" placeholder="🔍 ค้นหา"><select id="ajF" style="flex:none;width:120px"><option value="all">ทั้งหมด</option><option value="chg">ที่แก้แล้ว</option><option value="nolot">ยังไม่มี EXP</option></select></div></div>
+    <div id="ajFil"></div>
+    <div id="ajList"></div>
+    <button class="btn" id="ajGo">ตรวจสอบก่อนบันทึก</button><br><br>
+    <button class="btn g" id="ajClear">ล้างที่กรอกไว้ (คลังนี้)</button><br><br>
+    <div class="box"><h4 style="margin:0 0 8px;display:flex;justify-content:space-between">ประวัติใบปรับยอด <a onclick="loadAdjs()" style="font-weight:400">↻</a></h4><div id="ajHist"><div class="empty">-</div></div></div>
+  </div>
   <div class="page" id="p-mem">
     <div class="box" id="lrBox" style="display:none;border:2px solid #06c755"></div>
     <div class="box">
@@ -569,15 +597,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.117"></script>
+<script src="version.js?v=1.120"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.117"></script>
-<script src="api.js?v=1.117"></script>
-<script src="requisition.js?v=1.117"></script>
-<script src="report.js?v=1.117"></script>
-<script src="reportdash.js?v=1.117"></script>
-<script src="stockcount.js?v=1.117"></script>
-<script src="receipt.js?v=1.117"></script>
+<script src="config.js?v=1.120"></script>
+<script src="api.js?v=1.120"></script>
+<script src="requisition.js?v=1.120"></script>
+<script src="report.js?v=1.120"></script>
+<script src="reportdash.js?v=1.120"></script>
+<script src="stockcount.js?v=1.120"></script>
+<script src="receipt.js?v=1.120"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -599,12 +627,13 @@ window.addEventListener('DOMContentLoaded', () => POS.requireLogin(u => { me = u
 const isMaster = () => !!me && me.role === 'master';
 const isSeller = () => !!me && !POS.isAdmin();
 /** หน้าที่แต่ละสิทธิ์เข้าได้: พนักงานขาย = สมาชิก · แอดมิน = ทุกหน้า ยกเว้น ประวัติ/ตั้งค่า · มาสเตอร์ = ทั้งหมด */
-const canTab = t => t === 'home' || t === 'set' || (t === 'ship' || t === 'rep' || t === 'aff' || t === 'day' || t === 'sum' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
+const canTab = t => t === 'adj' ? isMaster() : t === 'home' || t === 'set' || (t === 'ship' || t === 'rep' || t === 'aff' || t === 'day' || t === 'sum' ? !isSeller() : (isSeller() ? t === 'mem' : isMaster() || t !== 'log'));
 function applyRole() {
   document.querySelectorAll('#tabs button[data-t]').forEach(b => b.style.display = canTab(b.dataset.t) ? '' : 'none');
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.style.display = canTab(a.dataset.go) ? '' : 'none');
   $('gWh').style.display = $('glProd').style.display = canTab('prod') ? '' : 'none';
   $('stAdjBox').style.display = $('sysSet').style.display = isMaster() ? '' : 'none';
+  document.querySelectorAll('.whseg [data-go="adj"]').forEach(x => x.style.display = isMaster() ? '' : 'none');
   document.querySelectorAll('.adm-only').forEach(x => x.style.display = isSeller() ? 'none' : '');
   if (!canTab(curTab())) go('home');
 }
@@ -619,6 +648,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 'docs') { if (!DOCS) docRange(30); else renderDocs(); }
   if (b.dataset.t === 'whhub') { renderHub(); load().then(renderHub); if (!GRS) loadGrs().then(renderHub); if (!ISS) loadIss().then(renderHub); }
   if (b.dataset.t === 'count') { renderCount(); load().then(renderCount); loadCounts(); }
+  if (b.dataset.t === 'adj') { renderAdj(); load().then(renderAdj); loadAdjs(); }
   if (b.dataset.t === 'wh') { renderBoard(); load().then(renderBoard); loadTransfers(); }
   if (b.dataset.t === 'log') loadLogs();
   if (b.dataset.t === 'home') renderHome();
@@ -654,19 +684,8 @@ function renderAll() {
 /* ---------- image picking ---------- */
 // รูปจะขึ้นตัวอย่างทันที แล้วอัปโหลดไป Google Drive เบื้องหลัง ปุ่มบันทึกจะรอให้อัปโหลดเสร็จก่อน
 const uploads = new Set();
-function pickFile() {
-  return new Promise(resolve => {
-    const f = $('fileIn'); f.value = '';
-    let picked = false, done = false;
-    const finish = v => { if (done) return; done = true; window.removeEventListener('focus', onFocus); resolve(v); };
-    // กดยกเลิกในหน้าต่างเลือกรูป: เบราว์เซอร์ใหม่ยิง cancel, เบราว์เซอร์เก่าดูจากหน้าเว็บกลับมาโฟกัสแล้วไม่มีไฟล์
-    const onFocus = () => setTimeout(() => { if (!picked && !f.files.length) finish(null); }, 3000);
-    f.oncancel = () => finish(null);
-    window.addEventListener('focus', onFocus);
-    f.onchange = () => { picked = true; finish(f.files[0] || null); };
-    f.click();
-  });
-}
+// มือถือ/แท็บเล็ต: ให้เลือก ถ่ายรูป หรือ คลังภาพ · คอม: เปิดหน้าต่างเลือกไฟล์ (POS.pickImage)
+function pickFile() { return POS.pickImage(); }
 function imgBlock(url, fallback, extra, hint) {
   const up = String(url || '').startsWith('data:');
   return `<div class="imgEdit"><div class="pv ${extra || ''}">${url ? `<img src="${esc(url)}" alt="" onerror="POS.imgFix(this)">` : fallback}${up ? '<div class="up"><span class="spin"></span> กำลังอัปโหลด</div>' : ''}</div><div class="bt"><button class="btn sm line" data-act="img">${url ? 'เปลี่ยนรูป' : 'อัปโหลดรูป'}</button>${url ? '<button class="btn sm danger" data-act="noimg">ลบรูป</button>' : ''}<div class="hint">${hint ? hint : extra === 'qr' ? 'รูป QR พร้อมเพย์' : 'ระบบจะครอปเป็นสี่เหลี่ยมจัตุรัสให้'}</div></div></div>`;
@@ -770,7 +789,7 @@ function prodFilter() {
   return PFIL;
 }
 /* ตัวกรองหมวด / หมวดย่อยแบบเดียวกับหน้าสินค้า สำหรับรายการสินค้าในคลัง (สต็อก · เบิกระหว่างคลัง · นับสต็อก) — จำแยกแต่ละหน้า */
-const IFIL = {}, IFIL_DRAW = { stock: () => renderStockTab(), tf: () => renderTfList(), count: () => renderCount() };
+const IFIL = {}, IFIL_DRAW = { stock: () => renderStockTab(), tf: () => renderTfList(), count: () => renderCount(), adj: () => renderAdj() };
 function ifilGet(k) { if (!IFIL[k]) { try { IFIL[k] = JSON.parse(localStorage.getItem('pos_ifil_' + k)) || { cat: '', sub: '' }; } catch (e) { IFIL[k] = { cat: '', sub: '' }; } } return IFIL[k]; }
 function ifilSet(k, cat, sub) { IFIL[k] = { cat, sub }; try { localStorage.setItem('pos_ifil_' + k, JSON.stringify(IFIL[k])); } catch (e) {} IFIL_DRAW[k](); }
 /** วาดปุ่มกรองใน elId แล้วคืนรายการที่ผ่านตัวกรอง (items ต้องมี .cat .sub) */
@@ -1330,6 +1349,7 @@ function whSelects() {
   $('stWh').innerHTML = whOptions(whPref('stock'), true); $('stWh').value = whPref('stock');
   $('stAdjWh').innerHTML = whOptions(whPref('adj')); $('stAdjWh').value = whPref('adj');
   const cw = whPref('count'); $('cWh').innerHTML = whOptions(cw); $('cWh').value = cw;
+  const aw = whPref('adjm'); $('ajWh').innerHTML = whOptions(aw); $('ajWh').value = aw;
   if (cw !== draftWh) loadDraft();
   const pend = (TRS || []).filter(t => t.status === 'sent').length;
   $('trCnt').innerHTML = pend ? `<span class="tag warn" style="margin:0">${pend}</span>` : '';
@@ -1472,6 +1492,240 @@ $('cSave').onclick = async () => {
     await load(); renderCount();
   } catch (e) { POS.toast(e.message, true); busy(b, false); }
 };
+
+/* ---------- ปรับยอดสต็อก (ADJ) — มาสเตอร์ ----------
+ * draft ต่อคลัง (localStorage pos_adj_draft_<wh>): { reason, note, items: { id: { sys, qty, lot_no, exp } } }
+ * lot ที่แก้ = lot ที่หมดอายุเร็วสุดของสินค้า (lot ปัจจุบัน) · เปลี่ยนเลข lot = lot ใหม่ · เปลี่ยนแค่ EXP / ใส่เลขให้ lot ที่ไม่มีเลข = แก้ lot เดิม */
+const AJ_KEY = 'pos_adj_draft';
+let AJ = { items: {} }, ajWh = null, ADJS = null;
+const ajW = () => $('ajWh').value || whPref('adjm');
+function ajLoad() { ajWh = ajW(); try { AJ = JSON.parse(localStorage.getItem(AJ_KEY + '_' + ajWh) || 'null') || { items: {} }; } catch (e) { AJ = { items: {} }; } }
+const ajSave = () => { try { localStorage.setItem(AJ_KEY + '_' + ajWh, JSON.stringify(AJ)); } catch (e) {} };
+const ajCurLot = id => lotsOf(id)[0] || null;
+/** สถานะของแถว: จำนวนใหม่ / lot ที่เปลี่ยน เทียบกับของจริงตอนนี้ */
+function ajRow(it) {
+  const d = AJ.items[it.id] || {}, cur = ajCurLot(it.id);
+  const qty = d.qty === '' || d.qty == null ? null : +d.qty;
+  const ln = d.lot_no !== undefined ? d.lot_no : cur ? cur.lot_no : '', ex = d.exp !== undefined ? d.exp : cur ? cur.exp_date : '';
+  const lotChg = (d.lot_no !== undefined || d.exp !== undefined) && (ln !== (cur ? cur.lot_no : '') || ex !== (cur ? cur.exp_date : '')) && !!(ln || ex);
+  const sys = d.sys != null && qty !== null ? d.sys : it.stock;
+  return { d, cur, qty, ln, ex, lotChg, sys, qtyChg: qty !== null && qty !== it.stock, chg: (qty !== null && qty !== it.stock) || lotChg };
+}
+function ajPayload(it, r) {
+  const o = { item_id: it.id };
+  if (r.qtyChg) { o.qty = r.qty; o.system_qty = r.sys; }
+  if (r.lotChg) {
+    const keep = r.cur && (!r.cur.lot_no || r.cur.lot_no === r.ln);
+    o.lot = { lot_id: keep ? r.cur.lot_id : '', lot_no: r.ln, exp_date: r.ex };
+  }
+  return o;
+}
+function renderAdj() {
+  if (!$('p-adj').classList.contains('on') && ajWh) return;
+  if (ajWh !== ajW()) ajLoad();
+  const all = countItems(ajW());
+  $('ajReason').value = AJ.reason || ''; $('ajNote').value = AJ.note || '';
+  const q = $('ajQ').value.trim().toLowerCase(), f = $('ajF').value;
+  const rows = all.map(it => ({ it, r: ajRow(it) }));
+  ajProgress(rows);
+  const inF = new Set(ifil('adj', 'ajFil', all).map(x => x.id));
+  const show = rows.filter(x => inF.has(x.it.id) && (f === 'all' || (f === 'chg' ? x.r.chg : !x.r.ex)) && (!q || (x.it.name + ' ' + (x.it.sku || '')).toLowerCase().includes(q)));
+  let html = '', last = null;
+  show.forEach(({ it, r }) => {
+    if (it.cat !== last) { html += `<div class="grp">${esc(it.cat)}</div>`; last = it.cat; }
+    const more = lotsOf(it.id).length - 1;
+    html += `<div class="ajrow ${r.chg ? 'chg' : ''}" data-id="${esc(it.id)}"><div class="t"><b>${esc(it.name)}</b><small>${esc(it.sku || '')} · ในระบบ ${it.stock} ${esc(it.unit || '')}${r.cur ? ` · ${r.cur.lot_no ? 'Lot ' + esc(r.cur.lot_no) + ' ' : ''}${expBadge(r.cur, true)}` : ' · ยังไม่มี lot'}${more > 0 ? ` · +${more} lot` : ''}${it.off ? ' · ปิดขาย' : ''}</small></div>
+      <div class="f"><input class="q ${r.qtyChg ? 'on' : ''}" type="number" inputmode="numeric" min="0" step="1" placeholder="${it.stock}" value="${r.qty === null ? '' : r.qty}" title="ยอดใหม่ (ว่าง = ไม่เปลี่ยน)">
+        <input class="ln ${r.lotChg ? 'on' : ''}" placeholder="เลข lot" value="${esc(r.ln)}" autocapitalize="characters"><input class="ex ${r.lotChg ? 'on' : ''}" type="date" value="${esc(r.ex)}"></div>
+      <div class="d">${ajDiff(it, r)}</div></div>`;
+  });
+  $('ajList').innerHTML = html || '<div class="empty">ไม่มีรายการ</div>';
+  $('ajList').querySelectorAll('.ajrow').forEach(row => {
+    const id = row.dataset.id, it = all.find(x => x.id === id);
+    const q1 = row.querySelector('.q'), ln = row.querySelector('.ln'), ex = row.querySelector('.ex');
+    // อัปเดตเฉพาะแถวนี้ (ไม่วาดใหม่ทั้งหน้า → แตะช่องถัดไปได้เลย ไม่หลุดโฟกัส)
+    const refresh = () => {
+      const r = ajRow(it);
+      if (!r.chg && AJ.items[id] && !r.qtyChg) { const d = AJ.items[id]; if (d.qty === '' || d.qty == null) delete AJ.items[id]; }
+      ajSave();
+      row.classList.toggle('chg', r.chg); q1.classList.toggle('on', r.qtyChg); ln.classList.toggle('on', r.lotChg); ex.classList.toggle('on', r.lotChg);
+      row.querySelector('.d').innerHTML = ajDiff(it, r); bindUndo();
+      ajProgress(all.map(x => ({ it: x, r: ajRow(x) })));
+    };
+    const put = (k, v) => { const d = AJ.items[id] = AJ.items[id] || {}; d[k] = v; if (k === 'qty') d.sys = it.stock; };
+    q1.onchange = () => { const v = q1.value.trim(); if (v !== '' && !(+v >= 0 && +v % 1 === 0)) { POS.toast('ใส่จำนวนเต็ม 0 ขึ้นไป', true); q1.value = ''; } put('qty', q1.value.trim()); refresh(); };
+    ln.onchange = () => { put('lot_no', ln.value.trim()); if (AJ.items[id].exp === undefined) put('exp', ex.value); refresh(); };
+    ex.onchange = () => { put('exp', ex.value); if (AJ.items[id].lot_no === undefined) put('lot_no', ln.value.trim()); refresh(); };
+    const bindUndo = () => { const u = row.querySelector('[data-undo]'); if (u) u.onclick = () => { delete AJ.items[id]; ajSave(); renderAdj(); }; };
+    bindUndo();
+  });
+}
+const ajDmy = d => d ? 'EXP ' + d.split('-').reverse().join('/') : '';
+function ajProgress(rows) {
+  const chg = rows.filter(x => x.r.chg), nq = chg.filter(x => x.r.qtyChg).length, nl = chg.filter(x => x.r.lotChg).length;
+  $('ajProg').innerHTML = `<span>แก้แล้ว <b>${chg.length}</b> / ${rows.length}</span><span>จำนวน ${nq}</span><span>lot / EXP ${nl}</span>`;
+  $('ajGo').textContent = chg.length ? `ตรวจสอบก่อนบันทึก (${chg.length} รายการ)` : 'ตรวจสอบก่อนบันทึก';
+}
+function ajDiff(it, r) {
+  if (!r.chg) return '';
+  const dq = r.qtyChg ? r.qty - it.stock : 0;
+  return (r.qtyChg ? `ยอด ${it.stock} → <b>${r.qty}</b> (${dq > 0 ? '+' : ''}${dq})` : '') + (r.qtyChg && r.lotChg ? ' · ' : '') +
+    (r.lotChg ? (r.cur && r.cur.lot_no && r.cur.lot_no !== r.ln ? 'lot ใหม่ ' : r.cur ? 'แก้ lot ' : 'เพิ่ม lot ') + esc(r.ln || '(ไม่มีเลข)') + (r.ex ? ' EXP ' + esc(r.ex.split('-').reverse().join('/')) : '') : '') +
+    ' <a data-undo="1">ยกเลิกแถวนี้</a>';
+}
+$('ajWh').onchange = () => { whPref('adjm', $('ajWh').value); ajLoad(); renderAdj(); };
+$('ajQ').oninput = renderAdj; $('ajF').onchange = renderAdj;
+$('ajReason').oninput = () => { AJ.reason = $('ajReason').value; ajSave(); };
+$('ajNote').oninput = () => { AJ.note = $('ajNote').value; ajSave(); };
+$('ajClear').onclick = async () => {
+  if (!Object.keys(AJ.items).length) return;
+  if (!await confirmBox('ล้างที่กรอกไว้ของ ' + whName(ajW()) + '?', 'ยังไม่ได้บันทึกเข้าระบบ จะหายทั้งหมด', 'ล้าง', true)) return;
+  AJ = { items: {}, reason: AJ.reason, note: AJ.note }; ajSave(); renderAdj();
+};
+/* ไฟล์แม่แบบ: CSV (UTF-8 + BOM ให้ Excel อ่านภาษาไทยได้) · คอลัมน์ รหัส = ใช้จับคู่ ห้ามแก้ */
+const AJ_COLS = ['รหัส (ห้ามแก้)', 'SKU', 'สินค้า', 'หมวด', 'หน่วย', 'ยอดในระบบ', 'ยอดใหม่', 'Lot', 'EXP (ปี-เดือน-วัน)'];
+$('ajTpl').onclick = async () => {
+  const b = $('ajTpl'); busy(b, true); await load(); busy(b, false, '⬇️ ไฟล์แม่แบบ (Excel/CSV)');
+  const all = countItems(ajW()).sort((a, b2) => (a.cat || '').localeCompare(b2.cat || '', 'th') || a.name.localeCompare(b2.name, 'th'));
+  const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['คลัง', ajW(), whName(ajW()), 'ดาวน์โหลด ' + new Date().toLocaleString('th-TH')].map(cell).join(','), AJ_COLS.map(cell).join(',')];
+  all.forEach(it => { const l = ajCurLot(it.id); lines.push([it.id, it.sku || '', it.name, it.cat, it.unit || '', it.stock, '', l ? l.lot_no : '', l ? l.exp_date : ''].map(cell).join(',')); });
+  const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = `ปรับยอด-${whName(ajW()).replace(/[\\/:*?"<>|]/g, '')}-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+$('ajImp').onclick = () => { $('ajFile').value = ''; $('ajFile').click(); };
+function csvParse(text) {
+  const first = text.split(/\r?\n/).find(l => l.trim()) || '';
+  const sep = (first.match(/\t/g) || []).length > (first.match(/,/g) || []).length ? '\t' : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim()));
+}
+/** วันที่จาก Excel: 2027-03-15 · 15/3/2027 · 15/03/2570 (พ.ศ.) · เลขวันของ Excel (46461) */
+function ajDate(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  let m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  let y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+  else if (/^\d{5}$/.test(v)) { const t = new Date(Date.UTC(1899, 11, 30) + +v * 864e5); y = t.getUTCFullYear(); mo = t.getUTCMonth() + 1; d = t.getUTCDate(); }
+  else return null;
+  if (y > 2400) y -= 543;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (!(mo >= 1 && mo <= 12 && dt.getUTCDate() === d && y >= 2000 && y <= 2100)) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+$('ajFile').onchange = async () => {
+  const f = $('ajFile').files[0]; if (!f) return;
+  const buf = await f.arrayBuffer();
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('windows-874').decode(buf); } // Excel บันทึก CSV แบบภาษาไทย (ANSI)
+  text = text.replace(/^\ufeff/, '');
+  const rows = csvParse(text);
+  const hi = rows.findIndex(r => /^รหัส/.test(r[0] || ''));
+  if (hi < 0) return POS.toast('ไม่ใช่ไฟล์แม่แบบปรับยอด (ไม่พบคอลัมน์ "รหัส") — ดาวน์โหลดแม่แบบใหม่', true);
+  const H = rows[hi], col = re => H.findIndex(h => re.test(h));
+  const cId = 0, cSku = col(/^SKU/i), cNew = col(/^ยอดใหม่/), cLot = col(/^Lot/i), cExp = col(/^EXP/i);
+  const meta = rows.slice(0, hi).find(r => r[0] === 'คลัง');
+  if (meta && meta[1] && meta[1] !== ajW() && !await confirmBox('ไฟล์นี้เป็นของคลังอื่น', `ไฟล์: ${meta[2] || meta[1]}\nตอนนี้เลือก: ${whName(ajW())}\n\nนำเข้าเข้าคลังที่เลือกอยู่ตอนนี้?`, 'นำเข้าต่อ', true)) return;
+  const all = countItems(ajW()), byId = {}, bySku = {};
+  all.forEach(it => { byId[it.id] = it; if (it.sku) bySku[String(it.sku).trim()] = it; });
+  let n = 0; const miss = [], bad = [];
+  rows.slice(hi + 1).forEach((r, i) => {
+    if (!r.some(Boolean)) return;
+    const it = byId[r[cId]] || (cSku >= 0 && bySku[r[cSku]]);
+    if (!it) { miss.push(r[2] || r[cId] || 'แถว ' + (hi + i + 2)); return; }
+    const cur = ajCurLot(it.id), d = {};
+    const nv = cNew >= 0 ? String(r[cNew] || '').replace(/,/g, '').trim() : '';
+    if (nv !== '') { if (!(+nv >= 0 && +nv % 1 === 0)) { bad.push(it.name + ': ยอดใหม่ "' + nv + '"'); return; } if (+nv !== it.stock) { d.qty = String(+nv); d.sys = it.stock; } }
+    const ln = cLot >= 0 ? String(r[cLot] || '').trim() : (cur ? cur.lot_no : ''), exRaw = cExp >= 0 ? r[cExp] : '';
+    const ex = ajDate(exRaw);
+    if (ex === null) { bad.push(it.name + ': EXP "' + exRaw + '"'); return; }
+    if ((ln || ex) && (ln !== (cur ? cur.lot_no : '') || ex !== (cur ? cur.exp_date : ''))) { d.lot_no = ln; d.exp = ex; }
+    if (Object.keys(d).length) { AJ.items[it.id] = d; n++; }
+  });
+  ajSave(); $('ajF').value = 'chg'; renderAdj();
+  const msg = [`นำเข้า ${n} รายการที่เปลี่ยน`].concat(miss.length ? [`ไม่พบสินค้า ${miss.length} แถว: ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ' …' : ''}`] : [], bad.length ? [`ข้อมูลไม่ถูกต้อง ${bad.length} แถว (ข้ามไว้):\n• ${bad.slice(0, 8).join('\n• ')}`] : []);
+  if (miss.length || bad.length) confirmBox('ผลการนำเข้า', msg.join('\n\n') + '\n\nตรวจในตารางก่อนกดบันทึก', 'ตกลง'); else POS.toast(msg[0] + ' · ตรวจในตารางก่อนบันทึก');
+};
+$('ajGo').onclick = async () => {
+  await load();
+  const all = countItems(ajW());
+  const chg = all.map(it => ({ it, r: ajRow(it) })).filter(x => x.r.chg);
+  if (!chg.length) return POS.toast('ยังไม่ได้แก้รายการไหน', true);
+  const reason = $('ajReason').value.trim();
+  if (!reason) { $('ajReason').focus(); return POS.toast('ใส่เหตุผลการปรับยอดก่อน', true); }
+  const qs = chg.filter(x => x.r.qtyChg), up = qs.reduce((t, x) => t + Math.max(x.r.qty - x.it.stock, 0), 0), dn = qs.reduce((t, x) => t + Math.min(x.r.qty - x.it.stock, 0), 0);
+  const val = qs.reduce((t, x) => t + (x.r.qty - x.it.stock) * (((P(x.it.id) || P((V(x.it.id) || {}).product_id) || {}).cost) || 0), 0);
+  const stale = qs.filter(x => x.r.sys !== x.it.stock);
+  const el = $('subSheet');
+  el.innerHTML = `<div class="fhead"><h3>ตรวจสอบใบปรับยอด · ${esc(whName(ajW()))}</h3><button class="fx" onclick="closeM('mSub')">✕</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="tag">${chg.length} รายการ</span><span class="tag ok">เพิ่ม +${money(up)}</span><span class="tag bad">ลด ${money(dn)}</span><span class="tag">lot ${chg.filter(x => x.r.lotChg).length}</span><span class="tag">มูลค่าทุน ${val >= 0 ? '+' : ''}${money(Math.round(val))} ฿</span></div>
+    ${stale.length ? `<div class="box" style="background:#fff4e0;margin:0 0 8px">⚠️ ยอดในระบบเปลี่ยนไประหว่างกรอก ${stale.length} รายการ (เช่น มีการขาย) — จะตั้งเป็นยอดที่กรอกไว้</div>` : ''}
+    <div style="max-height:46vh;overflow:auto;font-size:14px">${chg.map(({ it, r }) => `<div style="padding:5px 0;border-bottom:1px solid #eee"><b>${esc(it.name)}</b><br>
+      ${r.qtyChg ? `ยอด ${it.stock} → <b>${r.qty}</b> <span style="color:${r.qty - it.stock < 0 ? 'var(--bad)' : 'var(--ok)'}">(${r.qty - it.stock > 0 ? '+' : ''}${r.qty - it.stock})</span>` : ''}
+      ${r.lotChg ? `${r.qtyChg ? ' · ' : ''}Lot ${esc(r.cur ? (r.cur.lot_no || '-') + ' ' + ajDmy(r.cur.exp_date) : '—')} → <b>${esc((r.ln || '-') + ' ' + ajDmy(r.ex))}</b>` : ''}</div>`).join('')}</div>
+    <div class="hint" style="margin-top:8px">เหตุผล: ${esc(reason)}${$('ajClose').checked ? ' · lot อื่นของสินค้าที่แก้ lot จะเป็น "ใช้หมดแล้ว"' : ''}</div>
+    <div class="ffoot"><button class="btn g" onclick="closeM('mSub')">กลับไปแก้</button><button class="btn" id="ajOk">ยืนยันปรับยอด</button></div>`;
+  $('mSub').classList.add('on', 'card');
+  $('ajOk').onclick = async () => {
+    const b = $('ajOk'); busy(b, true);
+    const payload = { warehouse_id: ajW(), reason, note: $('ajNote').value.trim(), close_other_lots: $('ajClose').checked, items: chg.map(x => ajPayload(x.it, x.r)), force: stale.length > 0 };
+    try {
+      let r;
+      try { r = await POS.call('createAdjust', payload, { timeout: 120000 }); }
+      catch (e) {
+        if (!/^STALE:/.test(e.message)) throw e;
+        if (!await confirmBox('ยอดเปลี่ยนระหว่างกรอก', e.message.slice(6) + '\n\nตั้งเป็นยอดที่กรอกไว้อยู่ดี?', 'ตั้งตามที่กรอก', true)) { busy(b, false, 'ยืนยันปรับยอด'); return; }
+        r = await POS.call('createAdjust', Object.assign(payload, { force: true }), { timeout: 120000 });
+      }
+      D.lots = r.lots;
+      AJ = { items: {} }; ajSave();
+      closeM('mSub'); POS.toast(`บันทึก ${r.adjust.adj_id} แล้ว`);
+      if (r.auto_hidden && r.auto_hidden.length) POS.toast('ปิดขายอัตโนมัติ (สต็อก 0): ' + r.auto_hidden.join(', '));
+      ADJS = [r.adjust].concat(ADJS || []); renderAdjs(); openAdjDoc(r.adjust);
+      await load(); renderAdj();
+    } catch (e) { POS.toast(e.message, true); busy(b, false, 'ยืนยันปรับยอด'); }
+  };
+};
+async function loadAdjs() {
+  try { ADJS = (await POS.call('listAdjusts')).adjusts; renderAdjs(); } catch (e) { $('ajHist').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderAdjs() {
+  if (!ADJS) return;
+  $('ajHist').innerHTML = ADJS.map((a, i) => `<div class="rqi"><div class="t"><b>${esc(a.adj_id)} ${whPill(a.warehouse_id)}${a.status === 'cancelled' ? ' <span class="tag bad">ยกเลิก</span>' : ''}</b>
+    <small>${esc(Requisition.thaiDate(a.created_at.slice(0, 10)))} ${esc(a.created_at.slice(11, 16))} · ${esc(a.created_by)} · ${esc(a.reason)} · ${a.lines} รายการ${a.qty_in ? ` · <span style="color:var(--ok)">+${a.qty_in}</span>` : ''}${a.qty_out ? ` · <span style="color:var(--bad)">${a.qty_out}</span>` : ''}${a.lot_changes ? ` · lot ${a.lot_changes}` : ''}</small></div>
+    <span style="display:flex;gap:4px;flex:none"><button class="btn sm line" data-ad="${i}">📄</button>${a.status !== 'cancelled' ? `<button class="btn sm g" data-ac="${i}">ยกเลิก</button>` : ''}</span></div>`).join('') || '<div class="empty">ยังไม่มีใบปรับยอด</div>';
+  $('ajHist').querySelectorAll('[data-ad]').forEach(b => b.onclick = () => openAdjDoc(ADJS[+b.dataset.ad]));
+  $('ajHist').querySelectorAll('[data-ac]').forEach(b => b.onclick = () => cancelAdj(ADJS[+b.dataset.ac]));
+}
+async function cancelAdj(a) {
+  const reason = prompt(`ยกเลิก ${a.adj_id}? จำนวนและ lot จะกลับเป็นค่าก่อนปรับ\n(ถ้ามีการขาย/ปรับหลังจากนั้น ยอดจะถูกหักคืนตามส่วนต่างของใบนี้)\n\nเหตุผลที่ยกเลิก:`);
+  if (!reason || !reason.trim()) return;
+  try {
+    let r;
+    try { r = await POS.call('cancelAdjust', { adj_id: a.adj_id, reason: reason.trim() }); }
+    catch (e) {
+      if (!/^NEG:/.test(e.message)) throw e;
+      if (!await confirmBox('สต็อกจะติดลบ', e.message.slice(4) + '\n\nยกเลิกต่อ?', 'ยกเลิกใบนี้', true)) return;
+      r = await POS.call('cancelAdjust', { adj_id: a.adj_id, reason: reason.trim(), force: true });
+    }
+    D.lots = r.lots; ADJS = ADJS.map(x => x.adj_id === a.adj_id ? r.adjust : x); renderAdjs(); POS.toast('ยกเลิกแล้ว · คืนค่าเดิม'); await load(); renderAdj();
+  } catch (e) { POS.toast(e.message, true); }
+}
+function openAdjDoc(a) {
+  showDoc({ title: `ใบปรับยอดสต็อก ${a.adj_id}`, what: 'ใบปรับยอด', name: StockCountDoc.adjustName(a),
+    sumHtml: `<div class="hint" style="margin-bottom:8px">${esc(a.warehouse_name)} · ${esc(a.reason)} · ${a.lines} รายการ${a.status === 'cancelled' ? ' · <b style="color:var(--bad)">ยกเลิกแล้ว</b>' : ''}</div>`,
+    pages: () => StockCountDoc.renderAdjust(a, { shop: D.settings.shop_name, printedAt: new Date().toLocaleString('th-TH') }) });
+}
 
 /* ---------- คลัง: การ์ดคลัง + ฟอร์มใบเบิกระหว่างคลัง (ติ๊กเลือกหลายรายการ) ---------- */
 let TRS = null;
@@ -2405,8 +2659,7 @@ function openGr() {
     $('grAdd').onclick = () => { keep(); gr.lines.push(grBlank()); saveGr(); render(); };
     $('grNewProd').onclick = () => { keep(); GR_NEWPROD = true; closeM('mSub'); editProduct(''); POS.toast('กรอกข้อมูลสินค้าใหม่ แล้วกดบันทึก — จะกลับมาที่ใบรับเข้าให้เอง'); };
     $('grVat').onclick = () => { keep(); const s = grSums(); gr.vat = Math.round((s.sub - (+gr.discount || 0)) * 7) / 100; saveGr(); render(); };
-    $('grPic').onclick = () => $('grFile').click();
-    $('grFile').onchange = async () => { const f = $('grFile').files[0]; if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
+    $('grPic').onclick = async () => { const f = await POS.pickImage({ title: 'รูปบิล / ใบกำกับ' }); if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
     if ($('grPicX')) $('grPicX').onclick = () => { keep(); gr.bill_image = ''; saveGr(); render(); };
     $('grClear').onclick = async () => { if (!await confirmBox('ล้างฟอร์มใบรับสินค้า?', 'ที่กรอกไว้จะหายทั้งหมด', 'ล้าง', true)) return; gr = grNew(); saveGr(); render(); };
     $('grSave').onclick = grSave;
@@ -3072,6 +3325,8 @@ function renderSettings() {
         <br><button class="btn" id="sSave">บันทึกการตั้งค่าทั่วไป</button>
       </div>
       <div class="sec"><h4>🔒 ล็อกหน้าจออัตโนมัติ</h4>
+        <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="ss_on" ${s.sess_lock_on === '1' ? 'checked' : ''}> <b>เปิดใช้ล็อกหน้าจอ / หมดเวลาเข้าสู่ระบบ</b></label>
+        <div class="hint" style="margin-bottom:8px">${s.sess_lock_on === '1' ? '🟢 เปิดอยู่' : '⚪ ปิดอยู่ — ไม่ล็อก ไม่หมดเวลา (เข้าสู่ระบบครั้งเดียวอยู่ได้ 30 วัน) · ตัวเลขด้านล่างจะใช้เมื่อเปิด'}</div>
         <div class="hint" style="margin-bottom:8px">ไม่ได้ใช้งานครบเวลา หรือเข้าสู่ระบบครบเวลาสูงสุด → หน้าจอล็อก ใส่ PIN แล้วทำต่อได้ทันที (ตะกร้า / งานที่ทำค้างไม่หาย) · ก่อนล็อก 1 นาทีมีแถบเตือน · ไม่มีอินเทอร์เน็ตจะยังไม่ล็อก (ขายออฟไลน์ต่อได้)</div>
         <b style="font-size:14px">ไม่ได้ใช้งาน (นาที)</b>
         <div class="row" style="gap:8px"><div><label>หน้าขาย (ทุกคน)</label><input id="ss_sess_idle_pos" type="number" inputmode="numeric" min="1" max="340" value="${esc(s.sess_idle_pos || '60')}"></div>
@@ -3135,8 +3390,9 @@ function renderSettings() {
         if (!(v >= 1) || (idle && (v > 340 || v % 1)) || (!idle && v > 720)) return POS.toast(idle ? 'เวลาไม่ได้ใช้งาน: ใส่ 1–340 นาที (จำนวนเต็ม)' : 'เวลาสูงสุด: ใส่ 1–720 ชั่วโมง', true);
         g[k] = String(v);
       }
+      g.sess_lock_on = $('ss_on').checked ? '1' : '0';
       busy(b, true);
-      try { const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast('บันทึกแล้ว'); }
+      try { const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast(g.sess_lock_on === '1' ? 'บันทึกแล้ว · เปิดล็อกหน้าจอ' : 'บันทึกแล้ว · ปิดล็อกหน้าจอ'); renderSettings(); }
       catch (e) { POS.toast(e.message, true); }
       busy(b, false, 'บันทึกการล็อกหน้าจอ');
     };
@@ -3162,7 +3418,7 @@ function go(t) {
   if (b && b.style.display !== 'none') b.click();
   sideOpen(false); window.scrollTo(0, 0);
 }
-const WH_TABS = ['whhub', 'wh', 'gr', 'iss', 'docs', 'stock', 'count'];
+const WH_TABS = ['whhub', 'wh', 'gr', 'iss', 'docs', 'stock', 'count', 'adj'];
 function navSync(t) {
   document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.classList.toggle('on', a.dataset.go === t));
   $('gWhHead').classList.toggle('on', WH_TABS.includes(t));
@@ -3173,7 +3429,7 @@ function navSync(t) {
 document.querySelectorAll('#side a.mi[data-go]').forEach(a => a.onclick = () => go(a.dataset.go));
 $('gWhHead').onclick = () => { if (!WH_TABS.includes(curTab())) go('whhub'); else $('gWh').classList.toggle('closed'); };
 // แถบสลับ คลัง / สต็อก / นับสต็อก ด้านบนของ 3 หน้า (อยู่ในเมนูเดียวกัน)
-WH_TABS.filter(t => t !== 'whhub').forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['whhub', '🏠'], ['wh', '🚚 เบิกระหว่างคลัง'], ['gr', '📥 รับเข้า'], ['iss', '📤 นำสินค้าออก'], ['docs', '📜 ประวัติ'], ['stock', '📊 สต็อก'], ['count', '📝 นับ']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
+WH_TABS.filter(t => t !== 'whhub').forEach(t => $('p-' + t).insertAdjacentHTML('afterbegin', `<div class="seg whseg">${[['whhub', '🏠'], ['wh', '🚚 เบิกระหว่างคลัง'], ['gr', '📥 รับเข้า'], ['iss', '📤 นำสินค้าออก'], ['docs', '📜 ประวัติ'], ['stock', '📊 สต็อก'], ['count', '📝 นับ'], ['adj', '🛠️ ปรับยอด']].map(([k, l]) => `<button type="button" data-go="${k}">${l}</button>`).join('')}</div>`));
 document.querySelectorAll('.whseg button').forEach(b => b.onclick = () => go(b.dataset.go));
 // ตัวเลขแจ้งเตือน (รออนุมัติ / ใบเบิกระหว่างคลังค้าง) แสดงในเมนูด้วย
 [['pendCnt', 'pendCnt2'], ['trCnt', 'trCnt2']].forEach(([a, b]) => new MutationObserver(() => { $(b).innerHTML = $(a).innerHTML; }).observe($(a), { childList: true, subtree: true, characterData: true }));
@@ -3194,6 +3450,7 @@ function searchIdx() {
     ['t:docs', '📜', 'ประวัติเอกสารคลัง', 'ใบเบิกระหว่างคลัง ใบรับเข้า ใบนำสินค้าออก ย้อนหลัง · พิมพ์ซ้ำ', 'เมนู', 'history ประวัติ ใบเบิกระหว่างคลัง พิมพ์ซ้ำ reprint', () => go('docs')],
     ['t:iss', '📤', 'นำสินค้าออก', 'นำของออกไปใช้โดยไม่ได้ขาย', 'เมนู', 'issue เบิก ตัดจ่าย นำออก', () => go('iss')],
     ['t:count', '📝', 'นับสต็อก', 'นับของจริงเทียบระบบ', 'เมนู', 'count นับ', () => go('count')],
+    ...(isMaster() ? [['t:adj', '🛠️', 'ปรับยอดสต็อก', 'ตั้งยอดใหม่หลายรายการ + lot / EXP (มาสเตอร์)', 'เมนู', 'adjust ปรับยอด ยอดยกมา opening lot exp นำเข้า csv excel', () => go('adj')]] : []),
     ['t:mem', '👥', 'สมาชิก (CRM)', 'ลูกค้า แต้ม ระดับ', 'เมนู', 'member crm ลูกค้า แต้ม point', () => go('mem')],
     ['t:users', '🧑‍💼', 'พนักงาน', 'ผู้ใช้ สิทธิ์ อนุมัติ', 'เมนู', 'user staff พนักงาน', () => go('users')],
     ['t:day', '📅', 'ขายรายวัน', 'บิลทั้งหมดของวันที่เลือก · ยอดเงินสด / โอน / ช่องทาง', 'เมนู', 'daily sales ขายวันนี้ บิล', () => go('day')],

@@ -70,3 +70,8 @@ td.n,th.n{text-align:right}
 .lock-box a{display:inline-block;margin-top:14px;font-size:13px;cursor:pointer}
 .idle-warn{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9998;background:#222;color:#fff;border-radius:12px;padding:8px 10px 8px 14px;font-size:14px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 16px #0004;white-space:nowrap}
 .idle-warn b{font-variant-numeric:tabular-nums}
+/* เลือกรูป: ถ่ายรูป / คลังภาพ (POS.pickImage) */
+.pick-sheet{position:fixed;inset:0;z-index:10001;background:#0006;display:flex;align-items:flex-end;justify-content:center}
+.pick-box{width:100%;max-width:460px;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.pick-t{font-weight:700;text-align:center;margin-bottom:4px}
+.pick-box .btn{width:100%}
