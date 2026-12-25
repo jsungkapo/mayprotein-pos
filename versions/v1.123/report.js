@@ -1,8 +1,9 @@
 /* MayProtein POS — รายงานสรุปยอดขายตามช่วงวันที่ (แยกรายวัน) + สร้าง PDF A4 ด้วย PdfKit จาก requisition.js */
 (function () {
-  const MLABEL = { cash: 'เงินสด', transfer: 'โอน' };
+  const MLABEL = { cash: 'เงินสด', transfer: 'โอน', card: 'บัตร' };
   const money = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const normMethod = m => (m === 'promptpay' ? 'transfer' : m);
+  const normMethod = m => (m === 'promptpay' ? 'transfer' : m === 'card' || m === 'cash' ? m : 'transfer');
+  const mName = m => MLABEL[normMethod(m)];
   /** ช่องทางขาย: บิลจากหน้าขาย = POS · บิลที่ดึงจากร้านออนไลน์ = ชื่อช่องทาง (LINE) */
   const CH_LABEL = { POS: 'หน้าร้าน / ออกบูธ (POS)', LINE: 'LINE Shopping' };
   const chOf = b => String(b.channel || '').trim() || 'POS';
@@ -13,7 +14,7 @@
 
   /** รวมยอดจากบิล: ทั้งช่วง + แยกวัน */
   function aggregate(bills) {
-    const blank = () => ({ bills: 0, cash: 0, transfer: 0, discount: 0, shipping: 0, subtotal: 0, net: 0, items: {}, packages: {}, itemIds: {}, ch: {}, loc: {} });
+    const blank = () => ({ bills: 0, cash: 0, transfer: 0, card: 0, discount: 0, shipping: 0, subtotal: 0, net: 0, items: {}, packages: {}, itemIds: {}, ch: {}, loc: {} });
     const all = blank(), days = {};
     all.cancelled = bills.filter(b => b.status === 'cancelled').length;
     bills.filter(b => b.status !== 'cancelled').forEach(b => {
@@ -22,10 +23,10 @@
       const m = normMethod(b.payment_method);
       [all, day].forEach(g => {
         g.bills++; g.net += b.total; g.discount += b.discount_amount + (b.aff_discount_amount || 0) + (b.member_discount_amount || 0) + (b.points_discount || 0); g.subtotal += b.subtotal; g.shipping += +b.shipping_fee || 0;
-        if (m === 'cash') g.cash += b.total; else g.transfer += b.total;
+        g[m] += b.total;
         const c = g.ch[chOf(b)] || (g.ch[chOf(b)] = { bills: 0, net: 0, shipping: 0 });
         c.bills++; c.net += b.total; c.shipping += +b.shipping_fee || 0;
-        if (g === all) { const lk = locOf(b), l = g.loc[lk] || (g.loc[lk] = { bills: 0, net: 0, cash: 0, transfer: 0, shipping: 0 }); l.bills++; l.net += b.total; l.shipping += +b.shipping_fee || 0; if (m === 'cash') l.cash += b.total; else l.transfer += b.total; }
+        if (g === all) { const lk = locOf(b), l = g.loc[lk] || (g.loc[lk] = { bills: 0, net: 0, cash: 0, transfer: 0, card: 0, shipping: 0 }); l.bills++; l.net += b.total; l.shipping += +b.shipping_fee || 0; l[m] += b.total; }
         b.items.forEach(i => {
           if (i.package_id && !i.slot) { g.packages[i.item_name] = (g.packages[i.item_name] || 0) + i.qty; return; }
           g.items[i.item_name] = (g.items[i.item_name] || 0) + i.qty;
@@ -237,8 +238,8 @@
     newPage();
 
     // กล่องตัวเลขหลัก
-    const kpis = [['ยอดขายสุทธิ', money(g.net) + ' ฿'], ['จำนวนบิล', String(g.bills)], ['เงินสด', money(g.cash) + ' ฿'], ['โอน', money(g.transfer) + ' ฿'], ['ส่วนลดรวม', money(g.discount) + ' ฿']];
-    const bw = (R - L - 4 * 3) / 5;
+    const kpis = [['ยอดขายสุทธิ', money(g.net) + ' ฿'], ['จำนวนบิล', String(g.bills)], ['เงินสด', money(g.cash) + ' ฿'], ['โอน', money(g.transfer) + ' ฿'], ['บัตร', money(g.card) + ' ฿'], ['ส่วนลดรวม', money(g.discount) + ' ฿']];
+    const bw = (R - L - (kpis.length - 1) * 3) / kpis.length;
     kpis.forEach(([k, v], i) => {
       const x = L + i * (bw + 3);
       fill(x, y, x + bw, y + 18, i === 0 ? '#fde3ec' : '#f4f5f7');
@@ -260,9 +261,9 @@
     };
     if (g.locations.length > 1) {
       heading('ยอดขายแยกจุดขาย');
-      table([{ label: 'จุดขาย / ช่องทาง', w: 62 }, { label: 'บิล', w: 16, align: 'right' }, { label: 'เงินสด', w: 26, align: 'right' }, { label: 'โอน', w: 26, align: 'right' }, { label: 'สัดส่วน', w: 18, align: 'right' }, { label: 'ยอดสุทธิ', w: 34, align: 'right' }],
-        g.locations.map(c => [c.label, c.bills, money(c.cash), money(c.transfer), c.pct.toFixed(1) + '%', money(c.net)]),
-        { total: ['รวมทุกจุด', g.bills, money(g.cash), money(g.transfer), '100%', money(g.net)] });
+      table([{ label: 'จุดขาย / ช่องทาง', w: 46 }, { label: 'บิล', w: 14, align: 'right' }, { label: 'เงินสด', w: 24, align: 'right' }, { label: 'โอน', w: 24, align: 'right' }, { label: 'บัตร', w: 24, align: 'right' }, { label: 'สัดส่วน', w: 18, align: 'right' }, { label: 'ยอดสุทธิ', w: 32, align: 'right' }],
+        g.locations.map(c => [c.label, c.bills, money(c.cash), money(c.transfer), money(c.card), c.pct.toFixed(1) + '%', money(c.net)]),
+        { total: ['รวมทุกจุด', g.bills, money(g.cash), money(g.transfer), money(g.card), '100%', money(g.net)] });
     } else if (g.channels.length > 1) {
       heading('ยอดขายแยกช่องทาง');
       table([{ label: 'ช่องทาง', w: 80 }, { label: 'บิล', w: 22, align: 'right' }, { label: 'ค่าส่ง', w: 28, align: 'right' }, { label: 'สัดส่วน', w: 22, align: 'right' }, { label: 'ยอดสุทธิ', w: 28, align: 'right' }],
@@ -276,9 +277,9 @@
 
     heading('สรุปรายวัน');
     table(
-      [{ label: 'วันที่', w: 50 }, { label: 'บิล', w: 18, align: 'right' }, { label: 'เงินสด', w: 28, align: 'right' }, { label: 'โอน', w: 28, align: 'right' }, { label: 'ส่วนลด', w: 26, align: 'right' }, { label: 'ยอดสุทธิ', w: 30, align: 'right' }],
-      g.days.map(d => [K.thaiDate(d.date), d.bills, money(d.cash), money(d.transfer), money(d.discount), money(d.net)]),
-      { total: ['รวม', g.bills, money(g.cash), money(g.transfer), money(g.discount), money(g.net)] }
+      [{ label: 'วันที่', w: 42 }, { label: 'บิล', w: 14, align: 'right' }, { label: 'เงินสด', w: 25, align: 'right' }, { label: 'โอน', w: 25, align: 'right' }, { label: 'บัตร', w: 25, align: 'right' }, { label: 'ส่วนลด', w: 21, align: 'right' }, { label: 'ยอดสุทธิ', w: 28, align: 'right' }],
+      g.days.map(d => [K.thaiDate(d.date), d.bills, money(d.cash), money(d.transfer), money(d.card), money(d.discount), money(d.net)]),
+      { total: ['รวม', g.bills, money(g.cash), money(g.transfer), money(g.card), money(g.discount), money(g.net)] }
     );
 
     heading('แพ็กเกจที่ขายได้ (ทั้งช่วง)');
@@ -301,7 +302,7 @@
 
     if (g.days.length > 1 || opt.detailEvenIfOneDay) {
       g.days.forEach(d => {
-        heading(`${K.thaiDate(d.date)} · ${d.bills} บิล · สุทธิ ${money(d.net)} ฿ (เงินสด ${money(d.cash)} · โอน ${money(d.transfer)})`);
+        heading(`${K.thaiDate(d.date)} · ${d.bills} บิล · สุทธิ ${money(d.net)} ฿ (เงินสด ${money(d.cash)} · โอน ${money(d.transfer)}${d.card ? ' · บัตร ' + money(d.card) : ''})`);
         const rows = sorted(d.packages).map(([k, v]) => ['🎁 ' + k, v + ' เซต']).concat(sorted(d.items).map(([k, v]) => [k, String(v)]));
         table([{ label: 'รายการ', w: 140 }, { label: 'จำนวน', w: 40, align: 'right' }], rows.map(r => [r[0].replace('🎁 ', 'แพ็กเกจ: '), r[1]]));
       });
@@ -314,5 +315,5 @@
   }
   const pages = opt => pdf(Object.assign({}, opt, { canvases: true }));
 
-  window.SalesReport = { chOf, chLabel, locOf, locLabel, set packs(v) { PACKS = v || {}; }, set whNames(v) { WHN = v || {}; }, aggregate, pdf, pages, money, normMethod, MLABEL, pieData, dayData, chartCanvas };
+  window.SalesReport = { chOf, chLabel, locOf, locLabel, set packs(v) { PACKS = v || {}; }, set whNames(v) { WHN = v || {}; }, aggregate, pdf, pages, money, normMethod, mName, MLABEL, pieData, dayData, chartCanvas };
 })();

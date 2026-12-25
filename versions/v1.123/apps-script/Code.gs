@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.120'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.123'; // ตั้งโดย tools/release.py
 const SESS_GRACE_MIN = 3; // เซิร์ฟเวอร์หมดเวลาช้ากว่าหน้าเว็บ 3 นาที → หน้าเว็บล็อกก่อนเสมอ (ไม่เด้งกลางการขาย)
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -32,7 +32,7 @@ const SCHEMA = {
   Packages: ['package_id', 'name', 'price', 'description', 'image_url', 'active', 'total_qty', 'lock_fixed', 'sort_order'],
   PackageSlots: ['package_id', 'slot', 'qty', 'allowed_items', 'lines', 'kind'],
   StockIn: ['stockin_id', 'datetime', 'event_name', 'item_id', 'qty', 'note', 'staff', 'warehouse_id', 'ref'],
-  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee', 'pay_ref', 'aff_id', 'aff_code', 'aff_name', 'aff_discount_pct', 'aff_discount_amount', 'aff_commission_pct', 'aff_commission', 'aff_payout_id'],
+  Sales: ['bill_id', 'datetime', 'event_name', 'subtotal', 'discount_type', 'discount_value', 'discount_amount', 'total', 'payment_method', 'note', 'staff', 'client_id', 'slip_url', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'warehouse_id', 'shop_id', 'customer_name', 'customer_address', 'customer_tax_id', 'customer_branch', 'member_id', 'member_name', 'member_discount_pct', 'member_discount_amount', 'points_redeemed', 'points_discount', 'points_earned', 'channel', 'ext_order_no', 'shipping_fee', 'pay_ref', 'card_ref', 'aff_id', 'aff_code', 'aff_name', 'aff_discount_pct', 'aff_discount_amount', 'aff_commission_pct', 'aff_commission', 'aff_payout_id'],
   LineLinkReqs: ['req_id', 'created_at', 'line_uid', 'line_name', 'phone', 'member_id', 'status', 'resolved_at', 'resolved_by'],
   Affiliates: ['aff_id', 'code', 'name', 'phone', 'payout_info', 'commission_pct', 'discount_pct', 'active', 'note', 'created_at', 'created_by', 'updated_at'],
   AffPayouts: ['payout_id', 'created_at', 'aff_id', 'aff_name', 'bills', 'sales', 'amount', 'date_from', 'date_to', 'note', 'paid_by'],
@@ -202,7 +202,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n23')) return;
+  if (cache.get('setup_ok_n24')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -232,13 +232,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n23')) return;
+    if (cache.get('setup_ok_n24')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n23', '1', 21600);
+    cache.put('setup_ok_n24', '1', 21600);
   });
 }
 
@@ -931,7 +931,7 @@ function createSale_(p, user) {
   const lines = p.lines || [];
   if (!lines.length) throw new Error('ไม่มีสินค้าในตะกร้า');
   const method = str_(p.payment_method);
-  if (['cash', 'transfer', 'promptpay'].indexOf(method) < 0) throw new Error('วิธีชำระเงินไม่ถูกต้อง'); // promptpay = แบบเดิม นับรวมเป็นโอน
+  if (['cash', 'transfer', 'promptpay', 'card'].indexOf(method) < 0) throw new Error('วิธีชำระเงินไม่ถูกต้อง'); // promptpay = แบบเดิม นับรวมเป็นโอน · card = รูดบัตรที่เครื่อง EDC
 
   const clientId = str_(p.client_id);
   const cache = CacheService.getScriptCache();
@@ -1076,7 +1076,7 @@ function createSale_(p, user) {
     const bill = {
       bill_id: billId, datetime: soldAt, event_name: str_(p.event_name), subtotal: subtotal,
       discount_type: dType, discount_value: dValue, discount_amount: dAmount, total: total, shipping_fee: shipFee || '',
-      payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh, pay_ref: payRef,
+      payment_method: method, note: str_(p.note), staff: user.display_name, client_id: clientId, slip_url: slipUrl, warehouse_id: wh, pay_ref: payRef, card_ref: method === 'card' ? str_(p.card_ref).slice(0, 30) : '',
       // บริษัทที่ออกบิล: ที่เครื่องเลือก (ถ้าใช้ได้) ไม่งั้นใช้บริษัทเดิมของคลัง (เครื่องรุ่นเก่า)
       shop_id: (function () {
         const want = str_(p.shop_id), act = loadShops_().filter(function (x) { return x.active; });
@@ -1095,7 +1095,7 @@ function createSale_(p, user) {
     appendRow_('Sales', bill);
     if (p.shipping && typeof p.shipping === 'object' && str_(p.shipping.dst_name)) bill.ship = shipPublic_(shipUpsert_(billId, p.shipping, user, null));
     appendRows_('SaleItems', items.map(function (it, i) { return Object.assign({ bill_id: billId, line_no: i + 1 }, it); }));
-    log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)' })[method] +
+    log_(user, 'ขาย', 'บิล', billId, '', 'ยอด ' + total + ' ฿ · ' + ({ cash: 'เงินสด', transfer: 'โอน', promptpay: 'โอน (QR)', card: 'บัตร' })[method] + (method === 'card' && str_(p.card_ref) ? ' (' + str_(p.card_ref).slice(0, 30) + ')' : '') +
       (dAmount ? ' · ส่วนลด ' + dAmount + ' ฿' : '') + (aff.r ? ' · ผู้แนะนำ ' + str_(aff.r.code) + ' ' + str_(aff.r.name) + (aff.amount ? ' ลด ' + aff.amount + ' ฿' : '') + ' ค่าแนะนำ ' + bill.aff_commission + ' ฿' : '') + (shipFee ? ' · ค่าส่ง ' + shipFee + ' ฿' : '') + (slipUrl ? ' · มีรูปสลิป' : '') + (payRef ? ' · QR Omise ' + payRef : '') + (p.offline ? ' · ขายตอนออฟไลน์ ส่งขึ้นภายหลัง' : '') +
       (mem.member ? ' · สมาชิก ' + mem.member.name + (mem.member_discount_amount ? ' ลด ' + mem.member_discount_pct + '%' : '') + (mem.points_redeemed ? ' แลก ' + mem.points_redeemed + ' แต้ม' : '') + ' +' + mem.points_earned + ' แต้ม' : '') + ' · ' + whName_(wh) + ' · ' + items.filter(function (i) { return !i.slot; }).map(function (i) { return i.item_name + ' ×' + i.qty; }).join(', '));
     delete bill.client_id;
@@ -1211,7 +1211,7 @@ function cleanSale_(r) {
   return {
     bill_id: str_(r.bill_id), datetime: str_(r.datetime), event_name: str_(r.event_name), subtotal: num_(r.subtotal),
     discount_type: str_(r.discount_type), discount_value: num_(r.discount_value), discount_amount: num_(r.discount_amount),
-    total: num_(r.total), payment_method: str_(r.payment_method), note: str_(r.note), staff: str_(r.staff),
+    total: num_(r.total), payment_method: str_(r.payment_method), card_ref: str_(r.card_ref), note: str_(r.note), staff: str_(r.staff),
     slip_url: str_(r.slip_url), status: str_(r.status) || 'paid', cancelled_at: str_(r.cancelled_at),
     cancelled_by: str_(r.cancelled_by), cancel_reason: str_(r.cancel_reason), warehouse_id: str_(r.warehouse_id), shop_id: str_(r.shop_id),
     customer_name: str_(r.customer_name), customer_address: str_(r.customer_address), customer_tax_id: normTax_(r.customer_tax_id), customer_branch: str_(r.customer_branch),
@@ -3613,7 +3613,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n23');
+  CacheService.getScriptCache().remove('setup_ok_n24');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
