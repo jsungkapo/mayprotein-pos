@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.122">
+<link rel="stylesheet" href="styles.css?v=1.123">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -49,6 +49,18 @@ main{flex:1;overflow-y:auto;min-height:0}
 .lt{width:64px;text-align:right;font-weight:700}
 .payWrap{padding:8px 12px;padding-bottom:max(12px,env(safe-area-inset-bottom));flex:none}
 .pay{display:flex;gap:8px;margin-top:4px}
+/* แป้นใส่จำนวน (openQty) */
+#qtySheet{max-width:380px;margin:0 auto}
+.qh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.qh b{font-size:17px}.qh small{display:block;color:#888;font-size:13px;margin-top:2px}
+.qdisp{margin:12px 0 10px;background:#f6f6f8;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline}
+.qdisp .n{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}.qdisp .n.ph{color:#bbb}
+.qdisp .t{font-size:18px;font-weight:700;color:var(--pink)}
+.qwarn{color:var(--bad);font-size:13px;min-height:18px;margin:-4px 0 6px}
+.qpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qpad button{padding:14px 0;font-size:24px;font-weight:700;border:1px solid #ddd;border-radius:12px;background:#fff;touch-action:manipulation}
+.qpad button:active{background:var(--pink-soft)}
+.qpad button.fn{font-size:18px;background:#f4f4f6;color:#555}
+.line .qty b{cursor:pointer;min-width:28px;text-align:center;text-decoration:underline dotted #bbb}
 .pay button{flex:1;padding:12px 4px;border:1px solid #ccc;border-radius:8px;background:#fff;font-size:14px}
 .pay button.on{border-color:var(--pink);background:var(--pink-soft);font-weight:700}
 .memcard{background:#fff6fa;border:1px solid #f6c6d8;border-radius:12px;padding:10px 12px;margin:6px 0}
@@ -282,18 +294,19 @@ tr.low td{color:var(--bad)}
   <br><button class="btn g" onclick="closeM('mRcpt')">ปิด</button>
 </div></div>
 <div class="modal" id="mUp"><div class="sheet" id="upSheet"></div></div>
+<div class="modal" id="mQty"><div class="sheet" id="qtySheet"></div></div>
 <div class="modal" id="mMem"><div class="sheet" id="memSheet"></div></div>
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.122"></script>
-<script src="config.js?v=1.122"></script>
-<script src="api.js?v=1.122"></script>
-<script src="requisition.js?v=1.122"></script>
-<script src="report.js?v=1.122"></script>
-<script src="receipt.js?v=1.122"></script>
-<script src="offline.js?v=1.122"></script>
-<script src="ship.js?v=1.122"></script>
+<script src="version.js?v=1.123"></script>
+<script src="config.js?v=1.123"></script>
+<script src="api.js?v=1.123"></script>
+<script src="requisition.js?v=1.123"></script>
+<script src="report.js?v=1.123"></script>
+<script src="receipt.js?v=1.123"></script>
+<script src="offline.js?v=1.123"></script>
+<script src="ship.js?v=1.123"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)', card: '💳 บัตร' };
@@ -585,18 +598,79 @@ function shortage(line, n) {
   return null;
 }
 function shortMsg(s) { return s.have <= 0 ? `${itemName(s.id)} หมดแล้วในคลังนี้` : `${itemName(s.id)} เหลือแค่ ${s.have} ชิ้นในคลังนี้`; }
-function addLine(line) {
-  const s = shortage(line, 1);
+function addLine(line, n) {
+  n = n || 1;
+  const s = shortage(line, n);
   if (s) return POS.toast(shortMsg(s), true);
-  const ex = cart.find(c => c.key === line.key); if (ex) ex.qty++; else cart.push({ ...line, qty: 1 }); renderCart();
+  const ex = cart.find(c => c.key === line.key); if (ex) ex.qty += n; else cart.push({ ...line, qty: n }); renderCart();
 }
+/* ---------- แป้นใส่จำนวน: แตะสินค้า → ใส่จำนวน → เพิ่มลงตะกร้า · แตะตัวเลขในตะกร้า → แก้จำนวน ----------
+ * line = รายการที่จะเพิ่ม (mode add) · idx = แถวในตะกร้า (mode set, ใส่ 0 = ลบ) */
+let QY = null;
+function openQty(line, idx) {
+  const set = idx !== undefined;
+  const ex = set ? cart[idx] : cart.find(c => c.key === line.key);
+  QY = { line: set ? cart[idx] : line, idx, set, inCart: ex ? ex.qty : 0, q: '' };
+  $('mQty').classList.add('on');
+  renderQty();
+}
+function qtyNum() { return QY.q === '' ? (QY.set ? QY.inCart : 1) : +QY.q; }
+/** จำนวนสูงสุดที่ใส่ได้ (สต็อกคลังนี้ − ที่ใช้ในตะกร้าส่วนอื่น) · null = ไม่จำกัด */
+function qtyMax() {
+  const l = QY.line;
+  if (l.type === 'package') return null;
+  const have = itemStock(l.id); if (have === null) return null;
+  const used = demand(cart)[l.id] || 0;
+  return Math.max(0, have - used + (QY.set ? QY.inCart : 0));
+}
+function renderQty() {
+  const l = QY.line, n = qtyNum(), mx = qtyMax(), over = mx !== null && n > mx;
+  const left = mx === null ? '' : QY.set ? `ใส่ได้สูงสุด ${mx}` : `เหลือ ${mx}`;
+  $('qtySheet').innerHTML = `<div class="qh"><div><b>${esc(l.name)}</b><small>${money(l.price)}฿ / ชิ้น${left ? ' · ' + left : ''}${!QY.set && QY.inCart ? ` · ในตะกร้าแล้ว ${QY.inCart}` : ''}</small></div><button class="fx" onclick="closeM('mQty')" style="border:0;background:none;font-size:22px">✕</button></div>
+    <div class="qdisp"><span class="n ${QY.q === '' ? 'ph' : ''}">${n}</span><span class="t">${money(l.price * n)}฿</span></div>
+    <div class="qwarn">${over ? (mx <= 0 ? 'สินค้าหมดในคลังนี้' : `เกินสต็อก — ใส่ได้ไม่เกิน ${mx}`) : QY.set && n === 0 ? 'ใส่ 0 = เอาออกจากตะกร้า' : ''}</div>
+    <div class="qpad">${['7', '8', '9', '4', '5', '6', '1', '2', '3'].map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}
+      <button type="button" class="fn" data-k="C">C</button><button type="button" data-k="0">0</button><button type="button" class="fn" data-k="B">⌫</button></div>
+    <button class="btn" id="qtyOk" style="margin-top:12px" ${over ? 'disabled' : ''}>${QY.set ? (n === 0 ? 'เอาออกจากตะกร้า' : `แก้เป็น ${n} ชิ้น`) : `เพิ่มลงตะกร้า ${n} ชิ้น`}</button>`;
+  $('qtySheet').querySelectorAll('[data-k]').forEach(b => b.onclick = () => qtyKey(b.dataset.k));
+  $('qtyOk').onclick = qtyOk;
+}
+function qtyKey(k) {
+  if (!QY) return;
+  if (k === 'C') QY.q = '';
+  else if (k === 'B') QY.q = QY.q.slice(0, -1);
+  else if (QY.q.length < 4) QY.q = QY.q === '0' ? k : QY.q + k;
+  renderQty();
+}
+function qtyOk() {
+  if (!QY) return;
+  const n = qtyNum();
+  if (QY.set) {
+    const mx = qtyMax();
+    if (mx !== null && n > mx) return;
+    if (n <= 0) cart.splice(QY.idx, 1); else cart[QY.idx].qty = n;
+    closeM('mQty'); QY = null; renderCart(); return;
+  }
+  if (n <= 0) return;
+  const l = QY.line; closeM('mQty'); QY = null; addLine(l, n);
+}
+document.addEventListener('keydown', e => {
+  if (!QY || !$('mQty').classList.contains('on')) return;
+  if (/^[0-9]$/.test(e.key)) qtyKey(e.key);
+  else if (e.key === 'Backspace') qtyKey('B');
+  else if (e.key === 'Delete' || e.key.toLowerCase() === 'c') qtyKey('C');
+  else if (e.key === 'Enter') qtyOk();
+  else if (e.key === 'Escape') { closeM('mQty'); QY = null; }
+  else return;
+  e.preventDefault();
+});
 function tapP(id) {
   const p = P(id);
   if (p.has_variants) return openVar(p);
   // ของหมดแต่ยังมีกล่อง → ถามแกะกล่อง
   const bx = boxesFor(id).filter(b => b.stock > 0);
   if (bx.length && p.stock_qty - (demand()[id] || 0) <= 0) return askUnpack(p, bx[0]);
-  addLine({ key: id, type: 'product', id, name: p.name, price: p.price });
+  openQty({ key: id, type: 'product', id, name: p.name, price: p.price });
 }
 function askUnpack(p, bx) {
   $('upSheet').innerHTML = `<h3>📦 ${esc(p.name)} หมดแล้ว</h3>
@@ -604,7 +678,7 @@ function askUnpack(p, bx) {
     <button class="btn" id="upYes">แกะ 1 กล่อง แล้วขาย</button><br><br>
     <button class="btn g" onclick="closeM('mUp')">ยกเลิก</button>`;
   $('mUp').classList.add('on');
-  const add = () => { closeM('mUp'); addLine({ key: p.product_id, type: 'product', id: p.product_id, name: p.name, price: p.price }); };
+  const add = () => { closeM('mUp'); openQty({ key: p.product_id, type: 'product', id: p.product_id, name: p.name, price: p.price }); };
   $('upYes').onclick = async () => {
     const b = $('upYes'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังแกะกล่อง';
     try {
@@ -629,7 +703,7 @@ function openVar(p) {
   }).join('')}</div>` : '<div class="empty">ยังไม่มีตัวเลือกไซซ์/สี</div>') + `<br><button class="btn g" onclick="closeM('mVar')">ปิด</button>`;
   $('mVar').classList.add('on');
 }
-function addVar(vid) { const v = V(vid); closeM('mVar'); addLine({ key: vid, type: 'variant', id: vid, pid: v.product_id, name: vName(v), price: vPrice(v) }); }
+function addVar(vid) { const v = V(vid); closeM('mVar'); openQty({ key: vid, type: 'variant', id: vid, pid: v.product_id, name: vName(v), price: vPrice(v) }); }
 
 /* ---------- package picker ----------
  * สินค้าติดแพ็กเกจที่ตั้งไว้หลังบ้าน = ค่าเริ่มต้นเท่านั้น (ไม่ล็อก) หน้าร้านเปลี่ยนสินค้า/จำนวน/ลบได้
@@ -728,7 +802,7 @@ function chg(i, d) {
 function clearCart() { if (cart.length && confirm('ล้างสินค้าทั้งหมดในตะกร้า?')) { cart = []; renderCart(); } }
 function cartTotal() { return cart.reduce((a, c) => a + c.price * c.qty, 0); }
 function renderCart() {
-  $('lines').innerHTML = cart.map((c, i) => `<div class="line"><div class="nm">${esc(c.name)}${c.desc ? `<small>${esc(c.desc)}</small>` : ''}<small>${money(c.price)}฿ / ชิ้น</small></div><div class="qty"><button onclick="chg(${i},-1)">−</button><b>${c.qty}</b><button onclick="chg(${i},1)">+</button></div><div class="lt">${money(c.price * c.qty)}฿</div></div>`).join('') || '<div class="empty">แตะสินค้าด้านบนเพื่อเพิ่มลงตะกร้า</div>';
+  $('lines').innerHTML = cart.map((c, i) => `<div class="line"><div class="nm">${esc(c.name)}${c.desc ? `<small>${esc(c.desc)}</small>` : ''}<small>${money(c.price)}฿ / ชิ้น</small></div><div class="qty"><button onclick="chg(${i},-1)">−</button><b onclick="openQty(null, ${i})" title="แตะเพื่อใส่จำนวน">${c.qty}</b><button onclick="chg(${i},1)">+</button></div><div class="lt">${money(c.price * c.qty)}฿</div></div>`).join('') || '<div class="empty">แตะสินค้าด้านบนเพื่อเพิ่มลงตะกร้า</div>';
   $('sum').textContent = money(cartTotal());
   $('cnt').textContent = cart.reduce((a, c) => a + c.qty, 0);
   renderGrid();
