@@ -14,7 +14,7 @@ window.POS_CONFIG = {
 })();
 // ธีมเวอร์ชันทดสอบ: หน้าขายสีเหลือง · หลังบ้านสีส้ม (ไม่ให้สับสนกับระบบจริง)
 (function () {
-  const adm = /admin\.html/.test(location.pathname);
+  const adm = /\/admin(\.html)?\/?$/.test(location.pathname);
   const c = adm ? { p: '#ef7d00', soft: '#ffe9d1', bg: '#fff6ec', on: '#fff' } : { p: '#f2b705', soft: '#fff4c7', bg: '#fffbea', on: '#2b2200' };
   const css = `html:root{--pink:${c.p}!important;--pink-soft:${c.soft}!important;--bg:${c.bg}!important}
     header.top,header.top a,header.top .back,header.top button{color:${c.on}!important}
