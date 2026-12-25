@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.118">
+<link rel="stylesheet" href="styles.css?v=1.121">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -155,7 +155,7 @@ main{flex:1;overflow-y:auto;min-height:0}
 .menu a,.menu div{display:block;padding:12px 16px;color:var(--text);border-bottom:1px solid #f0f0f0;font-size:15px;text-decoration:none}
 .menu div{color:var(--muted);font-size:12px}
 tr.low td{color:var(--bad)}
-</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.118 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
+</style></head><body><div style="background:#333;color:#fff;font:600 13px sans-serif;padding:6px 12px;text-align:center">เวอร์ชันสำรอง v1.121 (ข้อมูลเดียวกับระบบจริง) · <a href="../../index.html" style="color:#9cf">กลับเวอร์ชันล่าสุด</a></div>
 <header class="top">
   <div class="lg"><img id="logo" alt="" style="display:none"><div><div class="brand" id="shopName">MayProtein POS</div><div style="font-size:12px;opacity:.9;cursor:pointer" id="evName" onclick="editEvent()"></div><div style="font-size:12px;opacity:.95;cursor:pointer;font-weight:700" id="whName" onclick="requestWh()"></div></div></div>
   <div class="who"><span id="whoName"></span><small id="verTag" style="opacity:.75;font-size:11px"></small><button onclick="POS.updateSystem(this)" title="อัปเดตระบบเป็นเวอร์ชันล่าสุด">🔄</button><button id="menuBtn">☰</button></div>
@@ -240,6 +240,7 @@ tr.low td{color:var(--bad)}
   <div id="qrBox" style="display:none;text-align:center"></div>
   <div id="slipBox" style="display:none"></div>
   <input type="file" id="slipIn" accept="image/*" capture="environment" style="display:none">
+  <input type="file" id="slipGal" accept="image/*" style="display:none">
   <div class="tot net"><span>ยอดสุทธิ</span><span id="net">0</span></div>
   <button class="btn" id="payBtn" onclick="pay()">✅ ยืนยันการขาย</button><br><br>
   <button class="btn g" onclick="closeM('mPay')">ยกเลิก</button>
@@ -283,14 +284,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.118"></script>
-<script src="config.js?v=1.118"></script>
-<script src="api.js?v=1.118"></script>
-<script src="requisition.js?v=1.118"></script>
-<script src="report.js?v=1.118"></script>
-<script src="receipt.js?v=1.118"></script>
-<script src="offline.js?v=1.118"></script>
-<script src="ship.js?v=1.118"></script>
+<script src="version.js?v=1.121"></script>
+<script src="config.js?v=1.121"></script>
+<script src="api.js?v=1.121"></script>
+<script src="requisition.js?v=1.121"></script>
+<script src="report.js?v=1.121"></script>
+<script src="receipt.js?v=1.121"></script>
+<script src="offline.js?v=1.121"></script>
+<script src="ship.js?v=1.121"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)' };
@@ -743,11 +744,17 @@ function renderSlip() {
   if (!needsSlip()) { box.style.display = 'none'; return; }
   box.style.display = 'block';
   box.innerHTML = slip
-    ? `<div class="slip"><img src="${slip.preview}" alt="สลิป"><div class="t"><b>✅ ถ่ายรูปสลิปแล้ว</b>จะบันทึกไว้กับบิลนี้</div><div class="acts"><button class="btn sm line" onclick="takeSlip()">ถ่ายใหม่</button><button class="btn sm g" onclick="slip=null;renderSlip()">ลบ</button></div></div>`
-    : `<div class="slip"><div class="t"><b>📷 รูปสลิปการโอน</b>ถ่ายรูปสลิปบนมือถือลูกค้าเก็บไว้เป็นหลักฐาน (ถ้ายังไม่ถ่าย จะเปิดกล้องให้ตอนกดยืนยัน)</div><button class="btn sm" onclick="takeSlip()">ถ่ายรูป</button></div>`;
+    ? `<div class="slip"><img src="${slip.preview}" alt="สลิป"><div class="t"><b>✅ ถ่ายรูปสลิปแล้ว</b>จะบันทึกไว้กับบิลนี้</div><div class="acts"><button class="btn sm line" onclick="takeSlip()">เปลี่ยนรูป</button><button class="btn sm g" onclick="slip=null;renderSlip()">ลบ</button></div></div>`
+    : `<div class="slip"><div class="t"><b>📷 รูปสลิปการโอน</b>ถ่ายรูปสลิปบนมือถือลูกค้า หรือเลือกรูปสลิปที่ลูกค้าส่งมา เก็บไว้เป็นหลักฐาน</div><div class="acts"><button class="btn sm" onclick="takeSlip('cam')">📷 ถ่ายรูป</button><button class="btn sm line" onclick="takeSlip('gal')">🖼️ คลังภาพ</button></div></div>`;
 }
-async function takeSlip() {
-  const file = await POS.pickFile($('slipIn'));
+/** how: 'cam' = เปิดกล้อง · 'gal' = คลังภาพ · ไม่ใส่ = ให้เลือก · คืน true / false / 'skip' */
+async function takeSlip(how, extra) {
+  let file;
+  if (how === 'cam' || how === 'gal') {
+    const i = how === 'cam' ? $('slipIn') : $('slipGal');
+    file = await POS.pickFile(i);
+  } else file = await POS.pickImage({ title: extra ? 'ยังไม่มีรูปสลิปการโอน' : 'รูปสลิปการโอน', extra });
+  if (file === 'skip') return 'skip';
   if (!file) return false;
   try {
     const data = await POS.jpegImage(file, 1280, 0.7);
@@ -877,9 +884,9 @@ async function pay() {
   if (paying) return;
   if (omUsing() && !(om && om.paid)) return POS.toast(om ? 'ยังไม่ได้รับเงิน — รอลูกค้าสแกนจ่ายก่อน' : 'กด “สร้าง QR” ให้ลูกค้าสแกนจ่ายก่อน หรือเลือกใช้ QR ร้าน + สลิป', true);
   if (needsSlip() && !slip) {
-    // เปิดกล้องทันทีจากการกดปุ่มยืนยัน
-    const got = await takeSlip();
-    if (!got && !confirm('ยังไม่มีรูปสลิป บันทึกการขายต่อเลยไหม?')) return;
+    // ยังไม่มีสลิป: ให้เลือก ถ่ายรูป / คลังภาพ / บันทึกโดยไม่มีสลิป (แตะยกเลิก = กลับไปหน้าชำระเงิน)
+    const got = await takeSlip(null, [{ label: 'บันทึกการขายโดยไม่มีสลิป', value: 'skip' }]);
+    if (!got) return;
   }
   const { net } = calc();
   paying = true; $('payBtn').disabled = true; $('payBtn').innerHTML = '<span class="spin"></span> กำลังบันทึก';

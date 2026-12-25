@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.118">
+<link rel="stylesheet" href="styles.css?v=1.121">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -597,15 +597,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.118"></script>
+<script src="version.js?v=1.121"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.118"></script>
-<script src="api.js?v=1.118"></script>
-<script src="requisition.js?v=1.118"></script>
-<script src="report.js?v=1.118"></script>
-<script src="reportdash.js?v=1.118"></script>
-<script src="stockcount.js?v=1.118"></script>
-<script src="receipt.js?v=1.118"></script>
+<script src="config.js?v=1.121"></script>
+<script src="api.js?v=1.121"></script>
+<script src="requisition.js?v=1.121"></script>
+<script src="report.js?v=1.121"></script>
+<script src="reportdash.js?v=1.121"></script>
+<script src="stockcount.js?v=1.121"></script>
+<script src="receipt.js?v=1.121"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -684,19 +684,8 @@ function renderAll() {
 /* ---------- image picking ---------- */
 // รูปจะขึ้นตัวอย่างทันที แล้วอัปโหลดไป Google Drive เบื้องหลัง ปุ่มบันทึกจะรอให้อัปโหลดเสร็จก่อน
 const uploads = new Set();
-function pickFile() {
-  return new Promise(resolve => {
-    const f = $('fileIn'); f.value = '';
-    let picked = false, done = false;
-    const finish = v => { if (done) return; done = true; window.removeEventListener('focus', onFocus); resolve(v); };
-    // กดยกเลิกในหน้าต่างเลือกรูป: เบราว์เซอร์ใหม่ยิง cancel, เบราว์เซอร์เก่าดูจากหน้าเว็บกลับมาโฟกัสแล้วไม่มีไฟล์
-    const onFocus = () => setTimeout(() => { if (!picked && !f.files.length) finish(null); }, 3000);
-    f.oncancel = () => finish(null);
-    window.addEventListener('focus', onFocus);
-    f.onchange = () => { picked = true; finish(f.files[0] || null); };
-    f.click();
-  });
-}
+// มือถือ/แท็บเล็ต: ให้เลือก ถ่ายรูป หรือ คลังภาพ · คอม: เปิดหน้าต่างเลือกไฟล์ (POS.pickImage)
+function pickFile() { return POS.pickImage(); }
 function imgBlock(url, fallback, extra, hint) {
   const up = String(url || '').startsWith('data:');
   return `<div class="imgEdit"><div class="pv ${extra || ''}">${url ? `<img src="${esc(url)}" alt="" onerror="POS.imgFix(this)">` : fallback}${up ? '<div class="up"><span class="spin"></span> กำลังอัปโหลด</div>' : ''}</div><div class="bt"><button class="btn sm line" data-act="img">${url ? 'เปลี่ยนรูป' : 'อัปโหลดรูป'}</button>${url ? '<button class="btn sm danger" data-act="noimg">ลบรูป</button>' : ''}<div class="hint">${hint ? hint : extra === 'qr' ? 'รูป QR พร้อมเพย์' : 'ระบบจะครอปเป็นสี่เหลี่ยมจัตุรัสให้'}</div></div></div>`;
@@ -2670,8 +2659,7 @@ function openGr() {
     $('grAdd').onclick = () => { keep(); gr.lines.push(grBlank()); saveGr(); render(); };
     $('grNewProd').onclick = () => { keep(); GR_NEWPROD = true; closeM('mSub'); editProduct(''); POS.toast('กรอกข้อมูลสินค้าใหม่ แล้วกดบันทึก — จะกลับมาที่ใบรับเข้าให้เอง'); };
     $('grVat').onclick = () => { keep(); const s = grSums(); gr.vat = Math.round((s.sub - (+gr.discount || 0)) * 7) / 100; saveGr(); render(); };
-    $('grPic').onclick = () => $('grFile').click();
-    $('grFile').onchange = async () => { const f = $('grFile').files[0]; if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
+    $('grPic').onclick = async () => { const f = await POS.pickImage({ title: 'รูปบิล / ใบกำกับ' }); if (!f) return; keep(); try { gr.bill_image = await POS.jpegImage(f, 1600, 0.8); saveGr(); } catch (e) { POS.toast(e.message, true); } render(); };
     if ($('grPicX')) $('grPicX').onclick = () => { keep(); gr.bill_image = ''; saveGr(); render(); };
     $('grClear').onclick = async () => { if (!await confirmBox('ล้างฟอร์มใบรับสินค้า?', 'ที่กรอกไว้จะหายทั้งหมด', 'ล้าง', true)) return; gr = grNew(); saveGr(); render(); };
     $('grSave').onclick = grSave;
@@ -3337,6 +3325,8 @@ function renderSettings() {
         <br><button class="btn" id="sSave">บันทึกการตั้งค่าทั่วไป</button>
       </div>
       <div class="sec"><h4>🔒 ล็อกหน้าจออัตโนมัติ</h4>
+        <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="ss_on" ${s.sess_lock_on === '1' ? 'checked' : ''}> <b>เปิดใช้ล็อกหน้าจอ / หมดเวลาเข้าสู่ระบบ</b></label>
+        <div class="hint" style="margin-bottom:8px">${s.sess_lock_on === '1' ? '🟢 เปิดอยู่' : '⚪ ปิดอยู่ — ไม่ล็อก ไม่หมดเวลา (เข้าสู่ระบบครั้งเดียวอยู่ได้ 30 วัน) · ตัวเลขด้านล่างจะใช้เมื่อเปิด'}</div>
         <div class="hint" style="margin-bottom:8px">ไม่ได้ใช้งานครบเวลา หรือเข้าสู่ระบบครบเวลาสูงสุด → หน้าจอล็อก ใส่ PIN แล้วทำต่อได้ทันที (ตะกร้า / งานที่ทำค้างไม่หาย) · ก่อนล็อก 1 นาทีมีแถบเตือน · ไม่มีอินเทอร์เน็ตจะยังไม่ล็อก (ขายออฟไลน์ต่อได้)</div>
         <b style="font-size:14px">ไม่ได้ใช้งาน (นาที)</b>
         <div class="row" style="gap:8px"><div><label>หน้าขาย (ทุกคน)</label><input id="ss_sess_idle_pos" type="number" inputmode="numeric" min="1" max="340" value="${esc(s.sess_idle_pos || '60')}"></div>
@@ -3400,8 +3390,9 @@ function renderSettings() {
         if (!(v >= 1) || (idle && (v > 340 || v % 1)) || (!idle && v > 720)) return POS.toast(idle ? 'เวลาไม่ได้ใช้งาน: ใส่ 1–340 นาที (จำนวนเต็ม)' : 'เวลาสูงสุด: ใส่ 1–720 ชั่วโมง', true);
         g[k] = String(v);
       }
+      g.sess_lock_on = $('ss_on').checked ? '1' : '0';
       busy(b, true);
-      try { const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast('บันทึกแล้ว'); }
+      try { const r = await POS.call('saveSettings', g); D.settings = r.settings; POS.toast(g.sess_lock_on === '1' ? 'บันทึกแล้ว · เปิดล็อกหน้าจอ' : 'บันทึกแล้ว · ปิดล็อกหน้าจอ'); renderSettings(); }
       catch (e) { POS.toast(e.message, true); }
       busy(b, false, 'บันทึกการล็อกหน้าจอ');
     };

@@ -315,3 +315,7 @@
 - createSale: อ่าน Sales แค่ bill_id/client_id/pay_ref (readCols_) · กันส่งซ้ำด้วยแคช cid_<client_id> 6 ชม. · อัปรูปสลิปไป Drive ก่อนเข้าคิวล็อก (ขายไม่สำเร็จ → ทิ้งรูป)
 - withLock_(fn, onError): รอคิวเกิน 20 วิ → error `busy` → หน้าเว็บถือเป็น e.network (บิลเข้าคิวออฟไลน์ ส่งใหม่เอง)
 - ping ทุก 2 นาทีทำเฉพาะตอนเปิดล็อกหน้าจอ
+
+## v1.122 — รับบัตรเครดิต/เดบิต (เครื่อง EDC)
+- payment_method `card` (ปุ่ม 💳 บัตร ในหน้าชำระเงิน) · ช่อง card_ref (เลขอนุมัติ / 4 หลักท้าย ไม่บังคับ, ≤30 ตัว) → คอลัมน์ Sales.card_ref (setup n24) · ไม่มีการตัดบัตรในระบบ: รูดที่เครื่อง EDC แล้วบันทึก
+- รายงาน: SalesReport.normMethod → cash / transfer / card (อื่นๆ = transfer) · aggregate มี g.card, day.card, loc.card · SalesReport.mName(m) · PDF/หน้า/CSV มีคอลัมน์ บัตร · ยกเลิกบิลบัตร → เตือนให้ void ที่เครื่อง
