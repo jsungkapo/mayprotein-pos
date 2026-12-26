@@ -6,7 +6,7 @@
   const W = 400;               // ความกว้าง (หน่วย css px) ≈ กระดาษ 80 มม.
   const PAD = 22;
   const FONT = '"Sarabun","Thonburi","Leelawadee UI","Tahoma","Loma",sans-serif';
-  const MLABEL = { cash: 'เงินสด', transfer: 'โอนเงิน', promptpay: 'โอนเงิน (QR)' };
+  const MLABEL = { cash: 'เงินสด', transfer: 'โอนเงิน', promptpay: 'โอนเงิน (QR)', card: 'บัตรเครดิต/เดบิต' };
   const money = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   function thaiStamp(s) {
@@ -117,7 +117,7 @@
     if (Number(b.shipping_fee)) pair('ค่าจัดส่ง', '+' + money(b.shipping_fee), 14);
     gap(2);
     pair('ยอดสุทธิ', money(b.total) + ' บาท', 20, { bold: true });
-    pair('ชำระโดย', MLABEL[b.payment_method] || String(b.payment_method || ''), 14, { color: '#444' });
+    pair('ชำระโดย', (MLABEL[b.payment_method] || String(b.payment_method || '')) + (b.card_ref ? ' · ' + b.card_ref : ''), 14, { color: '#444' });
     if (b.note) text('หมายเหตุ: ' + b.note, 13, { color: '#444' });
     if (b.member_id) text(`สมาชิก: ${b.member_name || b.member_id} · ได้ ${b.points_earned || 0} แต้ม` + (b.points_balance !== undefined && b.points_balance !== '' ? ` · คงเหลือ ${Number(b.points_balance).toLocaleString()} แต้ม` : ''), 13, { color: '#444' });
     if (b.status === 'cancelled') { gap(6); text('*** บิลนี้ถูกยกเลิกแล้ว ***', 16, { bold: true, align: 'center', color: '#d93636' }); if (b.cancel_reason) text('สาเหตุ: ' + b.cancel_reason, 12, { align: 'center', color: '#d93636' }); }

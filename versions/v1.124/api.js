@@ -27,7 +27,7 @@
     roleLabel(r) { return { master: 'มาสเตอร์', admin: 'แอดมิน', seller: 'พนักงานขาย' }[r] || r; },
     saveSession(token, user) { LS.set('pos_token', token); LS.set('pos_user', JSON.stringify(user)); },
     clearSession() { ['pos_token', 'pos_user', 'pos_admin_cache', 'pos_locked', 'pos_sess_exp', 'pos_sess_pos', 'pos_sess_admin'].forEach(k => LS.del(k)); },
-    ctx: /admin\.html$/.test(location.pathname) ? 'admin' : 'pos', // หน้าขาย / หลังบ้าน (เวลาล็อกหน้าจอต่างกัน)
+    ctx: /\/admin(\.html)?\/?$/.test(location.pathname) ? 'admin' : 'pos', // หน้าขาย / หลังบ้าน (เวลาล็อกหน้าจอต่างกัน)
     _lockP: null, _lastCall: 0,
     pref(k, v) { if (v === undefined) return LS.get('pos_pref_' + k); LS.set('pos_pref_' + k, v); },
 
