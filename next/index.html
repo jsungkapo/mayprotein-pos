@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=stg2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.124">
+<link rel="stylesheet" href="styles.css?v=1.125">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -299,14 +299,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.124"></script>
-<script src="config.js?v=1.124"></script>
-<script src="api.js?v=1.124"></script>
-<script src="requisition.js?v=1.124"></script>
-<script src="report.js?v=1.124"></script>
-<script src="receipt.js?v=1.124"></script>
-<script src="offline.js?v=1.124"></script>
-<script src="ship.js?v=1.124"></script>
+<script src="version.js?v=1.125"></script>
+<script src="config.js?v=1.125"></script>
+<script src="api.js?v=1.125"></script>
+<script src="requisition.js?v=1.125"></script>
+<script src="report.js?v=1.125"></script>
+<script src="receipt.js?v=1.125"></script>
+<script src="offline.js?v=1.125"></script>
+<script src="ship.js?v=1.125"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)', card: '💳 บัตร' };
@@ -1149,7 +1149,7 @@ function renderBills() {
   const ship = live.reduce((a, b) => a + (+b.shipping_fee || 0), 0);
   $('bSplit').textContent = live.length ? `💵 เงินสด ${money(by('cash'))} · 🏦 โอน ${money(by('transfer'))}${by('card') ? ` · 💳 บัตร ${money(by('card'))}` : ''}${ship ? ` · 🚚 ค่าส่ง ${money(ship)}` : ''}` : '';
   const pend = Offline.items.filter(it => POS.isAdmin() || it.user === me.username).map(it => `<div class="bill"><div class="h" onclick="this.parentNode.classList.toggle('open')"><span><b style="color:#8a5a00">รอส่ง #${it.local_no}</b><span class="tag warn">${it.error ? 'ส่งไม่ผ่าน' : 'ยังไม่ขึ้นระบบ'}</span><span class="tag">${MLABEL[it.payload.payment_method] || ''}</span><br><small style="color:#888">${esc(it.bill.datetime.slice(11, 16))} น. · ${esc(it.bill.staff)}</small></span><b>${money(it.bill.total)}฿</b></div><div class="d">${receiptHtml(it.bill)}<small style="color:#888">ยกเลิกได้หลังส่งขึ้นระบบแล้ว</small></div></div>`).join('');
-  $('billList').innerHTML = pend + bs.map(b => `<div class="bill ${b.status === 'cancelled' ? 'cancelled' : ''}"><div class="h" onclick="this.parentNode.classList.toggle('open')"><span><b>${esc(b.bill_id)}</b>${b.status === 'cancelled' ? '<span class="tag bad">ยกเลิก</span>' : ''}<span class="tag">${MLABEL[b.payment_method] || ''}</span>${b.slip_url ? `<button class="tag sliptag" onclick="event.stopPropagation();viewSlip('${esc(b.bill_id)}')">📎 ดูสลิป</button>` : ''}<br><small style="color:#888">${esc(b.datetime.slice(11, 16))} น. · ${b.items.filter(i => !i.slot).reduce((a, i) => a + i.qty, 0)} ชิ้น · ${esc(b.staff)}</small></span><b class="amt">${money(b.total)}฿</b></div><div class="d">${receiptHtml(b)}${b.status === 'cancelled' ? '' : `<button class="btn sm danger" style="margin-top:4px" onclick="event.stopPropagation();openCancel('${esc(b.bill_id)}')">ยกเลิกบิลนี้</button>`}</div></div>`).join('') || (pend ? '' : '<div class="empty">ยังไม่มีการขายวันนี้</div>');
+  $('billList').innerHTML = pend + bs.map(b => `<div class="bill ${b.status === 'cancelled' ? 'cancelled' : ''}"><div class="h" onclick="this.parentNode.classList.toggle('open')"><span><b>${esc(b.bill_id)}</b>${b.status === 'cancelled' ? '<span class="tag bad">ยกเลิก</span>' : ''}<span class="tag">${MLABEL[b.payment_method] || ''}</span>${b.slip_url ? `<button class="tag sliptag" onclick="event.stopPropagation();viewSlip('${esc(b.bill_id)}')">📎 ดูสลิป</button>` : ''}<br><small style="color:#888">${esc(b.datetime.slice(11, 16))} น. · ${b.items.filter(i => !i.slot).reduce((a, i) => a + i.qty, 0)} ชิ้น · ${esc(b.staff)}</small>${SalesReport.custOf(b) ? `<br><small>👤 ${esc(SalesReport.custOf(b))}</small>` : ''}</span><b class="amt">${money(b.total)}฿</b></div><div class="d">${receiptHtml(b)}${b.status === 'cancelled' ? '' : `<button class="btn sm danger" style="margin-top:4px" onclick="event.stopPropagation();openCancel('${esc(b.bill_id)}')">ยกเลิกบิลนี้</button>`}</div></div>`).join('') || (pend ? '' : '<div class="empty">ยังไม่มีการขายวันนี้</div>');
 }
 
 /* ---------- ยกเลิกบิล ---------- */
@@ -1205,7 +1205,7 @@ function memReset() { memSel = null; memDisc = true; redeemUnits = 0; }
 function memCalc(sub, da) {
   const o = { md: 0, pct: 0, pd: 0, pts: 0, earn: 0 };
   let left = Math.max(0, sub - da);
-  if (!memSel) return Object.assign(o, { net: left });
+  if (!memSel || !digits(memSel.phone)) { redeemUnits = 0; return Object.assign(o, { net: Math.round(left * 100) / 100 }); }   // ยังไม่มีเบอร์ = ยังไม่ได้สิทธิ์สมาชิก
   const cfg = MEM.cfg || { point_baht: 100, redeem_points: 10, redeem_baht: 50 };
   if (memDisc && memSel.discount > 0) { o.pct = memSel.discount; o.md = Math.min(left, Math.round(left * memSel.discount) / 100); left -= o.md; }
   const maxUnits = Math.min(Math.floor((memSel.points || 0) / cfg.redeem_points), cfg.redeem_baht > 0 ? Math.floor((left + 0.001) / cfg.redeem_baht) : 0);
@@ -1222,6 +1222,22 @@ function renderMem(mc) {
   if (!memSel) { box.innerHTML = `<button class="btn sm line" onclick="openMemPick()">👤 สมาชิก — ค้นชื่อ / เบอร์ หรือสมัครใหม่</button>`; return; }
   const cfg = MEM.cfg || { redeem_points: 10, redeem_baht: 50 };
   const m = memSel;
+  if (!digits(m.phone)) {
+    if (box.querySelector('[data-np="' + m.member_id + '"]')) return;   // กำลังพิมพ์เบอร์อยู่ ไม่วาดทับ
+    box.innerHTML = `<div class="memcard" data-np="${esc(m.member_id)}"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="tag warn">📵 ยังไม่มีเบอร์</span><br><small>บันทึกชื่อในบิลได้ แต่ยังไม่ได้ส่วนลดและแต้ม จนกว่าจะใส่เบอร์</small></div><button class="x" onclick="memReset();calc()">✕</button></div>
+      <div class="row" style="gap:6px;margin-top:8px"><input id="npPhone" type="tel" inputmode="tel" placeholder="ใส่เบอร์โทรลูกค้า"><button class="btn sm" id="npSave" style="flex:none">บันทึกเบอร์</button></div></div>`;
+    $('npSave').onclick = async () => {
+      const b = $('npSave'), ph = $('npPhone').value; if (!digits(ph)) return POS.toast('ใส่เบอร์ก่อน', true);
+      b.disabled = true;
+      try {
+        const r = await POS.call('setMemberPhone', { member_id: m.member_id, phone: ph }, { timeout: 30000 });
+        memUpsert(r.member);
+        if (memSel && memSel.member_id === m.member_id) { memSel = MEM.members.find(x => x.member_id === m.member_id); memDisc = true; redeemUnits = 0; calc(); }
+        POS.toast('บันทึกเบอร์แล้ว ใช้สิทธิ์สมาชิกได้เลย ✓');
+      } catch (e) { POS.toast(e.network ? 'ใส่เบอร์ต้องมีอินเทอร์เน็ต' : e.message, true); b.disabled = false; }
+    };
+    return;
+  }
   box.innerHTML = `<div class="memcard"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="tier t-${esc(String(m.tier).toLowerCase())}">${esc(m.tier)}</span>${bdayThisMonth(m) ? ' 🎂' : ''}<br><small>${esc(fmtPhone(m.phone))} · แต้ม <b>${(m.points || 0).toLocaleString()}</b></small></div><button class="x" onclick="memReset();calc()">✕</button></div>
     ${m.discount > 0 ? `<label class="mchk"><input type="checkbox" ${memDisc ? 'checked' : ''} onchange="memDisc=this.checked;calc()"><span>ส่วนลดสมาชิก ${esc(m.tier)} ${m.discount}%</span>${mc.md ? `<b>-${money(mc.md)}฿</b>` : ''}</label>` : ''}
     ${(m.points || 0) >= cfg.redeem_points ? `<div class="rdm"><span>แลกแต้ม <small>(${cfg.redeem_points} แต้ม = ${money(cfg.redeem_baht)}฿)</small></span><button onclick="redeemUnits=Math.max(0,redeemUnits-1);calc()">−</button><b>${mc.pts}</b><button onclick="redeemUnits++;calc()" ${redeemUnits >= (mc.maxUnits || 0) ? 'disabled' : ''}>+</button>${mc.pd ? `<b style="margin-left:6px">-${money(mc.pd)}฿</b>` : ''}</div>` : ''}
@@ -1235,7 +1251,7 @@ function openMemPick() {
     const q = $('memQ').value.trim(), d = digits(q), lq = q.toLowerCase();
     const list = !q ? [] : MEM.members.filter(m => (d.length >= 3 && digits(m.phone).includes(d)) || (lq && String(m.name).toLowerCase().includes(lq))).slice(0, 30);
     $('memRes').innerHTML = !q ? `<div class="hint" style="font-size:13px;color:#888">สมาชิกทั้งหมด ${MEM.members.length.toLocaleString()} คน</div>` :
-      list.map(m => `<div class="memrow" data-id="${esc(m.member_id)}"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b>${bdayThisMonth(m) ? ' 🎂' : ''}<br><small>${esc(fmtPhone(m.phone))}</small></div><span class="tier t-${esc(String(m.tier).toLowerCase())}">${esc(m.tier)}</span><small style="width:62px;text-align:right">${(m.points || 0).toLocaleString()} แต้ม</small></div>`).join('') || '<div class="empty" style="padding:10px 0">ไม่พบ — กดสมัครสมาชิกใหม่ได้เลย</div>';
+      list.map(m => `<div class="memrow" data-id="${esc(m.member_id)}"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b>${bdayThisMonth(m) ? ' 🎂' : ''}<br><small>${m.phone ? esc(fmtPhone(m.phone)) : '📵 ยังไม่มีเบอร์'}</small></div><span class="tier t-${esc(String(m.tier).toLowerCase())}">${esc(m.tier)}</span><small style="width:62px;text-align:right">${(m.points || 0).toLocaleString()} แต้ม</small></div>`).join('') || '<div class="empty" style="padding:10px 0">ไม่พบ — กดสมัครสมาชิกใหม่ได้เลย</div>';
     $('memRes').querySelectorAll('.memrow').forEach(r => r.onclick = () => { memSel = MEM.members.find(m => m.member_id === r.dataset.id); memDisc = true; redeemUnits = 0; closeM('mMem'); calc(); });
   };
   $('memQ').oninput = res; res();
@@ -1248,7 +1264,8 @@ function memForm(q) {
   el.innerHTML = `<h3>สมัครสมาชิกใหม่</h3>
     <div class="mpaste"><label>📋 วางข้อความจากลูกค้า แล้วกดแยก</label><textarea id="mfPaste" rows="4" placeholder="คุณ อ๋อย&#10;081-5388537&#10;288/109 ซ.6 แขวงดอกไม้ เขตประเวศ กทม. 10250"></textarea><button class="btn sm" id="mfParse" type="button" style="margin-top:6px">✨ แยกชื่อ เบอร์ ที่อยู่ ให้</button></div>
     <label>ชื่อ *</label><input id="mfName" value="${d.length >= 3 ? '' : esc(q)}" placeholder="ชื่อ-นามสกุล หรือชื่อเล่น">
-    <label>เบอร์โทร *</label><input id="mfPhone" type="tel" inputmode="tel" value="${d.length >= 3 ? esc(d) : ''}" placeholder="0812345678">
+    <label>เบอร์โทร <small style="color:#999">(ยังไม่ให้ เว้นว่างได้)</small></label><input id="mfPhone" type="tel" inputmode="tel" value="${d.length >= 3 ? esc(d) : ''}" placeholder="0812345678">
+    <div style="font-size:12px;color:#8a5a00;margin-top:4px">ถ้าไม่ใส่เบอร์ จะยังไม่ได้ส่วนลดและแต้มสมาชิก ใส่เพิ่มทีหลังได้</div>
     <div class="row"><div><label>วันเกิด</label><input id="mfBday" type="date"></div><div><label>LINE ID</label><input id="mfLine" autocapitalize="off"></div></div>
     <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--pink)">ข้อมูลเพิ่มเติม (ที่อยู่ / เลขภาษี / แท็ก)</summary>
       ${addrFormHtml('mfA', {})}
@@ -1269,10 +1286,10 @@ function memForm(q) {
       const r = await POS.call('saveMember', { name: $('mfName').value.trim(), phone: $('mfPhone').value, birthday: $('mfBday').value, line_id: $('mfLine').value.trim(),
         ...addrRead('mfA'), tax_id: $('mfTax').value, branch: $('mfBr').value.trim(), tags: $('mfTags').value, note: $('mfNote').value.trim() });
       memUpsert(r.member); memSel = MEM.members.find(m => m.member_id === r.member.member_id); memDisc = true; redeemUnits = 0;
-      closeM('mMem'); calc(); POS.toast('สมัครสมาชิกแล้ว · ' + r.member.member_id);
+      closeM('mMem'); calc(); POS.toast('สมัครสมาชิกแล้ว · ' + r.member.member_id + (r.member.phone ? '' : ' · ยังไม่มีเบอร์'));
     } catch (e) { POS.toast(e.network ? 'สมัครสมาชิกต้องมีอินเทอร์เน็ต' : e.message, true); b.disabled = false; b.textContent = 'สมัครและเลือกสมาชิกนี้'; }
   };
-  setTimeout(() => (d.length >= 3 ? $('mfName') : $('mfPhone')).focus(), 50);
+  setTimeout(() => (q && d.length < 3 ? $('mfPhone') : $('mfName')).focus(), 50);
 }
 
 /* ---------- ใบเสร็จเต็มรูป A5 (ใส่ข้อมูลลูกค้า) ---------- */
@@ -1539,8 +1556,8 @@ function downloadCsv() {
     ['ช่องทาง', 'บิล', 'ค่าส่ง', 'สุทธิ'], ...g.channels.map(c => [c.label, c.bills, c.shipping, c.net]), [],
     ['วันที่', 'บิล', 'เงินสด', 'โอน', 'บัตร', 'ส่วนลด', 'สุทธิ'], ...g.days.map(d => [d.date, d.bills, d.cash, d.transfer, d.card, d.discount, d.net]), [],
     ['แพ็กเกจ', 'จำนวนเซต'], ...Object.entries(g.packages), [], ['สินค้า', 'จำนวน'], ...Object.entries(g.items), [],
-    ['bill_id', 'datetime', 'channel', 'order_no', 'event', 'staff', 'payment', 'item', 'slot', 'qty', 'unit_price', 'line_total', 'bill_subtotal', 'bill_discount', 'bill_shipping', 'bill_total', 'note', 'slip_url', 'status', 'cancel_reason']];
-  sumBills().slice().reverse().forEach(b => b.items.forEach((i, n) => out.push([b.bill_id, b.datetime, SalesReport.chLabel(SalesReport.chOf(b)), b.ext_order_no || '', b.event_name, b.staff, SalesReport.normMethod(b.payment_method), i.item_name, i.slot, i.qty, i.unit_price, i.line_total, n ? '' : b.subtotal, n ? '' : b.discount_amount, n ? '' : (b.shipping_fee || 0), n ? '' : b.total, n ? '' : b.note, n ? '' : b.slip_url, n ? '' : (b.status === 'cancelled' ? 'ยกเลิก' : ''), n ? '' : b.cancel_reason])));
+    ['bill_id', 'datetime', 'channel', 'order_no', 'event', 'staff', 'payment', 'item', 'slot', 'qty', 'unit_price', 'line_total', 'bill_subtotal', 'bill_discount', 'bill_shipping', 'bill_total', 'note', 'slip_url', 'status', 'cancel_reason', 'customer']];
+  sumBills().slice().reverse().forEach(b => b.items.forEach((i, n) => out.push([b.bill_id, b.datetime, SalesReport.chLabel(SalesReport.chOf(b)), b.ext_order_no || '', b.event_name, b.staff, SalesReport.normMethod(b.payment_method), i.item_name, i.slot, i.qty, i.unit_price, i.line_total, n ? '' : b.subtotal, n ? '' : b.discount_amount, n ? '' : (b.shipping_fee || 0), n ? '' : b.total, n ? '' : b.note, n ? '' : b.slip_url, n ? '' : (b.status === 'cancelled' ? 'ยกเลิก' : ''), n ? '' : b.cancel_reason, n ? '' : SalesReport.custOf(b)])));
   const csv = '﻿' + out.map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
