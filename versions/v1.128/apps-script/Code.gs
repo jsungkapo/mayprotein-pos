@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.123'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.128'; // ตั้งโดย tools/release.py
 const SESS_GRACE_MIN = 3; // เซิร์ฟเวอร์หมดเวลาช้ากว่าหน้าเว็บ 3 นาที → หน้าเว็บล็อกก่อนเสมอ (ไม่เด้งกลางการขาย)
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -120,7 +120,7 @@ function json_(o) {
 }
 
 const PUBLIC_ACTIONS = { register: register_, login: login_, mbConfig: mbConfig_, mbMe: mbMe_, mbRegister: mbRegister_, mbUnlink: mbUnlink_, mbRequestLink: mbRequestLink_, mbCancelLink: mbCancelLink_ };
-const USER_ACTIONS = { me: me_, ping: ping_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, getBillSlip: getBillSlip_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
+const USER_ACTIONS = { me: me_, ping: ping_, logout: logout_, getCatalog: getCatalog_, createSale: createSale_, getImage: getImage_, todaySales: todaySales_, cancelBill: cancelBill_, shipQuote: shipQuote_, shipGet: shipGet_, shipSave: shipSave_, shipSend: shipSend_, shipLabel: shipLabel_, shipCancel: shipCancel_, shipTrack: shipTrack_, omiseQr: omiseQr_, omiseStatus: omiseStatus_, submitBug: submitBug_, getMyProfile: getMyProfile_, saveMyProfile: saveMyProfile_, changeMyPin: changeMyPin_, unpackBox: unpackBox_, verifyWhCode: verifyWhCode_, logWhChange: logWhChange_, setBillCustomer: setBillCustomer_, getBillSlip: getBillSlip_, membersLite: membersLite_, affLite: affLite_, saveMember: saveMember_, setMemberPhone: setMemberPhone_, listMembers: listMembers_, getMember: getMember_, peekLineCode: peekLineCode_, linkMemberLine: linkMemberLine_ };
 const ADMIN_ACTIONS = {
   shipList: shipList_, saveCategories: saveCategories_, affList: affList_, affSave: affSave_, affReport: affReport_, affPay: affPay_, affCancelPayout: affCancelPayout_,
   stockSummary: stockSummary_,
@@ -1041,7 +1041,7 @@ function createSale_(p, user) {
     // ค่าจัดส่ง: บวกท้ายบิล (ไม่ได้ส่วนลด ไม่นับแต้มสมาชิก)
     const shipFee = Math.min(100000, Math.max(0, Math.round(num_(p.shipping_fee) * 100) / 100));
     const total = Math.round((goods + shipFee) * 100) / 100;
-    mem.points_earned = mem.member ? Math.floor(goods / mem.cfg.point_baht) : 0;
+    mem.points_earned = mem.member && !mem.no_phone ? Math.floor(goods / mem.cfg.point_baht) : 0;
 
     // เลขบิล EX + ปีเดือนวันที่ขาย + ลำดับ 4 หลัก (เริ่ม 0001 ใหม่ทุกวัน)
     const soldAt = soldAt0;
@@ -2616,7 +2616,8 @@ function listMembers_() {
 function saveMember_(p, user) {
   const name = str_(p.name), phone = normPhone_(p.phone);
   if (!name) throw new Error('กรุณาใส่ชื่อสมาชิก');
-  if (phone.length < 9 || phone.length > 10) throw new Error('เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก');
+  // เบอร์โทรไม่บังคับ (ลูกค้ายังไม่ให้เบอร์ = เก็บชื่อไว้ก่อน) แต่ยังใช้สิทธิ์สมาชิกไม่ได้จนกว่าจะใส่เบอร์ — ดู memberForSale_
+  if (str_(p.phone) && (phone.length < 9 || phone.length > 10)) throw new Error('เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก');
   const taxId = str_(p.tax_id).replace(/[\s-]/g, '');
   if (taxId && !/^\d{13}$/.test(taxId)) throw new Error('เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก');
   const bday = str_(p.birthday);
@@ -2624,7 +2625,7 @@ function saveMember_(p, user) {
   return withLock_(function () {
     const rows = readTable_('Members');
     const id = str_(p.member_id);
-    const dup = rows.filter(function (r) { return normPhone_(r.phone) === phone && str_(r.member_id) !== id; })[0];
+    const dup = phone && rows.filter(function (r) { return normPhone_(r.phone) === phone && str_(r.member_id) !== id; })[0];
     if (dup) throw new Error('เบอร์ ' + phone + ' เป็นสมาชิกอยู่แล้ว (' + str_(dup.name) + ')');
     // ที่อยู่แยกช่อง (เลขที่/ซอย/ถนน · ตำบล/แขวง · อำเภอ/เขต · จังหวัด · รหัสไปรษณีย์) → ประกอบเป็น address บรรทัดเดียวไว้ใช้ในใบเสร็จ
     const AP = ['addr_line', 'addr_sub', 'addr_dist', 'addr_prov', 'addr_zip'], parts = {};
@@ -2650,8 +2651,27 @@ function saveMember_(p, user) {
     }
     const rec = Object.assign({ member_id: nextId_(rows, 'member_id', 'M', 5), created_at: now_(), points: 0, total_spent: 0, visits: 0, last_visit: '', active: true, created_by: user.display_name }, data);
     appendRow_('Members', rec);
-    log_(user, 'สมัคร', 'สมาชิก', rec.member_id, name, 'เบอร์ ' + phone);
+    log_(user, 'สมัคร', 'สมาชิก', rec.member_id, name, phone ? 'เบอร์ ' + phone : 'ยังไม่มีเบอร์ (ยังใช้สิทธิ์สมาชิกไม่ได้)');
     return { member: cleanMember_(rec) };
+  });
+}
+/** ใส่เบอร์ให้สมาชิกที่ยังไม่มีเบอร์ (จากหน้าขาย) — แก้เฉพาะเบอร์ ข้อมูลอื่นไม่เปลี่ยน · เบอร์เดิมมีแล้วแก้ที่หลังบ้าน */
+function setMemberPhone_(p, user) {
+  const phone = normPhone_(p.phone), id = str_(p.member_id);
+  if (phone.length < 9 || phone.length > 10) throw new Error('เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก');
+  return withLock_(function () {
+    const rows = readTable_('Members');
+    const r = rows.filter(function (x) { return str_(x.member_id) === id; })[0];
+    if (!r) throw new Error('ไม่พบสมาชิก');
+    const had = normPhone_(r.phone);
+    if (had && had !== phone) throw new Error('สมาชิกนี้มีเบอร์แล้ว — แก้เบอร์ได้ที่หลังบ้าน');
+    const dup = rows.filter(function (x) { return normPhone_(x.phone) === phone && str_(x.member_id) !== id; })[0];
+    if (dup) throw new Error('เบอร์ ' + phone + ' เป็นสมาชิกอยู่แล้ว (' + str_(dup.name) + ')');
+    if (!had) {
+      updateRow_('Members', r._row, { phone: phone, updated_at: now_() });
+      log_(user, 'แก้ไข', 'สมาชิก', id, str_(r.name), 'ใส่เบอร์ ' + phone + ' (เริ่มใช้สิทธิ์สมาชิกได้)');
+    }
+    return { member: cleanMember_(Object.assign({}, r, { phone: phone })) };
   });
 }
 function getMember_(p) {
@@ -2827,6 +2847,8 @@ function mbRegister_(p) {
   const c = CacheService.getScriptCache(), kR = 'mbr_' + who.uid;
   if (num_(c.get(kR)) >= 3) throw new Error('สมัครหลายครั้งเกินไป กรุณาติดต่อร้าน');
   c.put(kR, String(num_(c.get(kR)) + 1), 24 * 3600);
+  const ph = normPhone_(p.phone);
+  if (ph.length < 9 || ph.length > 10) throw new Error('ใส่เบอร์โทรให้ถูกต้อง'); // สมัครเองผ่าน LINE ยังบังคับเบอร์
   let res;
   try { res = saveMember_({ name: p.name, phone: p.phone, birthday: bd, line_id: '', tags: 'สมัครผ่าน LINE' }, MB_SYS_USER); }
   catch (e) { if (/เป็นสมาชิกอยู่แล้ว/.test(e.message)) throw new Error('เบอร์นี้เป็นสมาชิกอยู่แล้ว — กดปุ่ม "ขอเชื่อมบัตรเดิม" แล้วรอร้านยืนยัน'); throw e; }
@@ -3006,6 +3028,12 @@ function memberForSale_(p, subtotal, dAmount, user) {
   const cfg = crmCfg_();
   out.cfg = cfg; out.member = r;
   r.tier = tierOf_(num_(r.total_spent), cfg).name;
+  // ยังไม่มีเบอร์ = ผูกชื่อกับบิล (เก็บยอดซื้อ) แต่ไม่ได้ส่วนลด ไม่ได้แต้ม แลกแต้มไม่ได้
+  out.no_phone = !normPhone_(r.phone);
+  if (out.no_phone) {
+    if (num_(p.redeem_points) > 0) throw new Error('สมาชิกนี้ยังไม่มีเบอร์โทร — ใส่เบอร์ก่อนจึงแลกแต้มได้');
+    return out;
+  }
   let left = Math.max(0, subtotal - dAmount);
   if (p.member_discount) {
     const pct = tierOf_(num_(r.total_spent), cfg).discount;
@@ -3915,12 +3943,24 @@ function shipTrack_(p) {
   return { tracking: str_(r.tracking), status: str_(d.status_name || d.status), price: d.price !== undefined ? num_(d.price) : '', delivered_at: str_(d.delivered_at), pickedup_date: str_(d.pickedup_date),
     traces: traces.slice(0, 20).map(function (x) { return { at: str_(x.date || x.datetime || x.time || x.created_at || x.routedAt), text: str_(x.message || x.status_desc || x.desc || x.status || x.routeAction) }; }) };
 }
+/** ยกเลิกใน iShip: ต้องส่ง courier_code คู่กับ track_no · iShip อาจตอบสำเร็จทั้งที่ขนส่งไม่ยอม จึงอ่านสถานะกลับมายืนยัน */
+function shipCancelRemote_(r) {
+  const track = str_(r.tracking), get = function () { return iship_('get', '/get_order/' + encodeURIComponent(track)).data || {}; };
+  const gone = function (o) { return num_(o.status) === 5 || !!str_(o.cancel_at); };   // 5 = ยกเลิก
+  let o = {};
+  try { o = get(); } catch (e) {}   // อ่านไม่ได้ = ใช้รหัสขนส่งที่บันทึกไว้
+  if (gone(o)) return;              // ยกเลิกจากเว็บ iShip ไปแล้ว
+  iship_('post', '/cancel_order', { courier_code: str_(o.courier_code) || str_(r.courier_code) || shipSettings_().courier, track_no: track });
+  let after;
+  try { after = get(); } catch (e) { throw new Error('ส่งคำสั่งยกเลิกแล้ว แต่ยังยืนยันสถานะไม่ได้ — รอสักครู่แล้วกดยกเลิกอีกครั้ง (' + e.message + ')'); }
+  if (!gone(after)) throw new Error('iShip ยังไม่ยกเลิกพัสดุ ' + track + ' · สถานะ: ' + (str_(after.status_name) || str_(after.status) || 'ไม่ทราบ') + ' — รอสักครู่แล้วลองอีกครั้ง หรือตรวจในเว็บ iShip');
+}
 function shipCancel_(p, user) {
   stagingBlock_('การยกเลิกพัสดุใน iShip');
   const billId = str_(p.bill_id);
   const r = shipRow_(billId);
   if (!r) throw new Error('บิลนี้ไม่มีข้อมูลจัดส่ง');
-  if (str_(r.status) === 'created') iship_('post', '/cancel_order', { track_no: str_(r.tracking) });
+  if (str_(r.status) === 'created') shipCancelRemote_(r);
   return withLock_(function () {
     const row = shipRow_(billId);
     updateRow_('Shipments', row._row, { status: 'cancelled', updated_at: now_() });

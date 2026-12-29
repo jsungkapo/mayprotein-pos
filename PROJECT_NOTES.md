@@ -270,9 +270,9 @@
 - Settings: `ship_from` (JSON ที่อยู่ผู้ส่ง หลายที่, default) · `ship_courier` (THP_eParcelX) · `ship_box` (20x15x10) · `ship_pack_g` (100) · `ship_category` (1 = อาหารแห้ง)
 - Products.weight_g (กรัม/ชิ้น) · กล่องที่ไม่ใส่น้ำหนัก = น้ำหนักซอง × จำนวนในกล่อง · ไซซ์/สีใช้น้ำหนักสินค้าหลัก
 - ชีต Shipments (1 แถว/บิล): draft → created (tracking, ref, iship_id) → cancelled · createSale รับ `shipping` → draft · todaySales แนบ `bill.ship`
-- API: shipQuote (`/v2/check-price` → total_price) · shipGet/shipSave · shipSend (`/create_order`, custom_order_id = เลขบิล, COD 0) · shipLabel (`/download/pdf?tracks=` → base64) · shipTrack (`/get_order/{track}` + `/traces`) · shipCancel (`/cancel_order` {track_no}) · หลังบ้าน: shipConfig / shipSaveConfig (master) / shipCouriers
+- API: shipQuote (`/v2/check-price` → total_price) · shipGet/shipSave · shipSend (`/create_order`, custom_order_id = เลขบิล, COD 0) · shipLabel (`/download/pdf?tracks=` → base64) · shipTrack (`/get_order/{track}` + `/traces`) · shipCancel (`/cancel_order` {courier_code, track_no} — ขาด courier_code = "ไม่พบข้อมูลรายการพัสดุ" · ต้องส่ง reason (ป๊อปอัป mShipCx) เก็บ cancel_reason / cancelled_by / cancelled_at · แล้วอ่าน `/get_order` ยืนยัน status 5 / cancel_at; อ้างอิง github.com/mcomtech/iship-sdk) · หลังบ้าน: shipConfig / shipSaveConfig (master) / shipCouriers
 - หน้าขาย `ship.js`: ชำระเงิน → 🚚 จัดส่ง iShip (ค้นสมาชิก/วางที่อยู่ทั้งก้อน/บันทึกเป็นสมาชิก, น้ำหนักอัตโนมัติ, คิดค่าส่ง → ใส่ช่องค่าจัดส่ง) · รายการขาย: ปุ่ม 🚚 บนบิลที่มีค่าส่ง → แก้/ส่งเข้า iShip/ใบปะหน้า/สถานะ/ยกเลิก
-- ยังไม่ได้ทดสอบกับ iShip จริง (เครื่องพัฒนาออกเน็ตไม่ได้) — โครงสร้าง response อิงจากตัวอย่างในเอกสาร
+- 2026-12-29 ผู้ใช้ทดสอบกับ iShip จริงผ่านเว็บ Cloudflare: สร้างพัสดุ + ใบปะหน้าได้
 
 ## QR พร้อมเพย์ยืนยันอัตโนมัติ (Omise) — ปิดไว้ (2026-12-09 ผู้ใช้ยังไม่ใช้เพราะค่าธรรมเนียม; กล่องตั้งค่า display:none) — v1.80 (2026-12-09)
 - กุญแจ: Script Properties `OMISE_SKEY` (Secret key skey_… ตั้งจากหลังบ้าน → ตั้งค่า → ⚡ รับเงินผ่าน QR) · Settings `omise_on` = on เมื่อเชื่อมต่อ

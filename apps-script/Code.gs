@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.125'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.129'; // ตั้งโดย tools/release.py
 const SESS_GRACE_MIN = 3; // เซิร์ฟเวอร์หมดเวลาช้ากว่าหน้าเว็บ 3 นาที → หน้าเว็บล็อกก่อนเสมอ (ไม่เด้งกลางการขาย)
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -42,7 +42,7 @@ const SCHEMA = {
   WhCodes: ['code_id', 'code', 'created_at', 'expires_ms', 'issued_by', 'status', 'used_at', 'used_by', 'from_wh', 'to_wh'],
   PointsLog: ['pt_id', 'datetime', 'member_id', 'bill_id', 'type', 'points', 'balance', 'note', 'staff'],
   SaleItems: ['bill_id', 'line_no', 'item_id', 'item_name', 'qty', 'unit_price', 'line_total', 'package_id', 'package_set_no', 'slot'],
-  Shipments: ['ship_id', 'bill_id', 'created_at', 'updated_at', 'status', 'from_id', 'dst_name', 'dst_phone', 'dst_address', 'dst_district', 'dst_amphure', 'dst_province', 'dst_zipcode', 'member_id', 'weight_kg', 'width', 'length', 'height', 'courier_code', 'quote_price', 'tracking', 'ref', 'iship_id', 'remark', 'error', 'created_by', 'sent_by', 'sent_at'],
+  Shipments: ['ship_id', 'bill_id', 'created_at', 'updated_at', 'status', 'from_id', 'dst_name', 'dst_phone', 'dst_address', 'dst_district', 'dst_amphure', 'dst_province', 'dst_zipcode', 'member_id', 'weight_kg', 'width', 'length', 'height', 'courier_code', 'quote_price', 'tracking', 'ref', 'iship_id', 'remark', 'error', 'created_by', 'sent_by', 'sent_at', 'cancel_reason', 'cancelled_by', 'cancelled_at'],
   Backups: ['backup_id', 'created_at', 'kind', 'file_id', 'name', 'by', 'note', 'status'],
   Settings: ['key', 'value'],
   Users: ['user_id', 'username', 'display_name', 'pin_hash', 'salt', 'role', 'status', 'created_at',
@@ -202,7 +202,7 @@ function norm_(v) {
 
 function ensureSetup_() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('setup_ok_n24')) return;
+  if (cache.get('setup_ok_n25')) return;
   const book = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -232,13 +232,13 @@ function ensureSetup_() {
   });
   // ล็อกไว้ กันหลายเครื่องเพิ่มค่าเริ่มต้นซ้ำพร้อมกัน
   withLock_(function () {
-    if (cache.get('setup_ok_n24')) return;
+    if (cache.get('setup_ok_n25')) return;
     const have = {};
     readTable_('Settings').forEach(function (r) { if (r.key) have[r.key] = true; });
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
       if (!have[k]) appendRow_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
     });
-    cache.put('setup_ok_n24', '1', 21600);
+    cache.put('setup_ok_n25', '1', 21600);
   });
 }
 
@@ -3641,7 +3641,7 @@ function uploadImage_(p) {
 
 /** รันครั้งเดียวจาก editor เพื่อให้ Apps Script ขอสิทธิ์ Sheets + Drive และสร้างแท็บที่ขาด */
 function setup() {
-  CacheService.getScriptCache().remove('setup_ok_n24');
+  CacheService.getScriptCache().remove('setup_ok_n25');
   ensureSetup_();
   imageFolder_();
   folder_(SLIP_FOLDER);
@@ -3943,17 +3943,32 @@ function shipTrack_(p) {
   return { tracking: str_(r.tracking), status: str_(d.status_name || d.status), price: d.price !== undefined ? num_(d.price) : '', delivered_at: str_(d.delivered_at), pickedup_date: str_(d.pickedup_date),
     traces: traces.slice(0, 20).map(function (x) { return { at: str_(x.date || x.datetime || x.time || x.created_at || x.routedAt), text: str_(x.message || x.status_desc || x.desc || x.status || x.routeAction) }; }) };
 }
+/** ยกเลิกใน iShip: ต้องส่ง courier_code คู่กับ track_no · iShip อาจตอบสำเร็จทั้งที่ขนส่งไม่ยอม จึงอ่านสถานะกลับมายืนยัน */
+function shipCancelRemote_(r) {
+  const track = str_(r.tracking), get = function () { return iship_('get', '/get_order/' + encodeURIComponent(track)).data || {}; };
+  const gone = function (o) { return num_(o.status) === 5 || !!str_(o.cancel_at); };   // 5 = ยกเลิก
+  let o = {};
+  try { o = get(); } catch (e) {}   // อ่านไม่ได้ = ใช้รหัสขนส่งที่บันทึกไว้
+  if (gone(o)) return;              // ยกเลิกจากเว็บ iShip ไปแล้ว
+  iship_('post', '/cancel_order', { courier_code: str_(o.courier_code) || str_(r.courier_code) || shipSettings_().courier, track_no: track });
+  let after;
+  try { after = get(); } catch (e) { throw new Error('ส่งคำสั่งยกเลิกแล้ว แต่ยังยืนยันสถานะไม่ได้ — รอสักครู่แล้วกดยกเลิกอีกครั้ง (' + e.message + ')'); }
+  if (!gone(after)) throw new Error('iShip ยังไม่ยกเลิกพัสดุ ' + track + ' · สถานะ: ' + (str_(after.status_name) || str_(after.status) || 'ไม่ทราบ') + ' — รอสักครู่แล้วลองอีกครั้ง หรือตรวจในเว็บ iShip');
+}
 function shipCancel_(p, user) {
   stagingBlock_('การยกเลิกพัสดุใน iShip');
   const billId = str_(p.bill_id);
   const r = shipRow_(billId);
   if (!r) throw new Error('บิลนี้ไม่มีข้อมูลจัดส่ง');
-  if (str_(r.status) === 'created') iship_('post', '/cancel_order', { track_no: str_(r.tracking) });
+  const reason = str_(p.reason).slice(0, 200), sent = str_(r.status) === 'created';
+  if (sent && !reason) throw new Error('กรุณาใส่สาเหตุที่ยกเลิกพัสดุ (ถ้าไม่เห็นช่องใส่สาเหตุ ให้ปิดแอปแล้วเปิดใหม่)');
+  if (sent) shipCancelRemote_(r);
   return withLock_(function () {
     const row = shipRow_(billId);
-    updateRow_('Shipments', row._row, { status: 'cancelled', updated_at: now_() });
-    log_(user, 'ยกเลิก', 'จัดส่ง', billId, str_(row.dst_name), str_(row.tracking) ? 'ยกเลิกพัสดุ iShip ' + str_(row.tracking) : 'ยกเลิกข้อมูลจัดส่ง');
-    return { ship: null };
+    const patch = { status: 'cancelled', cancel_reason: reason, cancelled_by: user.display_name, cancelled_at: now_(), updated_at: now_() };
+    updateRow_('Shipments', row._row, patch);
+    log_(user, 'ยกเลิก', 'จัดส่ง', billId, str_(row.dst_name), (str_(row.tracking) ? 'ยกเลิกพัสดุ iShip ' + str_(row.tracking) : 'ยกเลิกข้อมูลจัดส่ง') + ' · โดย ' + user.display_name + (reason ? ' · สาเหตุ: ' + reason : ''));
+    return { ship: sent ? shipPublic_(Object.assign({}, row, patch)) : null };
   });
 }
 /** หลังบ้าน (มาสเตอร์/แอดมิน): ตั้งค่าการจัดส่ง */
