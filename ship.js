@@ -195,7 +195,7 @@ function drawShip(mode, d, bill, C) {
   });
   if ($('shDrop')) $('shDrop').onclick = () => act('shDrop', async () => { if (!confirm('ลบข้อมูลจัดส่งของบิลนี้?')) return; await POS.call('shipCancel', { bill_id: bill.bill_id }); setBillShip(null); closeM('mShip'); });
   if ($('shCancel')) $('shCancel').onclick = () => {   // ป๊อปอัปใส่สาเหตุก่อนยกเลิก
-    $('scInfo').innerHTML = `เลขพัสดุ <b>${esc(d.tracking)}</b><br>ผู้รับ ${esc(d.dst_name)} · บิล ${esc(bill.bill_id)}<br>ยกเลิกได้เฉพาะพัสดุที่ขนส่งยังไม่มารับ และยกเลิกแล้วแก้คืนไม่ได้`;
+    $('scInfo').innerHTML = `เลขพัสดุ <b>${esc(d.tracking)}</b><br>ผู้รับ ${esc(d.dst_name)} · บิล ${esc(bill.bill_id)}<br>ยกเลิกได้เฉพาะพัสดุที่ขนส่งยังไม่มารับ และยกเลิกแล้วแก้คืนไม่ได้<br>👤 ผู้ยกเลิก: <b>${esc(me.display_name)}</b> <small style="color:#888">(บันทึกชื่อและเวลาอัตโนมัติ)</small>`;
     $('scReason').value = ''; $('mShipCx').classList.add('on');
     $('scOk').onclick = async () => {
       const reason = $('scReason').value.trim(), b = $('scOk');

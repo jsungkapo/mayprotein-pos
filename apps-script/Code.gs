@@ -3967,7 +3967,7 @@ function shipCancel_(p, user) {
     const row = shipRow_(billId);
     const patch = { status: 'cancelled', cancel_reason: reason, cancelled_by: user.display_name, cancelled_at: now_(), updated_at: now_() };
     updateRow_('Shipments', row._row, patch);
-    log_(user, 'ยกเลิก', 'จัดส่ง', billId, str_(row.dst_name), (str_(row.tracking) ? 'ยกเลิกพัสดุ iShip ' + str_(row.tracking) : 'ยกเลิกข้อมูลจัดส่ง') + (reason ? ' · สาเหตุ: ' + reason : ''));
+    log_(user, 'ยกเลิก', 'จัดส่ง', billId, str_(row.dst_name), (str_(row.tracking) ? 'ยกเลิกพัสดุ iShip ' + str_(row.tracking) : 'ยกเลิกข้อมูลจัดส่ง') + ' · โดย ' + user.display_name + (reason ? ' · สาเหตุ: ' + reason : ''));
     return { ship: sent ? shipPublic_(Object.assign({}, row, patch)) : null };
   });
 }
