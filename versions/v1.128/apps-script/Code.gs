@@ -6,7 +6,7 @@
  * แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
  */
 
-const SERVER_VERSION = '1.125'; // ตั้งโดย tools/release.py
+const SERVER_VERSION = '1.128'; // ตั้งโดย tools/release.py
 const SESS_GRACE_MIN = 3; // เซิร์ฟเวอร์หมดเวลาช้ากว่าหน้าเว็บ 3 นาที → หน้าเว็บล็อกก่อนเสมอ (ไม่เด้งกลางการขาย)
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 5;
@@ -3943,12 +3943,24 @@ function shipTrack_(p) {
   return { tracking: str_(r.tracking), status: str_(d.status_name || d.status), price: d.price !== undefined ? num_(d.price) : '', delivered_at: str_(d.delivered_at), pickedup_date: str_(d.pickedup_date),
     traces: traces.slice(0, 20).map(function (x) { return { at: str_(x.date || x.datetime || x.time || x.created_at || x.routedAt), text: str_(x.message || x.status_desc || x.desc || x.status || x.routeAction) }; }) };
 }
+/** ยกเลิกใน iShip: ต้องส่ง courier_code คู่กับ track_no · iShip อาจตอบสำเร็จทั้งที่ขนส่งไม่ยอม จึงอ่านสถานะกลับมายืนยัน */
+function shipCancelRemote_(r) {
+  const track = str_(r.tracking), get = function () { return iship_('get', '/get_order/' + encodeURIComponent(track)).data || {}; };
+  const gone = function (o) { return num_(o.status) === 5 || !!str_(o.cancel_at); };   // 5 = ยกเลิก
+  let o = {};
+  try { o = get(); } catch (e) {}   // อ่านไม่ได้ = ใช้รหัสขนส่งที่บันทึกไว้
+  if (gone(o)) return;              // ยกเลิกจากเว็บ iShip ไปแล้ว
+  iship_('post', '/cancel_order', { courier_code: str_(o.courier_code) || str_(r.courier_code) || shipSettings_().courier, track_no: track });
+  let after;
+  try { after = get(); } catch (e) { throw new Error('ส่งคำสั่งยกเลิกแล้ว แต่ยังยืนยันสถานะไม่ได้ — รอสักครู่แล้วกดยกเลิกอีกครั้ง (' + e.message + ')'); }
+  if (!gone(after)) throw new Error('iShip ยังไม่ยกเลิกพัสดุ ' + track + ' · สถานะ: ' + (str_(after.status_name) || str_(after.status) || 'ไม่ทราบ') + ' — รอสักครู่แล้วลองอีกครั้ง หรือตรวจในเว็บ iShip');
+}
 function shipCancel_(p, user) {
   stagingBlock_('การยกเลิกพัสดุใน iShip');
   const billId = str_(p.bill_id);
   const r = shipRow_(billId);
   if (!r) throw new Error('บิลนี้ไม่มีข้อมูลจัดส่ง');
-  if (str_(r.status) === 'created') iship_('post', '/cancel_order', { track_no: str_(r.tracking) });
+  if (str_(r.status) === 'created') shipCancelRemote_(r);
   return withLock_(function () {
     const row = shipRow_(billId);
     updateRow_('Shipments', row._row, { status: 'cancelled', updated_at: now_() });

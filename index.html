@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.128">
+<link rel="stylesheet" href="styles.css?v=1.129">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -281,6 +281,13 @@ tr.low td{color:var(--bad)}
   <div class="chips" style="margin-top:8px"><div class="chip" onclick="$('cxReason').value='ลูกค้าขอเปลี่ยนสินค้า'">ลูกค้าขอเปลี่ยนสินค้า</div><div class="chip" onclick="$('cxReason').value='คีย์ผิด'">คีย์ผิด</div><div class="chip" onclick="$('cxReason').value='ลูกค้ายกเลิกการซื้อ'">ลูกค้ายกเลิกการซื้อ</div><div class="chip" onclick="$('cxReason').value='ชำระเงินไม่สำเร็จ'">ชำระเงินไม่สำเร็จ</div></div>
   <br><button class="btn" id="cxOk" style="background:var(--bad)">ยืนยันยกเลิกบิล</button><br><br><button class="btn g" onclick="closeM('mCancel')">ไม่ยกเลิก</button>
 </div></div>
+<div class="modal" id="mShipCx"><div class="sheet">
+  <h3 style="color:var(--bad)">ยกเลิกพัสดุใน iShip?</h3>
+  <div id="scInfo" style="font-size:14px;line-height:1.6;background:#fff5f5;border-radius:10px;padding:10px"></div>
+  <label>สาเหตุที่ยกเลิก *</label><textarea id="scReason" rows="2" maxlength="200" placeholder="เช่น ที่อยู่ผิด"></textarea>
+  <div class="chips" style="margin-top:8px"><div class="chip" onclick="$('scReason').value='ลูกค้ายกเลิก'">ลูกค้ายกเลิก</div><div class="chip" onclick="$('scReason').value='ที่อยู่ / เบอร์ผิด'">ที่อยู่ / เบอร์ผิด</div><div class="chip" onclick="$('scReason').value='น้ำหนักหรือขนาดผิด'">น้ำหนักหรือขนาดผิด</div><div class="chip" onclick="$('scReason').value='เปลี่ยนขนส่ง'">เปลี่ยนขนส่ง</div><div class="chip" onclick="$('scReason').value='สร้างซ้ำ'">สร้างซ้ำ</div></div>
+  <br><button class="btn" id="scOk" style="background:var(--bad)">ยืนยันยกเลิกพัสดุ</button><br><br><button class="btn g" onclick="closeM('mShipCx')">ไม่ยกเลิก</button>
+</div></div>
 <div class="modal" id="mSlip"><div class="sheet" style="text-align:center">
   <h3 id="slipTitle">รูปสลิป</h3>
   <div id="slipBody"></div>
@@ -299,14 +306,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.128"></script>
-<script src="config.js?v=1.128"></script>
-<script src="api.js?v=1.128"></script>
-<script src="requisition.js?v=1.128"></script>
-<script src="report.js?v=1.128"></script>
-<script src="receipt.js?v=1.128"></script>
-<script src="offline.js?v=1.128"></script>
-<script src="ship.js?v=1.128"></script>
+<script src="version.js?v=1.129"></script>
+<script src="config.js?v=1.129"></script>
+<script src="api.js?v=1.129"></script>
+<script src="requisition.js?v=1.129"></script>
+<script src="report.js?v=1.129"></script>
+<script src="receipt.js?v=1.129"></script>
+<script src="offline.js?v=1.129"></script>
+<script src="ship.js?v=1.129"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)', card: '💳 บัตร' };
@@ -1129,7 +1136,7 @@ function receiptHtml(b) {
   ${b.note ? `<div class="r"><small>หมายเหตุ: ${esc(b.note)}</small></div>` : ''}
   ${b.member_id ? `<div class="r"><small>👤 ${esc(b.member_name || b.member_id)} · +${b.points_earned || 0} แต้ม${b.points_balance !== undefined && b.points_balance !== '' ? ` · คงเหลือ ${Number(b.points_balance).toLocaleString()}` : ''}</small></div>` : ''}
   ${b.status === 'cancelled' ? `<div class="cxl">❌ ยกเลิกแล้ว โดย ${esc(b.cancelled_by)} · ${esc(String(b.cancelled_at).slice(11, 16))} น.<br>สาเหตุ: ${esc(b.cancel_reason)}<br><small>คืนสินค้าเข้าสต็อกแล้ว</small></div>` : ''}
-  ${b.ship ? `<div class="rcship">🚚 ${esc(b.ship.dst_name)} · ${esc(b.ship.dst_province)} ${esc(b.ship.dst_zipcode)} · ${b.ship.status === 'created' ? '✅ ' + esc(b.ship.tracking) : '⏳ ยังไม่ส่งเข้า iShip'}</div>` : ''}
+  ${b.ship && b.ship.status === 'cancelled' ? `<div class="cxl">🚚 ยกเลิกพัสดุแล้ว${b.ship.tracking ? ' · ' + esc(b.ship.tracking) : ''}${b.ship.cancelled_by ? '<br>โดย ' + esc(b.ship.cancelled_by) + ' · ' + esc(String(b.ship.cancelled_at).slice(0, 16)) : ''}${b.ship.cancel_reason ? '<br>สาเหตุ: ' + esc(b.ship.cancel_reason) : ''}</div>` : b.ship ? `<div class="rcship">🚚 ${esc(b.ship.dst_name)} · ${esc(b.ship.dst_province)} ${esc(b.ship.dst_zipcode)} · ${b.ship.status === 'created' ? '✅ ' + esc(b.ship.tracking) : '⏳ ยังไม่ส่งเข้า iShip'}</div>` : ''}
   <button class="btn sm line" style="margin-top:8px" onclick="event.stopPropagation();openReceipt('${esc(b.bill_id)}')">🧾 ใบเสร็จ (แชร์ / พิมพ์)</button>
   ${(b.ship || +b.shipping_fee > 0) && b.status !== 'cancelled' && !/^รอส่ง/.test(b.bill_id) ? `<button class="btn sm${b.ship && b.ship.status === 'created' ? ' line' : ''}" style="margin-top:8px" onclick="event.stopPropagation();openShip('bill','${esc(b.bill_id)}')">🚚 ${b.ship && b.ship.status === 'created' ? 'พัสดุ / ใบปะหน้า' : 'จัดส่ง / ส่งเข้า iShip'}</button>` : ''}
   ${String(b.bill_id).startsWith('รอส่ง') ? '' : `<button class="btn sm line" style="margin-top:6px" onclick="event.stopPropagation();openA5('${esc(b.bill_id)}')">📄 ใบเสร็จเต็มรูป A5 (ใส่ชื่อลูกค้า)</button>`}
