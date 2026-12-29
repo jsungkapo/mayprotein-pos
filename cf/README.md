@@ -1,0 +1,13 @@
+# MayProtein POS บน Cloudflare (ทดสอบ — ยังไม่ deploy)
+
+รันโค้ดเดิม `apps-script/Code.gs` ทั้งไฟล์บน Cloudflare โดยไม่แก้ไฟล์เดิม แก้ฟีเจอร์ที่เดียวได้ทั้งสองระบบ
+
+- `src/worker.js` Worker + Durable Object เดียว (SQLite) ทำทีละคำขอ → ไม่มีบันทึกชนกัน
+- `src/gas.js` ตัวแทนบริการ Google (Sheets/Cache/Lock/Drive) บน SQLite · เก็บ 50 แถวต่อก้อนเพื่อประหยัดโควตา
+- `build.mjs` สร้าง `public/` และ `src/backend.gen.js` จากโค้ดหลัก
+- `npm test` ทดสอบบน workerd จำลองในเครื่อง
+- โควตาเต็ม/เขียนไม่ได้ → ตอบ `busy` → หน้าขายเก็บบิลใน IndexedDB แล้วส่งเอง
+- สมัครคนแรกและนำเข้าข้อมูล (`/api/import`) ต้องมี secret `SETUP_CODE` (8 ตัวขึ้นไป)
+
+ยังไม่รองรับ: iShip, Omise, LINE (UrlFetchApp ทำงานแบบ async), รูป/สลิปเดิมใน Drive, สำรองข้อมูล/cron
+ข้อห้าม: ห้ามแตะ Worker/D1 ของระบบเช็คอิน (`cliniccheck`, `clinic-checkin-test`)

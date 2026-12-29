@@ -1,0 +1,5 @@
+node_modules/
+public/
+src/backend.gen.js
+.wrangler/
+.dev.vars

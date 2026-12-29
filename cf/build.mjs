@@ -1,0 +1,19 @@
+// สร้างไฟล์สำหรับ Cloudflare จากโค้ด POS เดิม (ไม่แก้ไฟล์เดิม): node cf/build.mjs
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const CF = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(CF), PUB = path.join(CF, 'public');
+let gs = fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8');
+const once = (a, b) => { if (gs.split(a).length !== 2) throw new Error('Code.gs เปลี่ยนไป หาจุดแก้ไม่เจอ: ' + a); gs = gs.replace(a, () => b); };
+// งานในล็อกที่ล้มเหลว = ย้อนข้อมูลกลับทั้งก้อน (ของเดิมบน Sheets ทำไม่ได้)
+once('try { return fn(); }\n  catch (e) { if (onError) onError(e); throw e; }', 'try { return __tx(fn); }\n  catch (e) { if (onError) onError(e); throw e; }');
+fs.writeFileSync(path.join(CF, 'src/backend.gen.js'), `// สร้างโดย cf/build.mjs — อย่าแก้มือ\nexport function createBackend(G) {\nconst { SpreadsheetApp, CacheService, PropertiesService, LockService, ContentService, Logger, UrlFetchApp, DriveApp, Utilities, __tx, POS_ENV } = G;\n${gs}\nreturn { doGet, doPost, readTable: readTable_, auth: auth_, isMaster: isMaster_, ensureSetup: ensureSetup_, SCHEMA };\n}\n`);
+fs.rmSync(PUB, { recursive: true, force: true }); fs.mkdirSync(path.join(PUB, 'icons'), { recursive: true });
+for (const f of fs.readdirSync(ROOT)) if (/\.(html|css|js)$/.test(f) && f !== 'config.js') fs.copyFileSync(path.join(ROOT, f), path.join(PUB, f));
+for (const f of fs.readdirSync(path.join(ROOT, 'next/icons'))) fs.copyFileSync(path.join(ROOT, 'next/icons', f), path.join(PUB, 'icons', f));
+fs.writeFileSync(path.join(PUB, 'config.js'), "window.POS_CONFIG = { API_URL: location.origin + '/api' };\ntry { localStorage.removeItem('pos_api_url'); } catch (e) {}\ndocument.documentElement.style.setProperty('--pink', '#e8710a');\ndocument.addEventListener('DOMContentLoaded', () => { document.title = '☁️ ' + document.title; });\n");
+// แถบโควตา Cloudflare ในหลังบ้าน (เฉพาะมาสเตอร์)
+fs.copyFileSync(path.join(CF, 'src/quota.js'), path.join(PUB, 'quota.js'));
+{ const f = path.join(PUB, 'admin.html'), h = fs.readFileSync(f, 'utf8'); if (!h.includes('</body>')) throw new Error('admin.html'); fs.writeFileSync(f, h.replace(/<\/body>(?![\s\S]*<\/body>)/, '<script src="quota.js"></script></body>')); }
+const sw = path.join(PUB, 'sw.js'); fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replaceAll('mayprotein-pos-v', 'mayprotein-cf-v'));
+const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')); m.name += ' (Cloudflare)'; m.short_name += ' CF'; m.theme_color = '#e8710a';
+fs.writeFileSync(path.join(PUB, 'manifest.json'), JSON.stringify(m, null, 2));
+console.log('build ok');
