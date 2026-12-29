@@ -50,8 +50,8 @@ try {
   await down(); until = new Date(Date.now() + 6e5).toISOString(); await up(); slow = 600; const F = { ...Q, bill_id: sx.bill.bill_id, dst_phone: '0812345678', dst_address: '1', dst_district: 'a', dst_amphure: 'b', dst_province: 'c' }, cnt = u => seen.filter(x => x[1] === u).length;
   const two = await Promise.all([raw('shipSend', F, T), raw('shipSend', F, T)]); A.equal(two.filter(x => x.ok).length, 1, JSON.stringify(two)); A.equal(cnt('/api/create_order'), 1); A.match(seen.find(x => x[1] === '/api/create_order')[3], /CFTEST-EX/); A.match(two.find(x => x.ok).ship.tracking, /TH$/);
   A.match((await raw('shipSend', F, T)).error, /ส่งเข้า iShip แล้ว/); A.equal(cnt('/api/create_order'), 1); await down(); until = ''; await up();
-  A.match((await raw('shipCancel', { bill_id: F.bill_id }, T)).error, /ยังไม่ยกเลิก.*รอเข้ารับ/); A.equal((await ok('shipGet', { bill_id: F.bill_id })).ship.status, 'created'); refuse = false;
-  A.ok((await ok('shipCancel', { bill_id: F.bill_id })).ok); A.equal(cnt('/api/cancel_order'), 2); A.equal((await raw('shipSend', F, T)).ok, false); A.equal(cnt('/api/create_order'), 1); slow = 0; pass('เปิดช่วงทดสอบ: กดส่งพร้อมกัน 2 เครื่อง → พัสดุเดียว · หมดช่วงแล้วยังยกเลิกได้ ส่งใหม่ไม่ได้');
+  A.match((await raw('shipCancel', { bill_id: F.bill_id, reason: 'ทดสอบ' }, T)).error, /ยังไม่ยกเลิก.*รอเข้ารับ/); A.equal((await ok('shipGet', { bill_id: F.bill_id })).ship.status, 'created'); refuse = false;
+  A.match((await raw('shipCancel', { bill_id: F.bill_id }, T)).error, /สาเหตุ/); const cx = await ok('shipCancel', { bill_id: F.bill_id, reason: 'ที่อยู่ผิด' }); A.equal(cx.ship.cancel_reason, 'ที่อยู่ผิด'); A.equal((await ok('todaySales')).bills.find(b => b.bill_id === F.bill_id).ship.cancelled_by, 'Bank'); A.equal(cnt('/api/cancel_order'), 2); A.equal((await raw('shipSend', F, T)).ok, false); A.equal(cnt('/api/create_order'), 1); slow = 0; pass('เปิดช่วงทดสอบ: กดส่งพร้อมกัน 2 เครื่อง → พัสดุเดียว · หมดช่วงแล้วยังยกเลิกได้ ส่งใหม่ไม่ได้');
   await sleep(100);
 
   // เทียบกับโค้ดเดิมบนชีตจำลอง: ชุดคำสั่งเดียวกัน ผลต้องตรงกัน
