@@ -194,11 +194,20 @@ function drawShip(mode, d, bill, C) {
     Object.assign(d, r.ship); setBillShip(r.ship); POS.toast('สร้างพัสดุแล้ว · ' + r.ship.tracking); redraw();
   });
   if ($('shDrop')) $('shDrop').onclick = () => act('shDrop', async () => { if (!confirm('ลบข้อมูลจัดส่งของบิลนี้?')) return; await POS.call('shipCancel', { bill_id: bill.bill_id }); setBillShip(null); closeM('mShip'); });
-  if ($('shCancel')) $('shCancel').onclick = () => act('shCancel', async () => {
-    if (!confirm(`ยกเลิกพัสดุ ${d.tracking} ใน iShip?\nใช้ได้เฉพาะพัสดุที่ขนส่งยังไม่มารับ`)) return;
-    await POS.call('shipCancel', { bill_id: bill.bill_id }, { timeout: 30000 });
-    setBillShip(null); POS.toast('ยกเลิกพัสดุแล้ว'); closeM('mShip');
-  });
+  if ($('shCancel')) $('shCancel').onclick = () => {   // ป๊อปอัปใส่สาเหตุก่อนยกเลิก
+    $('scInfo').innerHTML = `เลขพัสดุ <b>${esc(d.tracking)}</b><br>ผู้รับ ${esc(d.dst_name)} · บิล ${esc(bill.bill_id)}<br>ยกเลิกได้เฉพาะพัสดุที่ขนส่งยังไม่มารับ และยกเลิกแล้วแก้คืนไม่ได้<br>👤 ผู้ยกเลิก: <b>${esc(me.display_name)}</b> <small style="color:#888">(บันทึกชื่อและเวลาอัตโนมัติ)</small>`;
+    $('scReason').value = ''; $('mShipCx').classList.add('on');
+    $('scOk').onclick = async () => {
+      const reason = $('scReason').value.trim(), b = $('scOk');
+      if (!reason) { POS.toast('กรุณาใส่สาเหตุที่ยกเลิก', true); $('scReason').focus(); return; }
+      b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังยกเลิก';
+      try {
+        const r = await POS.call('shipCancel', { bill_id: bill.bill_id, reason }, { timeout: 60000 });
+        setBillShip(r.ship); closeM('mShipCx'); closeM('mShip'); POS.toast('ยกเลิกพัสดุแล้ว · ' + reason);
+      } catch (e) { POS.toast(e.message, true); }
+      b.disabled = false; b.textContent = 'ยืนยันยกเลิกพัสดุ';
+    };
+  };
   if ($('shLabel')) $('shLabel').onclick = () => act('shLabel', async () => {
     const r = await POS.call('shipLabel', { bill_id: bill.bill_id }, { timeout: 45000 });
     const bin = atob(r.pdf), u8 = new Uint8Array(bin.length);

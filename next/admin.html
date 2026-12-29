@@ -10,7 +10,7 @@
 <title>MayProtein POS · หลังบ้าน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.128">
+<link rel="stylesheet" href="styles.css?v=1.129">
 <style>
 /* หลังบ้าน: ธีมสีฟ้าอ่อน (หน้าขายใช้สีชมพู) */
 :root{--pink:#2a8bd0;--pink-soft:#e3f1fc;--bg:#f2f8fd}
@@ -598,15 +598,15 @@ header.top{position:sticky;top:0;z-index:40}
 <div class="modal" id="mConfirm"><div class="sheet"><h3 id="cfTitle"></h3><div class="msg" id="cfMsg"></div><div class="row"><button class="btn g" id="cfNo">ยกเลิก</button><button class="btn" id="cfYes">ยืนยัน</button></div></div></div>
 <input type="file" id="fileIn" accept="image/*" style="display:none">
 
-<script src="version.js?v=1.128"></script>
+<script src="version.js?v=1.129"></script>
 <script>document.getElementById('verTag').textContent = 'v' + ((window.APP_VERSION || {}).version || '?');</script>
-<script src="config.js?v=1.128"></script>
-<script src="api.js?v=1.128"></script>
-<script src="requisition.js?v=1.128"></script>
-<script src="report.js?v=1.128"></script>
-<script src="reportdash.js?v=1.128"></script>
-<script src="stockcount.js?v=1.128"></script>
-<script src="receipt.js?v=1.128"></script>
+<script src="config.js?v=1.129"></script>
+<script src="api.js?v=1.129"></script>
+<script src="requisition.js?v=1.129"></script>
+<script src="report.js?v=1.129"></script>
+<script src="reportdash.js?v=1.129"></script>
+<script src="stockcount.js?v=1.129"></script>
+<script src="receipt.js?v=1.129"></script>
 <script>
 const esc = POS.esc, money = POS.money, $ = id => document.getElementById(id);
 let D = { products: [], variants: [], packages: [], settings: {}, users: [] }, me = null;
@@ -2140,7 +2140,7 @@ function renderShipments() {
   $('shpFil').querySelectorAll('button').forEach(b => b.onclick = () => { SHPF = b.dataset.k; renderShipments(); });
   const rows = SHPL.filter(x => SHPF === 'all' || x.status === SHPF);
   $('shpList').innerHTML = rows.map(x => `<div class="lrow" style="align-items:flex-start"><span style="min-width:0"><b>${esc(x.dst_name)}</b> <small>${esc(x.dst_phone)}</small><br><small>${esc([x.dst_amphure, x.dst_province, x.dst_zipcode].filter(Boolean).join(' '))} · ${x.weight_kg || '-'} กก. · บิล ${esc(x.bill_id)}${x.bill_total !== '' ? ' (' + money(x.bill_total) + '฿' + (x.shipping_fee ? ' ค่าส่ง ' + money(x.shipping_fee) : '') + ')' : ''}</small>
-      ${x.tracking ? `<br><small>เลขพัสดุ <b>${esc(x.tracking)}</b> · ${esc(String(x.sent_at).slice(0, 16))}</small>` : ''}${x.error && x.status === 'draft' ? `<br><small style="color:var(--bad)">${esc(x.error)}</small>` : ''}</span>
+      ${x.tracking ? `<br><small>เลขพัสดุ <b>${esc(x.tracking)}</b> · ${esc(String(x.sent_at).slice(0, 16))}</small>` : ''}${x.status === 'cancelled' && (x.cancel_reason || x.cancelled_by) ? `<br><small style="color:var(--bad)">ยกเลิกโดย ${esc(x.cancelled_by)}${x.cancel_reason ? ' · สาเหตุ: ' + esc(x.cancel_reason) : ''}</small>` : ''}${x.error && x.status === 'draft' ? `<br><small style="color:var(--bad)">${esc(x.error)}</small>` : ''}</span>
       <span style="text-align:right;flex:none"><span class="tag ${(SHPST[x.status] || ['', ''])[1]}">${(SHPST[x.status] || [x.status])[0]}</span><br><small>${esc(String(x.created_at).slice(5, 16))}</small>${x.status === 'created' ? `<br><button class="btn sm line" data-lbl="${esc(x.bill_id)}" style="margin-top:4px">🖨️ ใบปะหน้า</button>` : ''}</span></div>`).join('') || '<div class="empty">ยังไม่มีพัสดุ</div>';
   $('shpList').querySelectorAll('[data-lbl]').forEach(b => b.onclick = async () => {
     const t = b.innerHTML; busy(b, true);
