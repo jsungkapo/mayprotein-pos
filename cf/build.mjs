@@ -8,7 +8,12 @@ if (memo !== 'CTX_,ISHIP_LAST_,SESS_,SHOP_MEMO,WH_MEMO') throw new Error('มี
 const once = (a, b) => { if (gs.split(a).length !== 2) throw new Error('Code.gs เปลี่ยนไป หาจุดแก้ไม่เจอ: ' + a); gs = gs.replace(a, () => b); };
 // งานในล็อกที่ล้มเหลว = ย้อนข้อมูลกลับทั้งก้อน (ของเดิมบน Sheets ทำไม่ได้)
 once('try { return fn(); }\n  catch (e) { if (onError) onError(e); throw e; }', 'try { return __tx(fn); }\n  catch (e) { if (onError) onError(e); throw e; }');
-fs.writeFileSync(path.join(CF, 'src/backend.gen.js'), `// สร้างโดย cf/build.mjs — อย่าแก้มือ\nexport function createBackend(G) {\nconst { SpreadsheetApp, CacheService, PropertiesService, LockService, ContentService, Logger, UrlFetchApp, DriveApp, Utilities, __tx, POS_ENV } = G;\n${gs}\nreturn { doGet, doPost, readTable: readTable_, auth: auth_, isMaster: isMaster_, ensureSetup: ensureSetup_, SCHEMA, fresh: () => { WH_MEMO = SHOP_MEMO = ISHIP_LAST_ = SESS_ = null; CTX_ = 'pos'; } };\n}\n`);
+// พัสดุจริงบนเว็บทดสอบ: เปิดเป็นช่วงเวลา (SHIP_TEST_UNTIL) และแยกเลขอ้างอิงจากระบบจริง
+once("stagingBlock_('การสร้างพัสดุจริงใน iShip');", "__shipGate('send', p, user, '');");
+once("stagingBlock_('การยกเลิกพัสดุใน iShip');", "__shipGate('cancel', p, user, str_((shipRow_(str_(p.bill_id)) || {}).status));");
+once('custom_order_id: billId,', "custom_order_id: 'CFTEST-' + billId,");
+once("str_(r.remark) || ('บิล ' + billId)", "('ทดสอบระบบ ' + (str_(r.remark) || 'บิล ' + billId))");
+fs.writeFileSync(path.join(CF, 'src/backend.gen.js'), `// สร้างโดย cf/build.mjs — อย่าแก้มือ\nexport function createBackend(G) {\nconst { SpreadsheetApp, CacheService, PropertiesService, LockService, ContentService, Logger, UrlFetchApp, DriveApp, Utilities, __tx, __shipGate, POS_ENV } = G;\n${gs}\nreturn { doGet, doPost, readTable: readTable_, auth: auth_, isMaster: isMaster_, ensureSetup: ensureSetup_, SCHEMA, fresh: () => { WH_MEMO = SHOP_MEMO = ISHIP_LAST_ = SESS_ = null; CTX_ = 'pos'; } };\n}\n`);
 fs.rmSync(PUB, { recursive: true, force: true }); fs.mkdirSync(path.join(PUB, 'icons'), { recursive: true });
 for (const f of fs.readdirSync(ROOT)) if (/\.(html|css|js)$/.test(f) && f !== 'config.js') fs.copyFileSync(path.join(ROOT, f), path.join(PUB, f));
 for (const f of fs.readdirSync(path.join(ROOT, 'next/icons'))) fs.copyFileSync(path.join(ROOT, 'next/icons', f), path.join(PUB, 'icons', f));

@@ -9,7 +9,7 @@ export const LIMITS = { requests: 100000, rows_read: 5000000, rows_written: 1000
 const SETUP_CODE_MIN = 8;
 
 export class PosDB extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.use = null; }
+  constructor(ctx, env) { super(ctx, env); this.use = null; this.busy = new Set(); }
   boot() {
     if (this.be) return;
     this.st = new Store(this.ctx.storage.sql);
@@ -26,6 +26,7 @@ export class PosDB extends DurableObject {
   }
   async fetch(request) {
     const url = new URL(request.url), body = request.method === 'POST' ? await request.text() : '';
+    let lock = '';
     // ไม่มี await ระหว่างอ่าน-เขียนข้อมูล → ทีละคำขอเสมอ (มีเฉพาะตอนรอบริการภายนอก ซึ่งย้อนข้อมูลกลับก่อน)
     if (this.env.TEST_HOOKS === '1') this.failWrites = request.headers.get('x-test-fail') === '1';   // ใช้เฉพาะชุดทดสอบ
     try {
@@ -41,7 +42,9 @@ export class PosDB extends DurableObject {
       const noUsers = !this.st.names.has('Users') || this.be.readTable('Users').length === 0;
       if (req.action === 'register' && noUsers && !this.codeOk(String((req.payload || {}).setup_code || ''))) out = JSON.stringify({ ok: false, error: 'ระบบยังไม่ได้ตั้งค่าผู้ใช้คนแรก' });
       else if (req.action === 'cfUsage') out = this.usage(req);
+      else if (/^ship(Send|Cancel)$/.test(req.action) && this.busy.has(lock = 'ship:' + String((req.payload || {}).bill_id))) { lock = ''; out = JSON.stringify({ ok: false, error: 'กำลังส่งบิลนี้ไป iShip อยู่ รอสักครู่' }); }
       else {
+        if (lock) this.busy.add(lock);
         const ext = new External(this.env.TEST_HOOKS === '1' ? this.env.TEST_EXT : '');
         for (;;) {
           this.boot(); this.ext = ext; ext.begin(); this.be.fresh();
@@ -59,7 +62,7 @@ export class PosDB extends DurableObject {
       console.error('POS', e && e.stack || e);
       this.be = null;
       return json({ ok: false, error: 'busy' });
-    }
+    } finally { if (lock) this.busy.delete(lock); }
   }
   codeOk(c) { return !!this.env.SETUP_CODE && this.env.SETUP_CODE.length >= SETUP_CODE_MIN && c === this.env.SETUP_CODE; }
   usage(req) {

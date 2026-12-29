@@ -108,10 +108,11 @@ export class External {
     const { url, method, opt } = this.pending, headers = new Headers(opt.headers || {}), d = { url, method }; let body;
     if (opt.payload !== undefined && method !== 'GET') { if (typeof opt.payload === 'string') { body = opt.payload; headers.set('content-type', opt.contentType || 'application/x-www-form-urlencoded'); } else body = new URLSearchParams(opt.payload); }
     try {
-      const r = await fetch(this.mock ? this.mock + url.replace(/^https:\/\/[^/]+/, '') : url, { method, headers, body, redirect: opt.followRedirects === false ? 'manual' : 'follow', signal: AbortSignal.timeout(20000) });
+      const r = await fetch(this.mock ? this.mock + url.replace(/^https:\/\/[^/]+/, '') : url, { method, headers, body, redirect: opt.followRedirects === false ? 'manual' : 'follow', signal: AbortSignal.timeout(30000) });
       const buf = Buffer.from(await r.arrayBuffer()), h = Object.fromEntries(r.headers);
       d.res = { getResponseCode: () => r.status, getContentText: () => buf.toString('utf8'), getContent: () => buf, getHeaders: () => h };
-    } catch (e) { d.error = e && e.name === 'TimeoutError' ? 'รอคำตอบนานเกินไป' : 'เชื่อมต่อไม่ได้'; }
+    } catch (e) { d.error = e && e.name === 'TimeoutError' ? 'รอคำตอบนานเกินไป' : 'เชื่อมต่อไม่ได้';
+      if (method === 'POST' && /create_order|charges/.test(url)) d.error += ' — รายการอาจสำเร็จไปแล้ว ตรวจในเว็บของผู้ให้บริการก่อนกดซ้ำ'; }
     this.done.push(d);
   }
 }
@@ -156,7 +157,16 @@ export function makeGas(st, host) {
     formatDate: (d, tz, f) => { const x = new Date(d.getTime() + (/UTC|GMT$/.test(tz) ? 0 : 7) * 36e5).toISOString(), p = { yyyy: x.slice(0, 4), MM: x.slice(5, 7), dd: x.slice(8, 10), HH: x.slice(11, 13), mm: x.slice(14, 16), ss: x.slice(17, 19), H: String(+x.slice(11, 13)) }; return f.replace(/yyyy|MM|dd|HH|mm|ss|H/g, k => p[k]); }
   };
   return { cache, G: {
-    POS_ENV: 'staging', __tx: fn => st.tx(fn), DriveApp, Utilities,
+    POS_ENV: 'staging',
+    /** ด่านพัสดุจริงบนเว็บทดสอบ: ส่งได้เฉพาะมาสเตอร์ ในช่วงที่เปิด ไม่เกิน 5 ครั้ง · ยกเลิกได้เฉพาะพัสดุที่สร้างจากเว็บนี้ (ยกเลิกได้แม้หมดช่วงแล้ว) */
+    __shipGate: (kind, p, user, status) => {
+      const ids = JSON.parse(props.getProperty('cf_ship_test') || '[]'), id = String(p.bill_id || '');
+      if (kind === 'cancel') { if (status === 'created' && !ids.includes(id)) throw new Error('🧪 เว็บทดสอบ: พัสดุนี้ไม่ได้สร้างจากเว็บนี้ ยกเลิกที่ระบบจริง'); return; }
+      if (!(Date.now() < Date.parse(host.env.SHIP_TEST_UNTIL || ''))) throw new Error('🧪 เว็บทดสอบ: การสร้างพัสดุจริงถูกปิดไว้');
+      if (user.role !== 'master') throw new Error('🧪 เว็บทดสอบ: สร้างพัสดุจริงได้เฉพาะมาสเตอร์');
+      if (ids.length >= 5) throw new Error('🧪 เว็บทดสอบ: ลองส่งครบ 5 ครั้งแล้ว');
+      props.setProperty('cf_ship_test', JSON.stringify([...ids, id]));
+    }, __tx: fn => st.tx(fn), DriveApp, Utilities,
     SpreadsheetApp: { getActiveSpreadsheet: () => book, flush() {} }, CacheService: { getScriptCache: () => cache }, PropertiesService: { getScriptProperties: () => props },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) }, Logger: { log() {} },
     UrlFetchApp: { fetch: (url, opt) => host.ext.fetch(String(url), opt || {}) },

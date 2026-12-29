@@ -7,9 +7,12 @@ const mockShip = http.createServer((q, r) => { let b = ''; q.on('data', x => b +
   if (q.url === '/api/auth/requestToken') return j({ status: true, data: { accessToken: 'tok_FAKE1234' } });
   if (!/tok_FAKE1234/.test(q.headers.authorization || '')) { r.statusCode = 401; return j({ message: 'unauthorized' }); }
   if (q.url === '/api/courier_code') return j({ status: true, data: [{ code: 'THP_eParcelX', name: 'EMS X' }] });
+  if (q.url === '/api/create_order') return j({ status: true, data: { tracking_number: 'EX' + seen.length + 'TH', id: 9 } });
+  if (q.url === '/api/cancel_order') return j({ status: true, data: {} });
   if (q.url === '/api/v2/check-price') return j({ status: true, data: { total_price: 42 } }); r.statusCode = 404; j({}); }); }).listen(8799);
 let proc; const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function up() { proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PORT, '--persist-to', DIR, '--var', 'SETUP_CODE:testcode123', '--var', 'TEST_HOOKS:1', '--var', 'TEST_EXT:http://127.0.0.1:8799', '--show-interactive-dev-session=false'], { detached: true, stdio: ['ignore', fs.openSync('/tmp/cfdev.log', 'a'), fs.openSync('/tmp/cfdev.log', 'a')] }); for (let i = 0; i < 80; i++) { try { if ((await fetch(U + '/api')).ok) return; } catch (e) {} await sleep(500); } throw new Error('dev ไม่ขึ้น'); }
+let until = '';
+async function up() { proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PORT, '--persist-to', DIR, '--var', 'SETUP_CODE:testcode123', '--var', 'TEST_HOOKS:1', '--var', 'SHIP_TEST_UNTIL:' + until, '--var', 'TEST_EXT:http://127.0.0.1:8799', '--show-interactive-dev-session=false'], { detached: true, stdio: ['ignore', fs.openSync('/tmp/cfdev.log', 'a'), fs.openSync('/tmp/cfdev.log', 'a')] }); for (let i = 0; i < 80; i++) { try { if ((await fetch(U + '/api')).ok) return; } catch (e) {} await sleep(500); } throw new Error('dev ไม่ขึ้น'); }
 async function down() { try { process.kill(-proc.pid, 'SIGTERM'); } catch (e) {} await sleep(2500); }
 const raw = async (action, payload, token, h) => (await fetch(U + '/api', { method: 'POST', headers: { 'content-type': 'text/plain', ...h }, body: JSON.stringify({ action, payload: payload || {}, token, ctx: 'admin' }) })).json();
 let T; const ok = async (a, p, t = T) => { const r = await raw(a, p, t); if (!r.ok) throw new Error(a + ': ' + r.error); return r; };
@@ -43,6 +46,10 @@ try {
   const s0 = await stock(); slow = 1500; const n0 = seen.length, tq = performance.now(), pq = raw('shipQuote', Q, T); await sleep(300); const t1 = performance.now(), sx = await sale(); const dt = performance.now() - t1; A.ok(sx.ok, sx.error); A.ok(dt < 1000, 'ขายต้องไม่รอ iShip ' + dt);
   A.ok((await pq).ok); A.ok(performance.now() - tq > 1400); A.equal(await stock(), s0 - 1); slow = 0; A.equal(seen.length, n0 + 1); pass('iShip: ล็อกอิน / รายชื่อขนส่ง / ค่าส่ง · ส่งคำขอครั้งเดียว · ระหว่างรอเครื่องอื่นขายได้ (' + dt.toFixed(0) + 'ms)');
   const n1 = seen.length, mk1 = await raw('shipSend', { bill_id: sx.bill.bill_id, ...Q, dst_phone: '0812345678', dst_address: '1', dst_district: 'a', dst_amphure: 'b', dst_province: 'c' }, T); A.equal(mk1.ok, false); A.match(mk1.error, /ถูกปิดไว้/); A.equal(seen.length, n1); pass('สร้างพัสดุจริงถูกปิด ไม่มีคำขอออกไป');
+  await down(); until = new Date(Date.now() + 6e5).toISOString(); await up(); slow = 600; const F = { ...Q, bill_id: sx.bill.bill_id, dst_phone: '0812345678', dst_address: '1', dst_district: 'a', dst_amphure: 'b', dst_province: 'c' }, cnt = u => seen.filter(x => x[1] === u).length;
+  const two = await Promise.all([raw('shipSend', F, T), raw('shipSend', F, T)]); A.equal(two.filter(x => x.ok).length, 1, JSON.stringify(two)); A.equal(cnt('/api/create_order'), 1); A.match(seen.find(x => x[1] === '/api/create_order')[3], /CFTEST-EX/); A.match(two.find(x => x.ok).ship.tracking, /TH$/);
+  A.match((await raw('shipSend', F, T)).error, /ส่งเข้า iShip แล้ว/); A.equal(cnt('/api/create_order'), 1); await down(); until = ''; await up();
+  A.ok((await ok('shipCancel', { bill_id: F.bill_id })).ok); A.equal(cnt('/api/cancel_order'), 1); A.equal((await raw('shipSend', F, T)).ok, false); A.equal(cnt('/api/create_order'), 1); slow = 0; pass('เปิดช่วงทดสอบ: กดส่งพร้อมกัน 2 เครื่อง → พัสดุเดียว · หมดช่วงแล้วยังยกเลิกได้ ส่งใหม่ไม่ได้');
   await sleep(100);
 
   // เทียบกับโค้ดเดิมบนชีตจำลอง: ชุดคำสั่งเดียวกัน ผลต้องตรงกัน
