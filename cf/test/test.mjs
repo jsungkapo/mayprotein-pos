@@ -1,8 +1,15 @@
 // ทดสอบบน workerd จริง (wrangler dev) : npm test
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import A from 'node:assert/strict'; import { createRequire } from 'node:module';
 const PORT = 8791, U = `http://127.0.0.1:${PORT}`, DIR = '/tmp/cfstate'; fs.rmSync(DIR, { recursive: true, force: true });
+import http from 'node:http'; const seen = []; let slow = 0;
+const mockShip = http.createServer((q, r) => { let b = ''; q.on('data', x => b += x).on('end', async () => { seen.push([q.method, q.url, q.headers.authorization || '', b]); await sleep(slow);
+  const j = o => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); };
+  if (q.url === '/api/auth/requestToken') return j({ status: true, data: { accessToken: 'tok_FAKE1234' } });
+  if (!/tok_FAKE1234/.test(q.headers.authorization || '')) { r.statusCode = 401; return j({ message: 'unauthorized' }); }
+  if (q.url === '/api/courier_code') return j({ status: true, data: [{ code: 'THP_eParcelX', name: 'EMS X' }] });
+  if (q.url === '/api/v2/check-price') return j({ status: true, data: { total_price: 42 } }); r.statusCode = 404; j({}); }); }).listen(8799);
 let proc; const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function up() { proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PORT, '--persist-to', DIR, '--var', 'SETUP_CODE:testcode123', '--var', 'TEST_HOOKS:1', '--show-interactive-dev-session=false'], { detached: true, stdio: ['ignore', fs.openSync('/tmp/cfdev.log', 'a'), fs.openSync('/tmp/cfdev.log', 'a')] }); for (let i = 0; i < 80; i++) { try { if ((await fetch(U + '/api')).ok) return; } catch (e) {} await sleep(500); } throw new Error('dev ไม่ขึ้น'); }
+async function up() { proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PORT, '--persist-to', DIR, '--var', 'SETUP_CODE:testcode123', '--var', 'TEST_HOOKS:1', '--var', 'TEST_EXT:http://127.0.0.1:8799', '--show-interactive-dev-session=false'], { detached: true, stdio: ['ignore', fs.openSync('/tmp/cfdev.log', 'a'), fs.openSync('/tmp/cfdev.log', 'a')] }); for (let i = 0; i < 80; i++) { try { if ((await fetch(U + '/api')).ok) return; } catch (e) {} await sleep(500); } throw new Error('dev ไม่ขึ้น'); }
 async function down() { try { process.kill(-proc.pid, 'SIGTERM'); } catch (e) {} await sleep(2500); }
 const raw = async (action, payload, token, h) => (await fetch(U + '/api', { method: 'POST', headers: { 'content-type': 'text/plain', ...h }, body: JSON.stringify({ action, payload: payload || {}, token, ctx: 'admin' }) })).json();
 let T; const ok = async (a, p, t = T) => { const r = await raw(a, p, t); if (!r.ok) throw new Error(a + ': ' + r.error); return r; };
@@ -28,6 +35,15 @@ try {
   const sl = await sale({ payment_method: 'transfer', slip_data: px }); A.ok(sl.ok, sl.error); const got = await ok('getSlip', { bill_id: sl.bill.bill_id }); A.equal(got.data, px);
   A.equal((await fetch(U + '/img/' + got.url.match(/cf[0-9a-f]{32}/)[0])).status, 404); pass('รูปสินค้าเปิดได้ · สลิปดูได้เฉพาะผ่านสิทธิ์');
   const before = await ok('todaySales'); await down(); await up(); const after = await ok('todaySales'); A.deepEqual(after.bills, before.bills); A.equal(await stock(), 7); pass('ปิดเปิดเซิร์ฟเวอร์ → ข้อมูลครบ ยังล็อกอินอยู่');
+
+  // iShip (เซิร์ฟเวอร์ปลอม)
+  await ok('shipSaveConfig', { phone: '0812345678', password: 'x', from: [{ name: 'GHLS', phone: '021234567', address: '1', district: 'ลุมพินี', amphure: 'ปทุมวัน', province: 'กรุงเทพ', zipcode: '10330', default: true }] });
+  A.equal((await ok('shipCouriers')).couriers[0].code, 'THP_eParcelX');
+  const Q = { dst_name: 'ก', dst_zipcode: '10250', weight_kg: 1 }; const qt = await ok('shipQuote', Q); A.match(JSON.stringify(qt), /42/);
+  const s0 = await stock(); slow = 1500; const n0 = seen.length, tq = performance.now(), pq = raw('shipQuote', Q, T); await sleep(300); const t1 = performance.now(), sx = await sale(); const dt = performance.now() - t1; A.ok(sx.ok, sx.error); A.ok(dt < 1000, 'ขายต้องไม่รอ iShip ' + dt);
+  A.ok((await pq).ok); A.ok(performance.now() - tq > 1400); A.equal(await stock(), s0 - 1); slow = 0; A.equal(seen.length, n0 + 1); pass('iShip: ล็อกอิน / รายชื่อขนส่ง / ค่าส่ง · ส่งคำขอครั้งเดียว · ระหว่างรอเครื่องอื่นขายได้ (' + dt.toFixed(0) + 'ms)');
+  const n1 = seen.length, mk1 = await raw('shipSend', { bill_id: sx.bill.bill_id, ...Q, dst_phone: '0812345678', dst_address: '1', dst_district: 'a', dst_amphure: 'b', dst_province: 'c' }, T); A.equal(mk1.ok, false); A.match(mk1.error, /ถูกปิดไว้/); A.equal(seen.length, n1); pass('สร้างพัสดุจริงถูกปิด ไม่มีคำขอออกไป');
+  await sleep(100);
 
   // เทียบกับโค้ดเดิมบนชีตจำลอง: ชุดคำสั่งเดียวกัน ผลต้องตรงกัน
   const mock = createRequire(import.meta.url)('./sheets-mock.cjs'); 
@@ -63,4 +79,4 @@ try {
   await timed('เช็กสต็อก (getCatalog)', () => raw('getCatalog', {}, T)); await timed('ขาย 3 รายการ', s3); await timed('บิลวันนี้', () => raw('todaySales', {}, T)); await timed('รายงานทั้งปี', () => raw('todaySales', { from: '2026-01-01', to: '2026-12-31' }, T), 4);
   const st = performance.now(); rs = await Promise.all(Array.from({ length: 8 }, (_, i) => (async () => { const o = []; for (let k = 0; k < 5; k++) { const s = performance.now(); A.ok((await s3(i * 5 + k)).ok); o.push(performance.now() - s); } return o; })())); console.log('8 เครื่องขายพร้อมกัน 40 บิล', (performance.now() - st).toFixed(0) + 'ms', '· ช้าสุดต่อบิล', Math.max(...rs.flat()).toFixed(0) + 'ms');
   console.log('ขนาดฐานข้อมูล', ((await ok('cfUsage')).db_bytes / 1e6).toFixed(1), 'MB');
-} catch (e) { console.error('✗', e); process.exitCode = 1; } finally { await down(); }
+} catch (e) { console.error('✗', e); process.exitCode = 1; } finally { await down(); mockShip.close(); }

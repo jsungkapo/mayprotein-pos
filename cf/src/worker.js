@@ -1,7 +1,7 @@
 // MayProtein POS บน Cloudflare: Worker รับคำขอ → Durable Object เดียว (ทำทีละคำขอ ไม่มีบันทึกชนกัน) รันโค้ด POS เดิม
 import { DurableObject } from 'cloudflare:workers';
 import { createBackend } from './backend.gen.js';
-import { Store, makeGas } from './gas.js';
+import { Store, makeGas, External } from './gas.js';
 
 const json = (o, status) => new Response(typeof o === 'string' ? o : JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json;charset=utf-8', 'cache-control': 'no-store' } });
 const day = () => new Date().toISOString().slice(0, 10);   // โควตาเริ่มใหม่ 00:00 UTC = 7 โมงเช้าไทย
@@ -13,7 +13,7 @@ export class PosDB extends DurableObject {
   boot() {
     if (this.be) return;
     this.st = new Store(this.ctx.storage.sql);
-    const g = makeGas(this.st); this.cache = g.cache; this.be = createBackend(g.G);
+    const g = makeGas(this.st, this); this.cache = g.cache; this.be = createBackend(g.G);
   }
   commit() { this.ctx.storage.transactionSync(() => { if (this.failWrites) throw new Error('quota (จำลอง)'); this.st.flush(); }); }
   /** นับโควตาต่อวัน — เขียนลงฐานข้อมูลพร้อมงานที่เขียนอยู่แล้ว หรือทุก 50 คำขอ */
@@ -26,10 +26,10 @@ export class PosDB extends DurableObject {
   }
   async fetch(request) {
     const url = new URL(request.url), body = request.method === 'POST' ? await request.text() : '';
-    // จากตรงนี้ลงไปไม่มี await → ทีละคำขอเสมอ
+    // ไม่มี await ระหว่างอ่าน-เขียนข้อมูล → ทีละคำขอเสมอ (มีเฉพาะตอนรอบริการภายนอก ซึ่งย้อนข้อมูลกลับก่อน)
     if (this.env.TEST_HOOKS === '1') this.failWrites = request.headers.get('x-test-fail') === '1';   // ใช้เฉพาะชุดทดสอบ
     try {
-      this.boot();
+      this.boot(); this.be.fresh();
       if (url.pathname.startsWith('/img/')) {
         const r = this.st.q('SELECT mime, data FROM files WHERE id = ? AND public = 1', url.pathname.slice(5))[0]; this.count();
         return r ? new Response(r.data, { headers: { 'content-type': r.mime, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }) : new Response('not found', { status: 404 });
@@ -41,7 +41,17 @@ export class PosDB extends DurableObject {
       const noUsers = !this.st.names.has('Users') || this.be.readTable('Users').length === 0;
       if (req.action === 'register' && noUsers && !this.codeOk(String((req.payload || {}).setup_code || ''))) out = JSON.stringify({ ok: false, error: 'ระบบยังไม่ได้ตั้งค่าผู้ใช้คนแรก' });
       else if (req.action === 'cfUsage') out = this.usage(req);
-      else out = this.be.doPost({ postData: { contents: body } }).text;
+      else {
+        const ext = new External(this.env.TEST_HOOKS === '1' ? this.env.TEST_EXT : '');
+        for (;;) {
+          this.boot(); this.ext = ext; ext.begin(); this.be.fresh();
+          const snap = this.cache.snap();
+          try { out = this.st.tx(() => { const t = this.be.doPost({ postData: { contents: body } }).text; if (ext.pending) throw ext; return t; }); break; }
+          catch (e) { if (e !== ext) throw e; this.cache.restore(snap); }
+          if (ext.done.length >= 25) { out = JSON.stringify({ ok: false, error: 'เรียกบริการภายนอกหลายครั้งเกินไป' }); break; }
+          await ext.resolve();   // ระหว่างรอ เครื่องอื่นขายได้ตามปกติ เพราะข้อมูลถูกย้อนกลับแล้ว
+        }
+      }
       const w = this.st.written; this.commit(); this.count(this.st.written > w);
       return json(out.replace(/https:\/\/lh3\.googleusercontent\.com\/d\/(cf[0-9a-f]{32})=w\d+/g, '/img/$1'));
     } catch (e) {

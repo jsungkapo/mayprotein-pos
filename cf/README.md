@@ -9,7 +9,9 @@
 - โควตาเต็ม/เขียนไม่ได้ → ตอบ `busy` → หน้าขายเก็บบิลใน IndexedDB แล้วส่งเอง
 - สมัครคนแรกและนำเข้าข้อมูล (`/api/import`) ต้องมี secret `SETUP_CODE` (8 ตัวขึ้นไป)
 
-ยังไม่รองรับ: iShip, Omise, LINE (UrlFetchApp ทำงานแบบ async), รูป/สลิปเดิมใน Drive, สำรองข้อมูล/cron
+บริการภายนอก (iShip / Omise / LINE): รันโค้ด → ย้อนข้อมูล → รอคำตอบ → รันใหม่ (External ใน gas.js) · สร้าง/ยกเลิกพัสดุจริงถูกปิด (POS_ENV=staging)
+
+ยังไม่รองรับ: รูป/สลิปเดิมใน Drive, สำรองข้อมูล/cron
 ข้อห้าม: ห้ามแตะ Worker/D1 ของระบบเช็คอิน (`cliniccheck`, `clinic-checkin-test`)
 
 ## Deploy

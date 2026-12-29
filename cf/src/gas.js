@@ -24,7 +24,7 @@ export class Store {
     if (!t) { const rows = this.q('SELECT id, v FROM cells WHERE tab = ? ORDER BY id', name).flatMap(r => JSON.parse(r.v).map(([id, v]) => ({ id, v }))); this.tabs.set(name, t = new Sheet(this, name, rows)); }
     return t;
   }
-  create(name) { this.names.add(name); const t = new Sheet(this, name, []); t.isNew = true; this.tabs.set(name, t); return t; }
+  create(name) { this.names.add(name); const t = new Sheet(this, name, []); t.isNew = true; this.tabs.set(name, t); this.log(() => { this.names.delete(name); this.tabs.delete(name); }); return t; }
   log(fn) { if (this.undo) this.undo.push(fn); }
   /** ทำทั้งก้อน: พลาดกลางทาง = ย้อนกลับทั้งหมด */
   tx(fn) {
@@ -92,14 +92,38 @@ class Range {
 
 class Blob_ { constructor(b, mime, name) { this.b = b; this.mime = mime; this.name = name; } getBytes() { return this.b; } getContentType() { return this.mime; } getName() { return this.name; } }
 
-export function makeGas(st) {
+/** เรียกบริการภายนอกจากโค้ดแบบ sync: รอบแรกจดคำขอแล้วหยุด → worker ย้อนข้อมูล ไปรอคำตอบ → รันใหม่โดยได้คำตอบทันที */
+const HOSTS = /^https:\/\/([\w-]+\.)*(iship\.cloud|omise\.co|line\.me|line\.biz|line-apps\.com|myshop\.com|amazonaws\.com|googleapis\.com|digitaloceanspaces\.com)(:443)?\//i;
+export class External {
+  constructor(mock) { this.mock = mock; this.done = []; this.begin(); }
+  begin() { this.i = 0; this.pending = null; }
+  fetch(url, opt) {
+    if (this.pending) throw new Error('pending');
+    const method = String(opt.method || 'get').toUpperCase(), i = this.i++, d = this.done[i];
+    if (d) { if (d.url !== url || d.method !== method) throw new Error('ลำดับการเชื่อมต่อเปลี่ยน ลองใหม่อีกครั้ง'); if (d.error) throw new Error(d.error); return d.res; }   // ไม่ส่งซ้ำ
+    if (!HOSTS.test(url)) { let h = ''; try { h = new URL(url).hostname; } catch (e) {} throw new Error('ไม่อนุญาตให้ต่อไปที่ ' + h); }
+    this.pending = { url, method, opt }; throw new Error('pending');
+  }
+  async resolve() {
+    const { url, method, opt } = this.pending, headers = new Headers(opt.headers || {}), d = { url, method }; let body;
+    if (opt.payload !== undefined && method !== 'GET') { if (typeof opt.payload === 'string') { body = opt.payload; headers.set('content-type', opt.contentType || 'application/x-www-form-urlencoded'); } else body = new URLSearchParams(opt.payload); }
+    try {
+      const r = await fetch(this.mock ? this.mock + url.replace(/^https:\/\/[^/]+/, '') : url, { method, headers, body, redirect: opt.followRedirects === false ? 'manual' : 'follow', signal: AbortSignal.timeout(20000) });
+      const buf = Buffer.from(await r.arrayBuffer()), h = Object.fromEntries(r.headers);
+      d.res = { getResponseCode: () => r.status, getContentText: () => buf.toString('utf8'), getContent: () => buf, getHeaders: () => h };
+    } catch (e) { d.error = e && e.name === 'TimeoutError' ? 'รอคำตอบนานเกินไป' : 'เชื่อมต่อไม่ได้'; }
+    this.done.push(d);
+  }
+}
+
+export function makeGas(st, host) {
   const cm = new Map();
   const cache = {
     get: k => { const e = cm.get(k); if (!e) return null; if (e.x < Date.now()) { cm.delete(k); return null; } return e.v; },
     put: (k, v, s) => { cm.set(k, { v: String(v), x: Date.now() + (s || 600) * 1000 }); },
     remove: k => { cm.delete(k); }, removeAll: a => a.forEach(k => cm.delete(k)),
     getAll: a => Object.fromEntries(a.map(k => [k, cache.get(k)]).filter(e => e[1] !== null)),
-    putAll: (o, s) => Object.entries(o).forEach(([k, v]) => cache.put(k, v, s)), clear: () => cm.clear()
+    putAll: (o, s) => Object.entries(o).forEach(([k, v]) => cache.put(k, v, s)), clear: () => cm.clear(), snap: () => new Map(cm), restore: m => { cm.clear(); m.forEach((v, k) => cm.set(k, v)); }
   };
   const setP = (k, v) => { const m = st.kv(), had = m.has(k), old = m.get(k); if (v === undefined) m.delete(k); else m.set(k, String(v)); st.dirtyProps.add(k); st.log(() => { if (had) m.set(k, old); else m.delete(k); }); };
   const props = {
@@ -135,7 +159,7 @@ export function makeGas(st) {
     POS_ENV: 'staging', __tx: fn => st.tx(fn), DriveApp, Utilities,
     SpreadsheetApp: { getActiveSpreadsheet: () => book, flush() {} }, CacheService: { getScriptCache: () => cache }, PropertiesService: { getScriptProperties: () => props },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) }, Logger: { log() {} },
-    UrlFetchApp: { fetch: () => later('การเชื่อมบริการภายนอก (iShip / Omise / LINE)') },
+    UrlFetchApp: { fetch: (url, opt) => host.ext.fetch(String(url), opt || {}) },
     ContentService: { MimeType: { JSON: 1 }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) }
   } };
 }
