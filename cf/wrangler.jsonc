@@ -5,9 +5,10 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api", "/api/*", "/img/*"] },
-  "durable_objects": { "bindings": [{ "name": "POS_DB", "class_name": "PosDB" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PosDB"] }],
+  "durable_objects": { "bindings": [{ "name": "POS_DB", "class_name": "PosDB" }, { "name": "POS_BACKUP", "class_name": "PosBackup" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PosDB"] }, { "tag": "v2", "new_sqlite_classes": ["PosBackup"] }],
+  "triggers": { "crons": ["*/10 * * * *"] },
   // เปิดสร้างพัสดุ iShip จริงชั่วคราว ถึงเวลานี้ (เวลาไทย) · ว่าง = ปิด
-  "vars": { "SHIP_TEST_UNTIL": "" },
+  "vars": { "POS_ENV": "staging", "SHIP_TEST_UNTIL": "" },
   "observability": { "enabled": true }
 }

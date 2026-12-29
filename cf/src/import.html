@@ -1,8 +1,16 @@
 <!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>นำเข้าข้อมูล · MayProtein POS Cloudflare</title>
-<style>body{font:16px/1.6 system-ui,"Sarabun",sans-serif;max-width:560px;margin:0 auto;padding:20px;color:#222}h1{font-size:22px}label{display:block;margin:16px 0 4px;font-weight:600}input{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #bbb;border-radius:10px}button{width:100%;padding:14px;margin-top:20px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#e8710a;color:#fff}button:disabled{opacity:.5}.w{background:#fff4e5;border:1px solid #f0b44c;border-radius:10px;padding:10px 14px}#out{white-space:pre-line;margin-top:16px}</style></head><body>
-<h1>☁️ นำเข้าข้อมูลจากชีตทดสอบ</h1><p class="w">ข้อมูลเดิมในเว็บ Cloudflare นี้จะถูกแทนที่ทั้งหมด ใช้ไฟล์จาก<b>ชีตทดสอบ</b>เท่านั้น ไฟล์ต้นฉบับไม่เปลี่ยน</p>
+<style>body{font:16px/1.6 system-ui,"Sarabun",sans-serif;max-width:560px;margin:0 auto;padding:20px;color:#222}h1{font-size:22px}h2{font-size:18px;margin-top:28px;border-top:1px solid #ddd;padding-top:18px}label{display:block;margin:16px 0 4px;font-weight:600}input{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #bbb;border-radius:10px}button{width:100%;padding:14px;margin-top:20px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#e8710a;color:#fff}button:disabled{opacity:.5}.w{background:#fff4e5;border:1px solid #f0b44c;border-radius:10px;padding:10px 14px}#out{white-space:pre-line;margin-top:16px}</style></head><body>
+<h1>☁️ ย้ายข้อมูลเข้า Cloudflare</h1><p class="w" id="which"></p>
+<h2>1. ข้อมูลจาก Google Sheets</h2><p>ข้อมูลเดิมในเว็บนี้จะถูกแทนที่ทั้งหมด (ระบบเก็บสำเนาไว้ให้ก่อน) ชีตต้นฉบับไม่เปลี่ยน</p>
 <label for="f">ไฟล์ Excel (.xlsx)</label><input id="f" type="file" accept=".xlsx"><label for="c">รหัสตั้งค่า (POS_SETUP_CODE)</label><input id="c" type="password" autocomplete="off"><button id="b">นำเข้า</button><div id="out" role="status"></div>
+<h2>2. รูปสลิปและรูปบิลเดิม</h2><p>ดึงจากระบบเดิมทีละรูป ใส่รหัสตั้งค่าด้านบน แล้วล็อกอินด้วยบัญชีมาสเตอร์ของ<b>ระบบเดิม</b> ถ้าหยุดกลางทาง กดใหม่ได้ จะทำต่อเฉพาะที่ยังขาด</p>
+<label for="u">ชื่อผู้ใช้ระบบเดิม</label><input id="u" autocapitalize="none" autocomplete="off"><label for="p">PIN ระบบเดิม</label><input id="p" type="password" inputmode="numeric" autocomplete="off"><button id="b2">ย้ายรูป</button><div id="out2" role="status" style="white-space:pre-line;margin-top:16px"></div>
+<h2>3. ปิดการนำเข้า</h2><p>กดเมื่อตรวจแล้วว่าข้อมูลครบและจะเริ่มขายจริง หลังปิดแล้วจะไม่มีใครนำเข้าทับข้อมูลได้</p><button id="b3" style="background:#444">ปิดการนำเข้า</button><div id="out3" role="status" style="margin-top:16px"></div>
 <script src="xlsx.full.min.js"></script><script>
+const TEST = location.hostname.includes('-test.');
+const OLD = window.OLD_API || (TEST ? 'https://script.google.com/macros/s/AKfycbyCYr5joOPqFaQiUBp2hayCLrAYGZ3OGytxrqwmdfDn2qpQwFdGXXTwZyPgvKcDxuBV/exec' : 'https://script.google.com/macros/s/AKfycbzZVY2j0creCB9UtIh-bkLXIpLNfv0KpGOsLFVYCxwbeXf1IgTYdrkHYmLQec8QVGyCIA/exec');
+document.getElementById('which').innerHTML = TEST ? 'นี่คือ<b>เว็บทดสอบ</b> ใช้ไฟล์จากชีตทดสอบเท่านั้น' : 'นี่คือ<b>เว็บจริง</b> ใช้ไฟล์จากชีตของระบบจริง';
+const imp = async o => { const j = await (await fetch('/api/import', { method: 'POST', headers: { 'x-setup-code': encodeURIComponent($('c').value.trim()) }, body: JSON.stringify(o) })).json(); if (!j.ok) throw new Error(j.error === 'forbidden' ? 'รหัสตั้งค่าไม่ถูกต้อง' : j.error); return j; };
 const $ = id => document.getElementById(id), SKIP = ['Sessions', 'Backups'];
 function rows(ws) {
   if (!ws['!ref']) return []; const R = XLSX.utils.decode_range(ws['!ref']), out = [];
@@ -15,10 +23,24 @@ $('b').onclick = async () => {
   try {
     const wb = XLSX.read(await f.arrayBuffer(), { cellNF: true }); let n = 0;
     if (!wb.Sheets.Users || !wb.Sheets.Products) throw new Error('ไฟล์นี้ไม่ใช่ฐานข้อมูล POS (ไม่มีแท็บ Users / Products)');
+    await imp({ begin: true });
     for (const name of wb.SheetNames) { if (SKIP.includes(name)) continue; out.textContent = 'กำลังส่ง ' + name + '…';
-      const j = await (await fetch('/api/import', { method: 'POST', headers: { 'x-setup-code': encodeURIComponent(code) }, body: JSON.stringify({ tabs: { [name]: rows(wb.Sheets[name]) } }) })).json();
-      if (!j.ok) throw new Error(j.error === 'forbidden' ? 'รหัสตั้งค่าไม่ถูกต้อง' : j.error); if (j.rows[name]) n++; }
-    out.innerHTML = '✅ นำเข้าแล้ว ' + n + ' แท็บ — <a href="/">เปิดหน้าขาย</a> แล้วล็อกอินด้วยชื่อผู้ใช้และ PIN เดิมของระบบทดสอบ';
+      const j = await imp({ tabs: { [name]: rows(wb.Sheets[name]) } }); if (j.rows[name]) n++; }
+    out.innerHTML = '✅ นำเข้าแล้ว ' + n + ' แท็บ — <a href="/">เปิดหน้าขาย</a> แล้วล็อกอินด้วยชื่อผู้ใช้และ PIN เดิม';
   } catch (e) { out.textContent = '❌ ' + e.message; } $('b').disabled = false;
 };
+$('b2').onclick = async () => {
+  const o = $('out2'), b = $('b2'); if (!$('c').value.trim() || !$('u').value.trim() || !$('p').value) { o.textContent = 'ใส่รหัสตั้งค่า ชื่อผู้ใช้ และ PIN ก่อน'; return; }
+  b.disabled = true; let done = 0, bad = [];
+  try {
+    const old = async (action, payload, token) => { const j = await (await fetch(OLD, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, payload, token, ctx: 'admin' }) })).json(); if (!j.ok) throw new Error(j.error); return j; };
+    o.textContent = 'กำลังตรวจรายการ…'; const files = (await imp({ missing: true })).files; if (!files.length) { o.textContent = '✅ ไม่มีรูปที่ต้องย้าย'; return; }
+    const token = (await old('login', { username: $('u').value.trim(), pin: $('p').value })).token;
+    const get = { slip: f => old('getSlip', { bill_id: f.key }, token), purchase: f => old('getPurchaseBill', { gr_id: f.key }, token), bug: f => old('getBugImage', { id: f.id }, token) };
+    for (const f of files) { o.textContent = `ย้ายแล้ว ${done} / ${files.length} รูป` + (bad.length ? ` · ไม่ได้ ${bad.length}` : ''); try { const g = await get[f.kind](f); await imp({ file: { id: f.id, folder: f.kind, name: f.key, mime: g.mime, data: g.data } }); done++; } catch (e) { bad.push(f.key + ': ' + e.message); } }
+    old('logout', {}, token).catch(() => {});
+    o.textContent = (bad.length ? '⚠️' : '✅') + ` ย้ายแล้ว ${done} รูป` + (bad.length ? `\nย้ายไม่ได้ ${bad.length} รูป (กดอีกครั้งเพื่อลองใหม่)\n` + bad.slice(0, 10).join('\n') : '');
+  } catch (e) { o.textContent = '❌ ' + e.message; } finally { b.disabled = false; $('p').value = ''; }
+};
+$('b3').onclick = async () => { if (!confirm('ปิดการนำเข้าถาวร?')) return; try { await imp({ lock: true }); $('out3').textContent = '✅ ปิดการนำเข้าแล้ว'; } catch (e) { $('out3').textContent = '❌ ' + e.message; } };
 </script></body></html>

@@ -15,5 +15,6 @@
 ข้อห้าม: ห้ามแตะ Worker/D1 ของระบบเช็คอิน (`cliniccheck`, `clinic-checkin-test`)
 
 ## Deploy
-push branch `cf` → GitHub Actions ทดสอบแล้ว deploy เป็น `mayprotein-pos-test` (Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POS_SETUP_CODE) · หยุดเองถ้าเป็นบัญชีของระบบเช็คอิน
+push branch `cf` → เว็บทดสอบ `mayprotein-pos-test` · push branch `cf-live` → เว็บจริง `mayprotein-pos` (Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POS_SETUP_CODE) · หยุดเองถ้าเป็นบัญชีของระบบเช็คอิน
+สำรอง: cron ทุก 10 นาที → วันละครั้ง (เฉพาะเว็บจริง) เก็บใน Durable Object แยก (PosBackup) โหลดเป็น Excel ที่ /backup.html · รูปไม่อยู่ในไฟล์สำรอง
 นำเข้าข้อมูล: `/import.html` ใช้ไฟล์ .xlsx จากชีตทดสอบ

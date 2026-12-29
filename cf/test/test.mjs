@@ -12,8 +12,8 @@ const mockShip = http.createServer((q, r) => { let b = ''; q.on('data', x => b +
   if (q.url.startsWith('/api/get_order/')) return j({ status: true, data: { courier_code: 'THP_eParcelX', status: gone ? 5 : 1, status_name: gone ? 'ยกเลิก' : 'รอเข้ารับพัสดุ' } });
   if (q.url === '/api/v2/check-price') return j({ status: true, data: { total_price: 42 } }); r.statusCode = 404; j({}); }); }).listen(8799);
 let proc; const sleep = ms => new Promise(r => setTimeout(r, ms));
-let until = '';
-async function up() { proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PORT, '--persist-to', DIR, '--var', 'SETUP_CODE:testcode123', '--var', 'TEST_HOOKS:1', '--var', 'SHIP_TEST_UNTIL:' + until, '--var', 'TEST_EXT:http://127.0.0.1:8799', '--show-interactive-dev-session=false'], { detached: true, stdio: ['ignore', fs.openSync('/tmp/cfdev.log', 'a'), fs.openSync('/tmp/cfdev.log', 'a')] }); for (let i = 0; i < 80; i++) { try { if ((await fetch(U + '/api')).ok) return; } catch (e) {} await sleep(500); } throw new Error('dev ไม่ขึ้น'); }
+let until = '', penv = 'staging';
+async function up() { proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PORT, '--persist-to', DIR, '--var', 'SETUP_CODE:testcode123', '--var', 'TEST_HOOKS:1', '--var', 'SHIP_TEST_UNTIL:' + until, '--var', 'POS_ENV:' + penv, '--test-scheduled', '--var', 'TEST_EXT:http://127.0.0.1:8799', '--show-interactive-dev-session=false'], { detached: true, stdio: ['ignore', fs.openSync('/tmp/cfdev.log', 'a'), fs.openSync('/tmp/cfdev.log', 'a')] }); for (let i = 0; i < 80; i++) { try { if ((await fetch(U + '/api')).ok) return; } catch (e) {} await sleep(500); } throw new Error('dev ไม่ขึ้น'); }
 async function down() { try { process.kill(-proc.pid, 'SIGTERM'); } catch (e) {} await sleep(2500); }
 const raw = async (action, payload, token, h) => (await fetch(U + '/api', { method: 'POST', headers: { 'content-type': 'text/plain', ...h }, body: JSON.stringify({ action, payload: payload || {}, token, ctx: 'admin' }) })).json();
 let T; const ok = async (a, p, t = T) => { const r = await raw(a, p, t); if (!r.ok) throw new Error(a + ': ' + r.error); return r; };
@@ -53,6 +53,17 @@ try {
   A.match((await raw('shipCancel', { bill_id: F.bill_id, reason: 'ทดสอบ' }, T)).error, /ยังไม่ยกเลิก.*รอเข้ารับ/); A.equal((await ok('shipGet', { bill_id: F.bill_id })).ship.status, 'created'); refuse = false;
   A.match((await raw('shipCancel', { bill_id: F.bill_id }, T)).error, /สาเหตุ/); const cx = await ok('shipCancel', { bill_id: F.bill_id, reason: 'ที่อยู่ผิด' }); A.equal(cx.ship.cancel_reason, 'ที่อยู่ผิด'); A.equal((await ok('todaySales')).bills.find(b => b.bill_id === F.bill_id).ship.cancelled_by, 'Bank'); A.equal(cnt('/api/cancel_order'), 2); A.equal((await raw('shipSend', F, T)).ok, false); A.equal(cnt('/api/create_order'), 1); slow = 0; pass('เปิดช่วงทดสอบ: กดส่งพร้อมกัน 2 เครื่อง → พัสดุเดียว · หมดช่วงแล้วยังยกเลิกได้ ส่งใหม่ไม่ได้');
   await sleep(100);
+
+  // สำรองข้อมูล: กดเอง → เก็บคนละฐานข้อมูล อ่านกลับได้ · เว็บจริงสำรองเองทุกวัน
+  let bk = await ok('backupNow', { note: 'ลอง' }); const bid = bk.backups[0].url.match(/^\/backup\.html\?id=(cfbk[0-9a-f]{32})$/)[1], bf = await ok('cfBackupGet', { id: bid }); A.ok(bf.backup.tabs.Sales.length > 20); A.ok(!bf.backup.tabs.Sessions); A.equal((await raw('cfBackupGet', { id: bid }, 'x')).ok, false); A.equal(bk.cron, true);
+  A.equal((await fetch(U + '/__cron', { method: 'POST' })).status !== 200 || !(await (await fetch(U + '/__cron', { method: 'POST' })).text()).includes('"ok":true'), true);
+  await down(); penv = 'production'; await up(); const cron = async () => A.equal((await fetch(U + '/__scheduled?cron=*/10+*+*+*+*')).status, 200);
+  await ok('backupSaveConfig', { hour: 0, keep_manual: 1 }); await cron(); await cron(); bk = await ok('backupStatus'); A.equal(bk.backups.filter(b => b.kind !== 'manual').length, 1); await ok('backupNow', { note: '2' }); await sleep(300); A.equal((await raw('cfBackupGet', { id: bid }, T)).ok, false); pass('สำรองข้อมูล: กดเอง / อัตโนมัติวันละครั้ง / ลบชุดเก่า / คนนอกเปิดไม่ได้');
+  // ย้ายไฟล์เดิม + นำเข้าทับ (มีสำเนาก่อน) + ล็อก
+  const im3 = async (o, c = 'testcode123') => (await fetch(U + '/api/import', { method: 'POST', headers: { 'x-setup-code': c }, body: JSON.stringify(o) })).json(), Z = bf.backup.tabs, G1 = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123';
+  Z.Sales.find(r => r[0] === sl.bill.bill_id)[Z.Sales[0].indexOf('slip_url')] = 'https://drive.google.com/file/d/' + G1 + '/view'; A.match((await im3({ begin: true })).backup, /^cfbk/); A.ok((await im3({ tabs: { Sales: Z.Sales } })).ok);
+  A.match((await raw('getSlip', { bill_id: sl.bill.bill_id }, T)).error, /ยังไม่ได้ย้าย/); A.deepEqual((await im3({ missing: true })).files.map(f => f.id), [G1]); A.ok((await im3({ file: { id: G1, folder: 'slip', name: 'x', mime: 'image/png', data: px } })).ok); A.equal((await ok('getSlip', { bill_id: sl.bill.bill_id })).data, px); A.equal((await im3({ missing: true })).files.length, 0); A.equal((await fetch(U + '/img/' + G1)).status, 404);
+  A.ok((await im3({ lock: true })).ok); A.match((await im3({ tabs: {} })).error, /ปิดการนำเข้า/); await down(); penv = 'staging'; await up(); pass('ย้ายสลิปเดิม / สำเนาก่อนนำเข้าทับ / ล็อกการนำเข้า');
 
   // เทียบกับโค้ดเดิมบนชีตจำลอง: ชุดคำสั่งเดียวกัน ผลต้องตรงกัน
   const mock = createRequire(import.meta.url)('./sheets-mock.cjs'); 

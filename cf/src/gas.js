@@ -32,6 +32,8 @@ export class Store {
     try { const r = fn(); if (outer) outer.push(...this.undo); this.undo = outer; return r; }
     catch (e) { const u = this.undo; this.undo = null; for (let i = u.length - 1; i >= 0; i--) u[i](); this.undo = outer; throw e; }
   }
+  /** สำเนาทุกแท็บ (ไม่รวม session) เป็น JSON */
+  snapshot() { const tabs = {}; for (const n of this.names) if (n !== 'Sessions') tabs[n] = this.tab(n).rows.map(r => r.v); return JSON.stringify({ at: new Date().toISOString(), tabs }); }
   /** บันทึกแถวที่เปลี่ยนลงฐานข้อมูล */
   flush() {
     for (const t of this.tabs.values()) {
@@ -95,16 +97,27 @@ class Blob_ { constructor(b, mime, name) { this.b = b; this.mime = mime; this.na
 /** เรียกบริการภายนอกจากโค้ดแบบ sync: รอบแรกจดคำขอแล้วหยุด → worker ย้อนข้อมูล ไปรอคำตอบ → รันใหม่โดยได้คำตอบทันที */
 const HOSTS = /^https:\/\/([\w-]+\.)*(iship\.cloud|omise\.co|line\.me|line\.biz|line-apps\.com|myshop\.com|amazonaws\.com|googleapis\.com|digitaloceanspaces\.com)(:443)?\//i;
 export class External {
-  constructor(mock) { this.mock = mock; this.done = []; this.begin(); }
-  begin() { this.i = 0; this.pending = null; }
+  constructor(mock, store) { this.mock = mock; this.store = store; this.done = []; this.begin(); }
+  begin() { this.i = 0; this.trash = []; this.pending = null; }
   fetch(url, opt) {
     if (this.pending) throw new Error('pending');
     const method = String(opt.method || 'get').toUpperCase(), i = this.i++, d = this.done[i];
-    if (d) { if (d.url !== url || d.method !== method) throw new Error('ลำดับการเชื่อมต่อเปลี่ยน ลองใหม่อีกครั้ง'); if (d.error) throw new Error(d.error); return d.res; }   // ไม่ส่งซ้ำ
+    if (d) { if (d.backup) throw new Error('ลำดับการเชื่อมต่อเปลี่ยน ลองใหม่อีกครั้ง'); if (d.url !== url || d.method !== method) throw new Error('ลำดับการเชื่อมต่อเปลี่ยน ลองใหม่อีกครั้ง'); if (d.error) throw new Error(d.error); return d.res; }   // ไม่ส่งซ้ำ
     if (!HOSTS.test(url)) { let h = ''; try { h = new URL(url).hostname; } catch (e) {} throw new Error('ไม่อนุญาตให้ต่อไปที่ ' + h); }
     this.pending = { url, method, opt }; throw new Error('pending');
   }
+  /** ส่งสำเนาฐานข้อมูลไปเก็บอีกที่ ก่อนบันทึกว่าสำรองแล้ว */
+  backup(name, snapshot) {
+    if (this.pending) throw new Error('pending');
+    const d = this.done[this.i++]; if (d) { if (!d.backup) throw new Error('ลำดับการเชื่อมต่อเปลี่ยน ลองใหม่อีกครั้ง'); if (d.error) throw new Error(d.error); return d.id; }
+    this.pending = { backup: true, name, data: snapshot() }; throw new Error('pending');
+  }
   async resolve() {
+    if (this.pending.backup) {
+      const d = { backup: true, id: 'cfbk' + randomUUID().replace(/-/g, '') };
+      try { await this.store.put(d.id, this.pending.name, this.pending.data); } catch (e) { console.error('backup', e); d.error = 'เก็บไฟล์สำรองไม่สำเร็จ'; }
+      this.done.push(d); return;
+    }
     const { url, method, opt } = this.pending, headers = new Headers(opt.headers || {}), d = { url, method }; let body;
     if (opt.payload !== undefined && method !== 'GET') { if (typeof opt.payload === 'string') { body = opt.payload; headers.set('content-type', opt.contentType || 'application/x-www-form-urlencoded'); } else body = new URLSearchParams(opt.payload); }
     try {
@@ -148,7 +161,10 @@ export function makeGas(st, host) {
   } });
   const DriveApp = {
     Access: {}, Permission: {}, getFoldersByName: n => it([dir(n)]), createFolder: dir,
-    getFileById: id => { if (!/^cf[0-9a-f]{32}$/.test(id)) return later('ไฟล์เดิมใน Google Drive'); const r = st.q('SELECT folder FROM files WHERE id = ?', id)[0]; if (!r) throw new Error('ไม่พบไฟล์'); return file(id, r.folder); }
+    getFileById: id => {
+      if (id === 'cloudflare') return { getId: () => id, getName: () => 'MayProtein POS', makeCopy: n => { const b = host.ext.backup(n, () => st.snapshot()); return { getId: () => b, setDescription() {} }; } };
+      if (/^cfbk[0-9a-f]{32}$/.test(id)) return { setTrashed: () => { host.ext.trash.push(id); } };
+      const r = st.q('SELECT folder FROM files WHERE id = ?', id)[0]; if (!r) return /^cf/.test(id) ? (() => { throw new Error('ไม่พบไฟล์'); })() : later('รูปนี้ — ยังไม่ได้ย้ายมาจาก Google Drive'); return file(id, r.folder); }
   };
   const Utilities = {
     DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, getUuid: () => randomUUID(), sleep() {},
@@ -157,9 +173,10 @@ export function makeGas(st, host) {
     formatDate: (d, tz, f) => { const x = new Date(d.getTime() + (/UTC|GMT$/.test(tz) ? 0 : 7) * 36e5).toISOString(), p = { yyyy: x.slice(0, 4), MM: x.slice(5, 7), dd: x.slice(8, 10), HH: x.slice(11, 13), mm: x.slice(14, 16), ss: x.slice(17, 19), H: String(+x.slice(11, 13)) }; return f.replace(/yyyy|MM|dd|HH|mm|ss|H/g, k => p[k]); }
   };
   return { cache, G: {
-    POS_ENV: 'staging',
+    POS_ENV: host.env.POS_ENV === 'production' ? 'production' : 'staging', ScriptApp: { getProjectTriggers: () => [{ getHandlerFunction: () => 'cron' }] },
     /** ด่านพัสดุจริงบนเว็บทดสอบ: ส่งได้เฉพาะมาสเตอร์ ในช่วงที่เปิด ไม่เกิน 5 ครั้ง · ยกเลิกได้เฉพาะพัสดุที่สร้างจากเว็บนี้ (ยกเลิกได้แม้หมดช่วงแล้ว) */
     __shipGate: (kind, p, user, status) => {
+      if (host.env.POS_ENV === 'production') return;
       const ids = JSON.parse(props.getProperty('cf_ship_test') || '[]'), id = String(p.bill_id || '');
       if (kind === 'cancel') { if (status === 'created' && !ids.includes(id)) throw new Error('🧪 เว็บทดสอบ: พัสดุนี้ไม่ได้สร้างจากเว็บนี้ ยกเลิกที่ระบบจริง'); return; }
       if (!(Date.now() < Date.parse(host.env.SHIP_TEST_UNTIL || ''))) throw new Error('🧪 เว็บทดสอบ: การสร้างพัสดุจริงถูกปิดไว้');

@@ -1,11 +1,11 @@
-# ขึ้นเว็บทดสอบบน Cloudflare (mayprotein-pos-test) เมื่อ push branch cf — ไม่เกี่ยวกับระบบจริงบน GitHub Pages
-name: Deploy Cloudflare test
+# push branch cf → เว็บทดสอบ mayprotein-pos-test · push branch cf-live → เว็บจริง mayprotein-pos
+name: Deploy Cloudflare
 on:
   push:
-    branches: [cf]
+    branches: [cf, cf-live]
 permissions:
   contents: read
-concurrency: cf-test
+concurrency: ${{ github.ref }}
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -13,6 +13,8 @@ jobs:
     defaults: { run: { working-directory: cf } }
     env:
       WRANGLER_SEND_METRICS: 'false'
+      CF_CONFIG: ${{ github.ref == 'refs/heads/cf-live' && 'wrangler.prod.jsonc' || 'wrangler.jsonc' }}
+      CF_TARGET: ${{ github.ref == 'refs/heads/cf-live' && 'production' || 'test' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,9 +44,10 @@ jobs:
           SETUP_CODE: ${{ secrets.POS_SETUP_CODE }}
         run: |
           jq -n --arg c "$SETUP_CODE" '{SETUP_CODE: $c}' > "$RUNNER_TEMP/s.json"
-          npx wrangler deploy --secrets-file "$RUNNER_TEMP/s.json" | tee "$RUNNER_TEMP/out.txt"
+          CF_ENV=$CF_TARGET node build.mjs
+          npx wrangler deploy -c $CF_CONFIG --secrets-file "$RUNNER_TEMP/s.json" | tee "$RUNNER_TEMP/out.txt"
           rm -f "$RUNNER_TEMP/s.json"
           URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/out.txt" | head -1)
-          echo "เว็บทดสอบ: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "เว็บ ($CF_TARGET): $URL" >> "$GITHUB_STEP_SUMMARY"
           for i in 1 2 3 4 5 6; do curl -fsS "$URL/api" && exit 0; sleep 10; done
           echo "::error::deploy แล้วแต่เปิด $URL/api ไม่ได้"; exit 1
