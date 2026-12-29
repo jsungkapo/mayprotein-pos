@@ -13,6 +13,7 @@ fs.writeFileSync(path.join(PUB, 'config.js'), "window.POS_CONFIG = { API_URL: lo
 // แถบโควตา Cloudflare ในหลังบ้าน (เฉพาะมาสเตอร์)
 fs.copyFileSync(path.join(CF, 'src/quota.js'), path.join(PUB, 'quota.js'));
 { const f = path.join(PUB, 'admin.html'), h = fs.readFileSync(f, 'utf8'); if (!h.includes('</body>')) throw new Error('admin.html'); fs.writeFileSync(f, h.replace(/<\/body>(?![\s\S]*<\/body>)/, '<script src="quota.js"></script></body>')); }
+fs.copyFileSync(path.join(CF, 'src/import.html'), path.join(PUB, 'import.html')); fs.copyFileSync(path.join(CF, 'node_modules/xlsx/dist/xlsx.full.min.js'), path.join(PUB, 'xlsx.full.min.js'));
 const sw = path.join(PUB, 'sw.js'); fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replaceAll('mayprotein-pos-v', 'mayprotein-cf-v'));
 const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')); m.name += ' (Cloudflare)'; m.short_name += ' CF'; m.theme_color = '#e8710a';
 fs.writeFileSync(path.join(PUB, 'manifest.json'), JSON.stringify(m, null, 2));

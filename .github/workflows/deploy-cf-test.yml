@@ -1,0 +1,50 @@
+# ขึ้นเว็บทดสอบบน Cloudflare (mayprotein-pos-test) เมื่อ push branch cf — ไม่เกี่ยวกับระบบจริงบน GitHub Pages
+name: Deploy Cloudflare test
+on:
+  push:
+    branches: [cf]
+permissions:
+  contents: read
+concurrency: cf-test
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: cf } }
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Test
+        run: npm test
+      - name: Check secrets and account
+        id: check
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CODE: ${{ secrets.POS_SETUP_CODE }}
+        run: |
+          [ -n "$TOKEN$ACCOUNT$CODE" ] || { echo "::notice::ยังไม่ได้ใส่ GitHub Secrets — ข้ามการ deploy"; exit 0; }
+          [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ] || { echo "::error::ยังใส่ CLOUDFLARE_API_TOKEN หรือ CLOUDFLARE_ACCOUNT_ID ไม่ครบ"; exit 1; }
+          [ ${#CODE} -ge 12 ] || { echo "::error::POS_SETUP_CODE ต้องยาว 12 ตัวขึ้นไป"; exit 1; }
+          LIST=$(curl -sS -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts")
+          echo "$LIST" | jq -e '.success == true' >/dev/null || { echo "::error::Token หรือ Account ID ใช้ไม่ได้"; echo "$LIST" | jq -c '.errors'; exit 1; }
+          if echo "$LIST" | jq -e '[.result[].id] | any(. == "cliniccheck" or . == "clinic-checkin-test")' >/dev/null; then echo "::error::นี่คือบัญชีของระบบเช็คอิน หยุดไว้ก่อน ใช้บัญชีใหม่"; exit 1; fi
+          echo "ready=1" >> "$GITHUB_OUTPUT"
+      - name: Deploy
+        if: steps.check.outputs.ready == '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SETUP_CODE: ${{ secrets.POS_SETUP_CODE }}
+        run: |
+          jq -n --arg c "$SETUP_CODE" '{SETUP_CODE: $c}' > "$RUNNER_TEMP/s.json"
+          npx wrangler deploy --secrets-file "$RUNNER_TEMP/s.json" | tee "$RUNNER_TEMP/out.txt"
+          rm -f "$RUNNER_TEMP/s.json"
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/out.txt" | head -1)
+          echo "เว็บทดสอบ: $URL" >> "$GITHUB_STEP_SUMMARY"
+          for i in 1 2 3 4 5 6; do curl -fsS "$URL/api" && exit 0; sleep 10; done
+          echo "::error::deploy แล้วแต่เปิด $URL/api ไม่ได้"; exit 1

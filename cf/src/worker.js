@@ -36,7 +36,7 @@ export class PosDB extends DurableObject {
       }
       if (request.method === 'GET') return json(this.be.doGet().text);
       let req = {}; try { req = JSON.parse(body) || {}; } catch (e) { return json({ ok: false, error: 'bad_request' }); }
-      if (url.pathname === '/api/import') return json(this.import(req, request.headers.get('x-setup-code')));
+      if (url.pathname === '/api/import') return json(this.import(req, decodeURIComponent(request.headers.get('x-setup-code') || '')));
       let out;
       const noUsers = !this.st.names.has('Users') || this.be.readTable('Users').length === 0;
       if (req.action === 'register' && noUsers && !this.codeOk(String((req.payload || {}).setup_code || ''))) out = JSON.stringify({ ok: false, error: 'ระบบยังไม่ได้ตั้งค่าผู้ใช้คนแรก' });
@@ -66,6 +66,8 @@ export class PosDB extends DurableObject {
       if (t.rows.length) t.deleteRows(1, t.rows.length);
       rows.forEach(r => t.appendRow(r)); n[name] = rows.length;
     }
+    // เลขบิลในชีตเปลี่ยนเป็นแบบ EX แล้ว ไม่ต้องย้ายซ้ำ (ตัวย้ายต้องใช้ Google Drive)
+    if (!this.st.kv().has('billids_ex_v1')) { this.st.kv().set('billids_ex_v1', 'import'); this.st.dirtyProps.add('billids_ex_v1'); }
     this.commit(); this.cache.clear(); this.be = null;
     return { ok: true, rows: n };
   }

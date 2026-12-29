@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>นำเข้าข้อมูล · MayProtein POS Cloudflare</title>
+<style>body{font:16px/1.6 system-ui,"Sarabun",sans-serif;max-width:560px;margin:0 auto;padding:20px;color:#222}h1{font-size:22px}label{display:block;margin:16px 0 4px;font-weight:600}input{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #bbb;border-radius:10px}button{width:100%;padding:14px;margin-top:20px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#e8710a;color:#fff}button:disabled{opacity:.5}.w{background:#fff4e5;border:1px solid #f0b44c;border-radius:10px;padding:10px 14px}#out{white-space:pre-line;margin-top:16px}</style></head><body>
+<h1>☁️ นำเข้าข้อมูลจากชีตทดสอบ</h1><p class="w">ข้อมูลเดิมในเว็บ Cloudflare นี้จะถูกแทนที่ทั้งหมด ใช้ไฟล์จาก<b>ชีตทดสอบ</b>เท่านั้น ไฟล์ต้นฉบับไม่เปลี่ยน</p>
+<label for="f">ไฟล์ Excel (.xlsx)</label><input id="f" type="file" accept=".xlsx"><label for="c">รหัสตั้งค่า (POS_SETUP_CODE)</label><input id="c" type="password" autocomplete="off"><button id="b">นำเข้า</button><div id="out" role="status"></div>
+<script src="xlsx.full.min.js"></script><script>
+const $ = id => document.getElementById(id), SKIP = ['Sessions', 'Backups'];
+function rows(ws) {
+  if (!ws['!ref']) return []; const R = XLSX.utils.decode_range(ws['!ref']), out = [];
+  for (let r = 0; r <= R.e.r; r++) { const a = []; for (let c = 0; c <= R.e.c; c++) { const x = ws[XLSX.utils.encode_cell({ r, c })]; let v = !x || x.v === undefined || x.t === 'e' ? '' : x.v; if (x && x.t === 'n' && x.z && XLSX.SSF.is_date(x.z)) v = XLSX.SSF.format(v % 1 ? 'yyyy-mm-dd hh:mm:ss' : 'yyyy-mm-dd', v) ; a.push(v); } if (r === 0 || a.some(v => v !== '')) out.push(a); }
+  return out;
+}
+$('b').onclick = async () => {
+  const f = $('f').files[0], code = $('c').value.trim(), out = $('out'); if (!f || !code) { out.textContent = 'เลือกไฟล์และใส่รหัสก่อน'; return; }
+  $('b').disabled = true; out.textContent = 'กำลังอ่านไฟล์…';
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { cellNF: true }); let n = 0;
+    if (!wb.Sheets.Users || !wb.Sheets.Products) throw new Error('ไฟล์นี้ไม่ใช่ฐานข้อมูล POS (ไม่มีแท็บ Users / Products)');
+    for (const name of wb.SheetNames) { if (SKIP.includes(name)) continue; out.textContent = 'กำลังส่ง ' + name + '…';
+      const j = await (await fetch('/api/import', { method: 'POST', headers: { 'x-setup-code': encodeURIComponent(code) }, body: JSON.stringify({ tabs: { [name]: rows(wb.Sheets[name]) } }) })).json();
+      if (!j.ok) throw new Error(j.error === 'forbidden' ? 'รหัสตั้งค่าไม่ถูกต้อง' : j.error); if (j.rows[name]) n++; }
+    out.innerHTML = '✅ นำเข้าแล้ว ' + n + ' แท็บ — <a href="/">เปิดหน้าขาย</a> แล้วล็อกอินด้วยชื่อผู้ใช้และ PIN เดิมของระบบทดสอบ';
+  } catch (e) { out.textContent = '❌ ' + e.message; } $('b').disabled = false;
+};
+</script></body></html>
