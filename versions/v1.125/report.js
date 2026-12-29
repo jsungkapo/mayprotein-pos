@@ -8,6 +8,8 @@
   const CH_LABEL = { POS: 'หน้าร้าน / ออกบูธ (POS)', LINE: 'LINE Shopping' };
   const chOf = b => String(b.channel || '').trim() || 'POS';
   const chLabel = c => CH_LABEL[c] || c;
+  /** ชื่อลูกค้าของบิล: สมาชิก → ชื่อบนใบเสร็จ → ผู้รับพัสดุ (ไม่มี = '') */
+  const custOf = b => String(b.member_name || b.customer_name || (b.ship && b.ship.status !== 'cancelled' && b.ship.dst_name) || '').trim();
   let WHN = {};   // ชื่อคลัง/จุดขาย { W02: 'หน้าคลินิก' } — หน้าเรียกใช้ตั้งผ่าน SalesReport.whNames
   const locOf = b => chOf(b) !== 'POS' ? 'ch:' + chOf(b) : 'wh:' + (b.warehouse_id || '-');
   const locLabel = k => k.startsWith('ch:') ? chLabel(k.slice(3)) : (WHN[k.slice(3)] || (k === 'wh:-' ? 'หน้าร้าน' : k.slice(3)));
@@ -203,7 +205,7 @@
       y = 49;
     };
     const ensure = h => { if (y + h > BOTTOM) newPage(); };
-    const heading = t => { ensure(18); y += 3; P.text(t, L, y, 13, { bold: true }); y += 4; };
+    const heading = t => { ensure(28); y += 3; P.text(t, L, y, 13, { bold: true }); y += 4; };
     const fill = (x1, y1, x2, y2, color) => { pg.ctx.fillStyle = color; pg.ctx.fillRect(x1 * K.MM, y1 * K.MM, (x2 - x1) * K.MM, (y2 - y1) * K.MM); };
 
     /** ตาราง: cols = [{ label, w, align }] ; rows = [[...]] ; opts.total = แถวรวมตัวหนา */
@@ -282,6 +284,15 @@
       { total: ['รวม', g.bills, money(g.cash), money(g.transfer), money(g.card), money(g.discount), money(g.net)] }
     );
 
+    // รายงานวันเดียว: รายการบิลพร้อมชื่อลูกค้า
+    if (opt.from === opt.to && g.bills) {
+      heading('รายการบิล');
+      const live = opt.bills.filter(b => b.status !== 'cancelled').sort((a, b) => String(a.datetime).localeCompare(String(b.datetime)));
+      table([{ label: 'เวลา', w: 16 }, { label: 'เลขบิล', w: 36 }, { label: 'ลูกค้า', w: 52 }, { label: 'พนักงาน', w: 30 }, { label: 'ชำระ', w: 18 }, { label: 'สุทธิ', w: 28, align: 'right' }],
+        live.map(b => [String(b.datetime).slice(11, 16), b.bill_id, custOf(b) || '-', b.staff || '', mName(b.payment_method), money(b.total)]),
+        { total: ['รวม', g.bills + ' บิล', '', '', '', money(g.net)] });
+    }
+
     heading('แพ็กเกจที่ขายได้ (ทั้งช่วง)');
     table([{ label: 'แพ็กเกจ', w: 140 }, { label: 'จำนวนเซต', w: 40, align: 'right' }], sorted(g.packages).map(([k, v]) => [k, v]));
 
@@ -315,5 +326,5 @@
   }
   const pages = opt => pdf(Object.assign({}, opt, { canvases: true }));
 
-  window.SalesReport = { chOf, chLabel, locOf, locLabel, set packs(v) { PACKS = v || {}; }, set whNames(v) { WHN = v || {}; }, aggregate, pdf, pages, money, normMethod, mName, MLABEL, pieData, dayData, chartCanvas };
+  window.SalesReport = { custOf, chOf, chLabel, locOf, locLabel, set packs(v) { PACKS = v || {}; }, set whNames(v) { WHN = v || {}; }, aggregate, pdf, pages, money, normMethod, mName, MLABEL, pieData, dayData, chartCanvas };
 })();
