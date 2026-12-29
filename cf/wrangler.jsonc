@@ -8,6 +8,6 @@
   "durable_objects": { "bindings": [{ "name": "POS_DB", "class_name": "PosDB" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PosDB"] }],
   // เปิดสร้างพัสดุ iShip จริงชั่วคราว ถึงเวลานี้ (เวลาไทย) · ว่าง = ปิด
-  "vars": { "SHIP_TEST_UNTIL": "2026-12-29T23:59:00+07:00" },
+  "vars": { "SHIP_TEST_UNTIL": "" },
   "observability": { "enabled": true }
 }
