@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png?v=stg2">
 <title>MayProtein POS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=1.126">
+<link rel="stylesheet" href="styles.css?v=1.127">
 <style>
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 main{flex:1;overflow-y:auto;min-height:0}
@@ -299,14 +299,14 @@ tr.low td{color:var(--bad)}
 <div class="modal" id="mA5"><div class="sheet" id="a5Sheet"></div></div>
 <div id="printArea"></div>
 
-<script src="version.js?v=1.126"></script>
-<script src="config.js?v=1.126"></script>
-<script src="api.js?v=1.126"></script>
-<script src="requisition.js?v=1.126"></script>
-<script src="report.js?v=1.126"></script>
-<script src="receipt.js?v=1.126"></script>
-<script src="offline.js?v=1.126"></script>
-<script src="ship.js?v=1.126"></script>
+<script src="version.js?v=1.127"></script>
+<script src="config.js?v=1.127"></script>
+<script src="api.js?v=1.127"></script>
+<script src="requisition.js?v=1.127"></script>
+<script src="report.js?v=1.127"></script>
+<script src="receipt.js?v=1.127"></script>
+<script src="offline.js?v=1.127"></script>
+<script src="ship.js?v=1.127"></script>
 <script>
 const esc = POS.esc, money = POS.money;
 const MLABEL = { cash: '💵 เงินสด', transfer: '🏦 โอน', promptpay: '🏦 โอน (QR)', card: '💳 บัตร' };
@@ -373,7 +373,7 @@ function applyWh() {
   $('whName').textContent = w ? `${WH_ICON[w.type] || '🏬'} ${w.name}${(cat.shops || []).length > 1 && shp ? ' · 🏢 ' + shp.label : ''} ▾` : '';
 }
 /** เปลี่ยนคลังที่ขาย: แอดมิน / master เข้าได้เลย · คนอื่นต้องใส่รหัสอนุญาตจาก master (ใช้ครั้งเดียว หมดอายุ 5 นาที) */
-let whGrant = '';
+let whGrant = '', whAsked = false;
 function requestWh() {
   if (POS.isAdmin()) return pickWh();   // แอดมิน / master เปลี่ยนได้เลย · พนักงานขายต้องใช้รหัส
   $('whSheet').innerHTML = `<h3>🔒 เปลี่ยนคลัง / บริษัทที่ออกบิล</h3>
@@ -409,7 +409,10 @@ function pickWh(first) {
     $('whSheet').querySelectorAll('[data-wh]').forEach(b => b.onclick = () => { selWh = b.dataset.wh; draw(); });
     $('whSheet').querySelectorAll('[data-sh]').forEach(b => b.onclick = () => { selSh = b.dataset.sh; draw(); });
     $('whApply').onclick = () => {
-      if (selWh === curWh && selSh === curSh) { whGrant = ''; return closeM('mWh'); }
+      if (selWh === curWh && selSh === curSh) {   // ไม่ได้เปลี่ยนอะไร = ยืนยันค่าเดิม → จำไว้ ไม่ถามซ้ำ
+        POS.pref('sell_wh', selWh); POS.pref('sell_wh_set', '1'); if (selSh) POS.pref('sell_shop', selSh);
+        whGrant = ''; return closeM('mWh');
+      }
       if (cart.length && selWh !== curWh && !confirm('เปลี่ยนคลังแล้วสินค้าในตะกร้าจะถูกล้าง ตกลงไหม?')) return;
       if (selWh !== curWh) { cart = []; renderCart(); }
       POS.call('logWhChange', { from: curWh, to: selWh, shop_from: curSh, shop_to: selSh, grant: whGrant }).catch(() => {});
@@ -485,7 +488,7 @@ async function loadCatalog() {
     if (prefWh && prefWh !== sellWh() && POS.pref('sell_wh_set')) { POS.pref('sell_wh', sellWh()); POS.toast('คลังเดิมของเครื่องนี้ถูกปิดจากหน้าขาย → ตอนนี้ขายจาก ' + ((whRec(sellWh()) || {}).name || '-'), true); }
     if (posWhs().length > 1 && !POS.pref('sell_wh_set')) {
       // เครื่องใหม่: master เลือกเองได้ · คนอื่นเริ่มที่คลังหลัก เปลี่ยนต้องขอรหัส
-      if (POS.isMaster()) pickWh(true);
+      if (POS.isMaster()) { if (!whAsked) { whAsked = true; pickWh(true); } }   // กดปิดโดยไม่เลือก = ไม่ถามซ้ำจนกว่าจะเปิดหน้าใหม่
       else { POS.pref('sell_wh_set', '1'); POS.toast('เครื่องนี้ขายจาก ' + ((whRec(sellWh()) || {}).name || '') + ' · เปลี่ยนคลังต้องขอรหัสจาก master'); }
     }
     loadMembers();
