@@ -1,14 +1,15 @@
 // ทดสอบบน workerd จริง (wrangler dev) : npm test
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import A from 'node:assert/strict'; import { createRequire } from 'node:module';
 const PORT = 8791, U = `http://127.0.0.1:${PORT}`, DIR = '/tmp/cfstate'; fs.rmSync(DIR, { recursive: true, force: true });
-import http from 'node:http'; const seen = []; let slow = 0;
+import http from 'node:http'; const seen = []; let slow = 0, gone = false, refuse = true;
 const mockShip = http.createServer((q, r) => { let b = ''; q.on('data', x => b += x).on('end', async () => { seen.push([q.method, q.url, q.headers.authorization || '', b]); await sleep(slow);
   const j = o => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); };
   if (q.url === '/api/auth/requestToken') return j({ status: true, data: { accessToken: 'tok_FAKE1234' } });
   if (!/tok_FAKE1234/.test(q.headers.authorization || '')) { r.statusCode = 401; return j({ message: 'unauthorized' }); }
   if (q.url === '/api/courier_code') return j({ status: true, data: [{ code: 'THP_eParcelX', name: 'EMS X' }] });
   if (q.url === '/api/create_order') return j({ status: true, data: { tracking_number: 'EX' + seen.length + 'TH', id: 9 } });
-  if (q.url === '/api/cancel_order') return j({ status: true, data: {} });
+  if (q.url === '/api/cancel_order') { const c = JSON.parse(b); if (!c.courier_code) return j({ status: false, code: '1004', message: 'ไม่พบข้อมูล รายการพัสดุ' }); if (!refuse) gone = true; return j({ status: true, code: 200, data: [] }); }
+  if (q.url.startsWith('/api/get_order/')) return j({ status: true, data: { courier_code: 'THP_eParcelX', status: gone ? 5 : 1, status_name: gone ? 'ยกเลิก' : 'รอเข้ารับพัสดุ' } });
   if (q.url === '/api/v2/check-price') return j({ status: true, data: { total_price: 42 } }); r.statusCode = 404; j({}); }); }).listen(8799);
 let proc; const sleep = ms => new Promise(r => setTimeout(r, ms));
 let until = '';
@@ -49,7 +50,8 @@ try {
   await down(); until = new Date(Date.now() + 6e5).toISOString(); await up(); slow = 600; const F = { ...Q, bill_id: sx.bill.bill_id, dst_phone: '0812345678', dst_address: '1', dst_district: 'a', dst_amphure: 'b', dst_province: 'c' }, cnt = u => seen.filter(x => x[1] === u).length;
   const two = await Promise.all([raw('shipSend', F, T), raw('shipSend', F, T)]); A.equal(two.filter(x => x.ok).length, 1, JSON.stringify(two)); A.equal(cnt('/api/create_order'), 1); A.match(seen.find(x => x[1] === '/api/create_order')[3], /CFTEST-EX/); A.match(two.find(x => x.ok).ship.tracking, /TH$/);
   A.match((await raw('shipSend', F, T)).error, /ส่งเข้า iShip แล้ว/); A.equal(cnt('/api/create_order'), 1); await down(); until = ''; await up();
-  A.ok((await ok('shipCancel', { bill_id: F.bill_id })).ok); A.equal(cnt('/api/cancel_order'), 1); A.equal((await raw('shipSend', F, T)).ok, false); A.equal(cnt('/api/create_order'), 1); slow = 0; pass('เปิดช่วงทดสอบ: กดส่งพร้อมกัน 2 เครื่อง → พัสดุเดียว · หมดช่วงแล้วยังยกเลิกได้ ส่งใหม่ไม่ได้');
+  A.match((await raw('shipCancel', { bill_id: F.bill_id }, T)).error, /ยังไม่ยกเลิก.*รอเข้ารับ/); A.equal((await ok('shipGet', { bill_id: F.bill_id })).ship.status, 'created'); refuse = false;
+  A.ok((await ok('shipCancel', { bill_id: F.bill_id })).ok); A.equal(cnt('/api/cancel_order'), 2); A.equal((await raw('shipSend', F, T)).ok, false); A.equal(cnt('/api/create_order'), 1); slow = 0; pass('เปิดช่วงทดสอบ: กดส่งพร้อมกัน 2 เครื่อง → พัสดุเดียว · หมดช่วงแล้วยังยกเลิกได้ ส่งใหม่ไม่ได้');
   await sleep(100);
 
   // เทียบกับโค้ดเดิมบนชีตจำลอง: ชุดคำสั่งเดียวกัน ผลต้องตรงกัน
