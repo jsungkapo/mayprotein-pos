@@ -2,7 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Buffer } from 'node:buffer';
 import { createBackend } from './backend.gen.js';
-import { Store, makeGas, External } from './gas.js';
+import { Store, makeGas, External, IMAGES } from './gas.js';
 
 const json = (o, status) => new Response(typeof o === 'string' ? o : JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json;charset=utf-8', 'cache-control': 'no-store' } });
 const day = () => new Date().toISOString().slice(0, 10);   // โควตาเริ่มใหม่ 00:00 UTC = 7 โมงเช้าไทย
@@ -33,7 +33,7 @@ export class PosDB extends DurableObject {
     try {
       this.boot(); this.be.fresh();
       if (url.pathname.startsWith('/img/')) {
-        const r = this.st.q('SELECT mime, data FROM files WHERE id = ? AND public = 1', url.pathname.slice(5))[0]; this.count();
+        const r = this.st.q('SELECT mime, data FROM files WHERE id = ? AND public = 1', url.pathname.slice(5).replace(/^d\//, ''))[0]; this.count();
         return r ? new Response(r.data, { headers: { 'content-type': r.mime, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }) : new Response('not found', { status: 404 });
       }
       if (url.pathname === '/__cron') { this.be.ensureSetup(); await this.run(() => this.be.cron()); this.save(); return json({ ok: true }); }   // เรียกจาก scheduled เท่านั้น (Worker ไม่ส่งต่อ path นี้จากภายนอก)
@@ -56,7 +56,7 @@ export class PosDB extends DurableObject {
         out = await this.run(() => this.be.doPost({ postData: { contents: body } }).text);
       }
       this.save();
-      return json(out.replace(/https:\/\/docs\.google\.com\/spreadsheets\/d\/(cfbk[0-9a-f]{32})\/edit/g, '/backup.html?id=$1').replace(/https:\/\/lh3\.googleusercontent\.com\/d\/(cf[0-9a-f]{32})=w\d+/g, '/img/$1'));
+      return json(out.replace(/https:\/\/docs\.google\.com\/spreadsheets\/d\/(cfbk[0-9a-f]{32})\/edit/g, '/backup.html?id=$1').replace(/https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]{20,80})=w\d+/g, (m, id) => this.st.publicIds().has(id) ? '/img/d/' + id : m));
     } catch (e) {
       // เขียนไม่ได้ (เช่น โควตาฟรีเต็ม) → ทิ้งของในหน่วยความจำ ตอบ busy ให้หน้าขายเก็บบิลไว้ส่งใหม่เอง
       console.error('POS', e && e.stack || e);
@@ -91,7 +91,7 @@ export class PosDB extends DurableObject {
     if (req.missing) return { ok: true, files: this.missing() };
     if (req.file) {   // รูปเดิมจาก Google Drive (เก็บด้วยรหัสเดิม ลิงก์ในบิลจึงใช้ต่อได้ และไม่เปิดสาธารณะ)
       const f = req.file; if (!/^[\w-]{20,80}$/.test(f.id || '') || !/^image\/(jpeg|png|webp)$/.test(f.mime || '')) return { ok: false, error: 'ไฟล์ไม่ถูกต้อง' };
-      this.st.fileOps.push(['INSERT OR REPLACE INTO files (id, folder, name, mime, public, data) VALUES (?, ?, ?, ?, 0, ?)', f.id, String(f.folder || ''), String(f.name || ''), f.mime, new Uint8Array(Buffer.from(String(f.data), 'base64')).buffer]);
+      this.st.fileOps.push(['INSERT OR REPLACE INTO files (id, folder, name, mime, public, data) VALUES (?, ?, ?, ?, ?, ?)', f.id, f.image ? IMAGES : String(f.folder || ''), String(f.name || ''), f.mime, f.image ? 1 : 0, new Uint8Array(Buffer.from(String(f.data), 'base64')).buffer]);
       this.save(); return { ok: true };
     }
     if (req.begin) {   // ก่อนทับข้อมูลเดิม เก็บสำเนาไว้ก่อน
@@ -117,6 +117,8 @@ export class PosDB extends DurableObject {
     T('Sales').forEach(r => add('slip', r.bill_id, (String(r.slip_url || '').match(/\/d\/([\w-]{20,})/) || [])[1]));
     T('Purchases').forEach(r => add('purchase', r.gr_id, String(r.bill_file || '')));
     T('BugReports').forEach(r => String(r.images || '').split(',').filter(Boolean).forEach(id => add('bug', id, id)));
+    // รูปสินค้า โลโก้ QR (ลิงก์สาธารณะของ Drive)
+    for (const n of ['Products', 'Variants', 'Packages', 'Shops', 'Settings']) for (const m of JSON.stringify(T(n)).matchAll(/https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]{20,80})=w\d+/g)) add('image', m[0], m[1]);
     return out;
   }
 }

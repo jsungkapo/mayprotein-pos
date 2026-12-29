@@ -3,7 +3,7 @@
 <h1>☁️ ย้ายข้อมูลเข้า Cloudflare</h1><p class="w" id="which"></p>
 <h2>1. ข้อมูลจาก Google Sheets</h2><p>ข้อมูลเดิมในเว็บนี้จะถูกแทนที่ทั้งหมด (ระบบเก็บสำเนาไว้ให้ก่อน) ชีตต้นฉบับไม่เปลี่ยน</p>
 <label for="f">ไฟล์ Excel (.xlsx)</label><input id="f" type="file" accept=".xlsx"><label for="c">รหัสตั้งค่า (POS_SETUP_CODE)</label><input id="c" type="password" autocomplete="off"><button id="b">นำเข้า</button><div id="out" role="status"></div>
-<h2>2. รูปสลิปและรูปบิลเดิม</h2><p>ดึงจากระบบเดิมทีละรูป ใส่รหัสตั้งค่าด้านบน แล้วล็อกอินด้วยบัญชีมาสเตอร์ของ<b>ระบบเดิม</b> ถ้าหยุดกลางทาง กดใหม่ได้ จะทำต่อเฉพาะที่ยังขาด</p>
+<h2>2. รูปเดิมทั้งหมด (โลโก้ QR สินค้า สลิป บิล)</h2><p>ดึงจากระบบเดิมทีละรูป ใส่รหัสตั้งค่าด้านบน แล้วล็อกอินด้วยบัญชีมาสเตอร์ของ<b>ระบบเดิม</b> ถ้าหยุดกลางทาง กดใหม่ได้ จะทำต่อเฉพาะที่ยังขาด</p>
 <label for="u">ชื่อผู้ใช้ระบบเดิม</label><input id="u" autocapitalize="none" autocomplete="off"><label for="p">PIN ระบบเดิม</label><input id="p" type="password" inputmode="numeric" autocomplete="off"><button id="b2">ย้ายรูป</button><div id="out2" role="status" style="white-space:pre-line;margin-top:16px"></div>
 <h2>3. ปิดการนำเข้า</h2><p>กดเมื่อตรวจแล้วว่าข้อมูลครบและจะเริ่มขายจริง หลังปิดแล้วจะไม่มีใครนำเข้าทับข้อมูลได้</p><button id="b3" style="background:#444">ปิดการนำเข้า</button><div id="out3" role="status" style="margin-top:16px"></div>
 <script src="xlsx.full.min.js"></script><script>
@@ -36,8 +36,8 @@ $('b2').onclick = async () => {
     const old = async (action, payload, token) => { const j = await (await fetch(OLD, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, payload, token, ctx: 'admin' }) })).json(); if (!j.ok) throw new Error(j.error); return j; };
     o.textContent = 'กำลังตรวจรายการ…'; const files = (await imp({ missing: true })).files; if (!files.length) { o.textContent = '✅ ไม่มีรูปที่ต้องย้าย'; return; }
     const token = (await old('login', { username: $('u').value.trim(), pin: $('p').value })).token;
-    const get = { slip: f => old('getSlip', { bill_id: f.key }, token), purchase: f => old('getPurchaseBill', { gr_id: f.key }, token), bug: f => old('getBugImage', { id: f.id }, token) };
-    for (const f of files) { o.textContent = `ย้ายแล้ว ${done} / ${files.length} รูป` + (bad.length ? ` · ไม่ได้ ${bad.length}` : ''); try { const g = await get[f.kind](f); await imp({ file: { id: f.id, folder: f.kind, name: f.key, mime: g.mime, data: g.data } }); done++; } catch (e) { bad.push(f.key + ': ' + e.message); } }
+    const get = { image: f => old('getImage', { url: f.key }, token), slip: f => old('getSlip', { bill_id: f.key }, token), purchase: f => old('getPurchaseBill', { gr_id: f.key }, token), bug: f => old('getBugImage', { id: f.id }, token) };
+    for (const f of files) { o.textContent = `ย้ายแล้ว ${done} / ${files.length} รูป` + (bad.length ? ` · ไม่ได้ ${bad.length}` : ''); try { const g = await get[f.kind](f); await imp({ file: { id: f.id, folder: f.kind, image: f.kind === 'image', name: f.kind === 'image' ? '' : f.key, mime: g.mime, data: g.data } }); done++; } catch (e) { bad.push(f.key + ': ' + e.message); } }
     old('logout', {}, token).catch(() => {});
     o.textContent = (bad.length ? '⚠️' : '✅') + ` ย้ายแล้ว ${done} รูป` + (bad.length ? `\nย้ายไม่ได้ ${bad.length} รูป (กดอีกครั้งเพื่อลองใหม่)\n` + bad.slice(0, 10).join('\n') : '');
   } catch (e) { o.textContent = '❌ ' + e.message; } finally { b.disabled = false; $('p').value = ''; }

@@ -1,9 +1,10 @@
 // ทดสอบบน workerd จริง (wrangler dev) : npm test
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import A from 'node:assert/strict'; import { createRequire } from 'node:module';
 const PORT = 8791, U = `http://127.0.0.1:${PORT}`, DIR = '/tmp/cfstate'; fs.rmSync(DIR, { recursive: true, force: true });
-import http from 'node:http'; const seen = []; let slow = 0, gone = false, refuse = true;
+import http from 'node:http'; const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='; const seen = []; let slow = 0, gone = false, refuse = true;
 const mockShip = http.createServer((q, r) => { let b = ''; q.on('data', x => b += x).on('end', async () => { seen.push([q.method, q.url, q.headers.authorization || '', b]); await sleep(slow);
   const j = o => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); };
+  if (q.url.startsWith('/d/')) { if (!q.url.startsWith('/d/1LOGO')) { r.statusCode = 403; return r.end('no'); } r.setHeader('content-type', 'image/png'); return r.end(Buffer.from(PX, 'base64')); }
   if (q.url === '/api/auth/requestToken') return j({ status: true, data: { accessToken: 'tok_FAKE1234' } });
   if (!/tok_FAKE1234/.test(q.headers.authorization || '')) { r.statusCode = 401; return j({ message: 'unauthorized' }); }
   if (q.url === '/api/courier_code') return j({ status: true, data: [{ code: 'THP_eParcelX', name: 'EMS X' }] });
@@ -38,6 +39,10 @@ try {
   const im = await ok('uploadImage', { mime: 'image/png', data: px, name: 'a' }); const g = await fetch(U + im.url); A.equal(g.status, 200); A.equal(Buffer.from(await g.arrayBuffer()).toString('base64'), px);
   const sl = await sale({ payment_method: 'transfer', slip_data: px }); A.ok(sl.ok, sl.error); const got = await ok('getSlip', { bill_id: sl.bill.bill_id }); A.equal(got.data, px);
   A.equal((await fetch(U + '/img/' + got.url.match(/cf[0-9a-f]{32}/)[0])).status, 404); pass('รูปสินค้าเปิดได้ · สลิปดูได้เฉพาะผ่านสิทธิ์');
+  A.match(im.url, /^\/img\/d\/cf/); A.equal((await ok('getImage', { url: im.url })).data, px);   // ลิงก์ใหม่ใช้กับ getImage ได้ (โลโก้ / QR / ใบเสร็จ)
+  const LG = 'https://lh3.googleusercontent.com/d/1LOGOaaaaaaaaaaaaaaaaaaaaaaaaaaaa=w600'; await ok('saveProduct', { name: 'มีรูป', sku: 'IMG', price: 1, cost: 1, unit: 'x', image_url: LG }); const urlOf = async () => (await ok('getCatalog')).products.find(p => p.sku === 'IMG').image_url; A.equal(await urlOf(), LG);
+  A.equal((await ok('getImage', { url: LG })).data, px); const k1 = seen.length; A.equal((await ok('getImage', { url: LG })).data, px); A.equal(seen.length, k1); const lu = await urlOf(); A.match(lu, /^\/img\/d\/1LOGO/); A.equal((await fetch(U + lu)).status, 200); A.equal((await ok('getImage', { url: lu })).data, px);
+  A.equal((await raw('getImage', { url: 'https://lh3.googleusercontent.com/d/1PRIVATEaaaaaaaaaaaaaaaaaaaaaaaa=w600' }, T)).ok, false); pass('โลโก้ / QR เดิมใน Drive: ดึงครั้งเดียวแล้วเก็บไว้ · รูปส่วนตัวไม่หลุด');
   const before = await ok('todaySales'); await down(); await up(); const after = await ok('todaySales'); A.deepEqual(after.bills, before.bills); A.equal(await stock(), 7); pass('ปิดเปิดเซิร์ฟเวอร์ → ข้อมูลครบ ยังล็อกอินอยู่');
 
   // iShip (เซิร์ฟเวอร์ปลอม)

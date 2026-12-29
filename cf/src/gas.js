@@ -25,6 +25,8 @@ export class Store {
     return t;
   }
   create(name) { this.names.add(name); const t = new Sheet(this, name, []); t.isNew = true; this.tabs.set(name, t); this.log(() => { this.names.delete(name); this.tabs.delete(name); }); return t; }
+  /** รหัสรูปสาธารณะที่เก็บไว้ที่นี่ */
+  publicIds() { return this.pub || (this.pub = new Set(this.q('SELECT id FROM files WHERE public = 1').map(r => r.id))); }
   log(fn) { if (this.undo) this.undo.push(fn); }
   /** ทำทั้งก้อน: พลาดกลางทาง = ย้อนกลับทั้งหมด */
   tx(fn) {
@@ -49,6 +51,7 @@ export class Store {
     for (const k of this.dirtyProps) { const v = this.kv().get(k); if (v === undefined) this.q('DELETE FROM kv WHERE k = ?', k); else this.q('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', k, v); }
     this.dirtyProps.clear();
     for (const op of this.fileOps) this.q(...op);
+    if (this.fileOps.length) this.pub = null;
     this.fileOps = [];
   }
 }
@@ -95,7 +98,7 @@ class Range {
 class Blob_ { constructor(b, mime, name) { this.b = b; this.mime = mime; this.name = name; } getBytes() { return this.b; } getContentType() { return this.mime; } getName() { return this.name; } }
 
 /** เรียกบริการภายนอกจากโค้ดแบบ sync: รอบแรกจดคำขอแล้วหยุด → worker ย้อนข้อมูล ไปรอคำตอบ → รันใหม่โดยได้คำตอบทันที */
-const HOSTS = /^https:\/\/([\w-]+\.)*(iship\.cloud|omise\.co|line\.me|line\.biz|line-apps\.com|myshop\.com|amazonaws\.com|googleapis\.com|digitaloceanspaces\.com)(:443)?\//i;
+const HOSTS = /^https:\/\/([\w-]+\.)*(iship\.cloud|omise\.co|line\.me|line\.biz|line-apps\.com|myshop\.com|amazonaws\.com|googleapis\.com|googleusercontent\.com|digitaloceanspaces\.com)(:443)?\//i;
 export class External {
   constructor(mock, store) { this.mock = mock; this.store = store; this.done = []; this.begin(); }
   begin() { this.i = 0; this.trash = []; this.pending = null; }
@@ -130,6 +133,7 @@ export class External {
   }
 }
 
+export const IMAGES = 'MayProtein POS Images';
 export function makeGas(st, host) {
   const cm = new Map();
   const cache = {
@@ -154,6 +158,15 @@ export function makeGas(st, host) {
     getParents: () => it([dir(folder)]),
     getBlob: () => { if (blob) return blob; const r = st.q('SELECT mime, name, data FROM files WHERE id = ?', id)[0]; if (!r) throw new Error('ไม่พบไฟล์'); return new Blob_(Buffer.from(r.data), r.mime, r.name); }
   });
+  /** รูปเดิมใน Drive ที่แชร์สาธารณะ (โลโก้ / QR / รูปสินค้า): ดึงครั้งแรกแล้วเก็บไว้ที่นี่ · รูปส่วนตัว (สลิป) ดึงไม่ได้ ต้องย้ายจากหน้า import */
+  const remote = id => ({ getId: () => id, getName: () => '', setTrashed() {}, setName() {}, setSharing() {}, getParents: () => it([dir(IMAGES)]), getBlob: () => {
+    const no = () => later('รูปนี้ — ยังไม่ได้ย้ายมาจาก Google Drive');
+    if (!/^[\w-]{20,80}$/.test(id)) no();
+    const r = host.ext.fetch('https://lh3.googleusercontent.com/d/' + id + '=w1600', {}), mime = String(r.getHeaders()['content-type'] || '').split(';')[0], b = r.getContent();
+    if (r.getResponseCode() !== 200 || !/^image\/(png|jpeg|webp)$/.test(mime) || !b.length || b.length > 5e6) no();
+    op('INSERT OR REPLACE INTO files (id, folder, name, mime, public, data) VALUES (?, ?, ?, ?, 1, ?)', id, IMAGES, '', mime, new Uint8Array(b).buffer);
+    return new Blob_(b, mime, '');
+  } });
   const dir = name => ({ getId: () => 'dir:' + name, getName: () => name, getUrl: () => '', createFile: b => {
     const id = 'cf' + randomUUID().replace(/-/g, '');
     op('INSERT INTO files (id, folder, name, mime, public, data) VALUES (?, ?, ?, ?, 0, ?)', id, name, b.name || '', b.mime || '', new Uint8Array(b.b).buffer);
@@ -164,7 +177,7 @@ export function makeGas(st, host) {
     getFileById: id => {
       if (id === 'cloudflare') return { getId: () => id, getName: () => 'MayProtein POS', makeCopy: n => { const b = host.ext.backup(n, () => st.snapshot()); return { getId: () => b, setDescription() {} }; } };
       if (/^cfbk[0-9a-f]{32}$/.test(id)) return { setTrashed: () => { host.ext.trash.push(id); } };
-      const r = st.q('SELECT folder FROM files WHERE id = ?', id)[0]; if (!r) return /^cf/.test(id) ? (() => { throw new Error('ไม่พบไฟล์'); })() : later('รูปนี้ — ยังไม่ได้ย้ายมาจาก Google Drive'); return file(id, r.folder); }
+      const r = st.q('SELECT folder FROM files WHERE id = ?', id)[0]; if (!r) return /^cf/.test(id) ? (() => { throw new Error('ไม่พบไฟล์'); })() : remote(id); return file(id, r.folder); }
   };
   const Utilities = {
     DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, getUuid: () => randomUUID(), sleep() {},
